@@ -435,6 +435,18 @@
     return true;
   }
 
+  // Pier standing in the middle of a wide two-way road, as the metro does over the main road.
+  function medianPier(g, x, z, top, hx, hz, reach = 5) {
+    let b = null; for (const s of roadGrid.at(x, z)) if (s.r.rank >= 4 && !s.r.bridge) {
+      const n = nearest(s, x, z), l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (s.r.one) { n.x -= (s.bz - s.az) / l * (s.r.hw + .3); n.z += (s.bx - s.ax) / l * (s.r.hw + .3); n.d = Math.hypot(n.x - x, n.z - z); } // one-way halves keep left, so the median is on the right
+      if (n.d < reach && (!b || n.d < b.n.d)) b = { n, s };
+    }
+    if (!b) return null; const { n, s } = b, l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, ux = (s.bx - s.ax) / l, uz = (s.bz - s.az) / l;
+    if (roadGrid.at(n.x, n.z).some(q => { if (q.r === s.r || q.r.name && q.r.name === s.r.name) return false; const m = nearest(q, n.x, n.z); return m.d < q.hw + 2.5; })) return null; // keep junctions open
+    g.box(n.x, n.z, 0, top, hx, hz, ux, uz, CONC2); g.box(n.x, n.z, 0, .9, hx + .5, hz + .2, ux, uz, CONC);
+    solid(n.x - ux * hx, n.z - uz * hx, n.x + ux * hx, n.z + uz * hx, 0, top, 'pier').r = hz + .2; return [n.x, n.z];
+  }
+
   // ------------------------------------------------------------------ rail
   function meshRails(M, conc) {
     const bed = new Geo(), steel = new Geo(), Y = 15.5;
@@ -451,14 +463,16 @@
         }
         const q = [[a, na, -1], [b, nb, -1], [a, na, 1], [a, na, 1], [b, nb, -1], [b, nb, 1]];
         for (const [c, m, s] of q) conc.v(c[0] + m[0] * 2.3 * s, Y - 1.8, c[1] + m[1] * 2.3 * s, 0, -1, 0, 0, 0, CONC2);
-        for (let d = 0; d < L; d += 4) { run += 4; if (run >= 28 && pier(conc, a[0] + ux * d, a[1] + uz * d, Y - 1.8, .9, .9, ux, uz)) run = 0; }
+        for (let d = 0; d < L; d += 4) { run += 4; if (run < 28) continue; const x = a[0] + ux * d, z = a[1] + uz * d;
+          if (pier(conc, x, z, Y - 3, .9, .9, ux, uz)) { conc.box(x, z, Y - 3, Y - 1.8, 1, 2, ux, uz, CONC2); run = 0; } // flared head under the box girder
+          else { const m = medianPier(conc, x, z, Y - 3, .9, .75); if (m) { const o = Math.hypot(m[0] - x, m[1] - z) / 2; conc.box((m[0] + x) / 2, (m[1] + z) / 2, Y - 3, Y - 1.8, 1, 2 + o, ux, uz, CONC2); run = 0; } } }
       }
     }
     W.group.add(bed.mesh(M.area, 114), steel.mesh(M.mark, 115));
   }
 
   // ------------------------------------------------------------------ parks, lakes
-  const parks = [];
+  const parks = [], keepOut = []; // keepOut: discs where nothing is planted
   function meshAreas(M) {
     const land = new Geo(), water = new Geo();
     const C = { grass: col('#7f9a55'), wood: col('#5f7d43'), scrub: col('#8b8f58'), pitch: col('#b08a5a'), water: col('#3d5a5c') };
@@ -578,7 +592,7 @@
 
   // ------------------------------------------------------------------ trees and street lights
   function free(x, z, pad, bpad) {
-    if (nearRoad(x, z, pad, true)) return false;
+    if (nearRoad(x, z, pad, true) || keepOut.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2])) return false;
     for (const b of bldGrid.at(x, z)) { if (b.skip) continue; if (inPoly(b.o, x, z)) return false; for (let i = 0; i < b.o.length; i++) { const p = b.o[i], q = b.o[(i + 1) % b.o.length]; if (nearest({ ax: p[0], az: p[1], bx: q[0], bz: q[1] }, x, z).d < bpad) return false; } }
     return !parks.some(p => p.kind === 'water' && inPoly(p.o, x, z));
   }
@@ -637,7 +651,7 @@
   W.build = function () {
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
-    W.initLandmarks({ Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd() }, M);
+    W.initLandmarks({ Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd() }, M);
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
