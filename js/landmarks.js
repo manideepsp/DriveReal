@@ -22,12 +22,12 @@
     quad(g, A[0], A[1], A[2], A[3], col); quad(g, B[1], B[0], B[3], B[2], col);
   }
   // Extruded outline: pts [[u, v]...] in the plane (origin o, axes u and v), thickness t along the front normal u x v.
-  function plate(g, o, u, v, pts, holes, t, col, s = .2, rim = g) {
+  function plate(g, o, u, v, pts, holes, t, col, s = .2, rim = g, rimCol = col) {
     const n = cross(u, v), at = (p, k) => add(add(add(o, u, p[0]), v, p[1]), n, k), V = q => q.map(p => new T.Vector2(p[0], p[1]));
     if (T.ShapeUtils.area(V(pts)) < 0) pts = pts.slice().reverse(); holes = holes.map(h => T.ShapeUtils.area(V(h)) > 0 ? h.slice().reverse() : h);
     const all = pts.concat(...holes), put = (p, k, m) => { const q = at(p, k); g.v(q[0], q[1], q[2], n[0] * m, n[1] * m, n[2] * m, p[0] * s, p[1] * s, col); };
     for (const [i, j, k] of T.ShapeUtils.triangulateShape(V(pts), holes.map(V))) { put(all[i], t / 2, 1); put(all[j], t / 2, 1); put(all[k], t / 2, 1); put(all[k], -t / 2, -1); put(all[j], -t / 2, -1); put(all[i], -t / 2, -1); }
-    for (const r of [pts, ...holes]) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; quad(rim, at(p, -t / 2), at(q, -t / 2), at(q, t / 2), at(p, t / 2), col, s); });
+    for (const r of [pts, ...holes]) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; quad(rim, at(p, -t / 2), at(q, -t / 2), at(q, t / 2), at(p, t / 2), rimCol, s); });
   }
   const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r, Math.cos(a), Math.sin(a)]; });
   // Plain raised lettering on a transparent sheet. (nx,nz) is the direction it faces.
@@ -294,8 +294,75 @@
       { const n = 8, u = [-.29, .957], c = [276, 1275]; for (let i = 0; i < n; i++) { const f = k => [Math.cos(k / n * Math.PI) * 9, Math.sin(k / n * Math.PI) * 5], [x0, y0] = f(i), [x1, y1] = f(i + 1), P = (x, y, t) => [c[0] + u[1] * x + u[0] * t, H - .4 + y, c[1] - u[0] * x + u[1] * t]; quad(gl, P(x0, y0, 28), P(x0, y0, -28), P(x1, y1, -28), P(x1, y1, 28), [.8, .9, .95], 1 / 14); quad(gl, P(x0, y0, -28), P(x0, y0, 28), P(x1, y1, 28), P(x1, y1, -28), [.8, .9, .95], 1 / 14); } }
       // roadside pylon
       for (const [x, z] of [[228, 1402], [232, 1402], [224, 1402], [240, 1402], [250, 1402]]) if (!U.nearRoad(x, z, 1.8, true)) { p.box(x, z, 0, 14, 1.7, .4, .8, .6, navy); p.box(x, z, 0, .8, 2.1, .8, .8, .6, grey); U.solid(x - 1.5, z - 1.1, x + 1.5, z + 1.1, 0, 14, 'wall').r = .5; for (const k of [-1, 1]) { sign('Inorbit', x - .6 * k * .45, 9, z + .8 * k * .45, -.6 * k, .8 * k, 3.2, { color: '#f6c22d' }).rotation.z = Math.PI / 2; for (const [r, c] of [[1.3, '#f0b429'], [.95, '#27407c'], [.6, '#f6d873'], [.3, '#27407c']]) { const m = new T.Mesh(new T.CircleGeometry(r, 28), new T.MeshStandardMaterial({ color: c, roughness: .6 })), d = .43 + (1.4 - r) * .02; m.position.set(x - .6 * k * d, 2.6, z + .8 * k * d); m.rotation.y = Math.atan2(-.6 * k, .8 * k); W.group.add(m); } } U.keep(x, z, 9); break; }
-      for (const [x, z, r] of [[208, 1394, 16], [190, 1406, 13], [226, 1402, 12]]) U.keep(x, z, r);
+      for (const [x, z, r] of [[208, 1394, 16], [190, 1406, 13], [226, 1402, 12], [168, 1424, 10]]) U.keep(x, z, r);
       W.group.add(white.mesh(M.panel), cop.mesh(M.copper), tri.mesh(M.tri), gl.mesh(M.glass), p.mesh(M.paint), roof.mesh(M.solid));
+    }
+  });
+
+  // ------------------------------------------------------------------ 6. Shilparamam entrance
+  // Terracotta gatehouse painted with white folk patterns, tiled roof, and a horse and rider on each side.
+  L.push({
+    name: 'Shilparamam', spot: { x: -482, z: -768, face: [-506, -762.6] },
+    build() {
+      const O = [-506, 0, -762.8], n = unit([.985, 0, .05]), A = [n[2], 0, -n[0]], at = (a, y, d = 0) => [O[0] + A[0] * a + n[0] * d, y, O[2] + A[2] * a + n[2] * d], Y = [0, 1, 0];
+      const clay = U.col('#c07350'), red = U.col('#8f3a30'), white = U.col('#ece7dc'), gold = U.col('#c39a3f'), wood = U.col('#7d4a2c'), S = 1024, k = S / 14.8;
+      // painted face: x runs from the middle and wraps, y from the ground
+      const c = document.createElement('canvas'), x = c.getContext('2d'), X = a => ((a * k) % S + S) % S, y = h => S - h * k; c.width = c.height = S;
+      const rect = (a, b, h0, h1, f) => { x.fillStyle = f; for (const o of [-S, 0, S]) x.fillRect(a * k + o, y(h1), (b - a) * k, (h1 - h0) * k); };
+      x.fillStyle = '#c07350'; x.fillRect(0, 0, S, S); for (let i = 0; i < 5000; i++) { x.fillStyle = i % 2 ? 'rgba(70,20,5,.07)' : 'rgba(255,200,160,.07)'; x.fillRect(U.rnd() * S, U.rnd() * S, 6, 5); }
+      rect(-7.4, 7.4, 0, .35, '#7f2a22'); rect(-7.4, 7.4, .35, .8, '#e6e0d3'); rect(-4.75, 4.75, 7.35, 8.4, '#e9e5da'); rect(-4.75, 4.75, 7.1, 7.4, '#d9a62e');
+      const dots = (a0, h0, a1, h1) => { const m = Math.max(1, Math.round(Math.hypot(a1 - a0, h1 - h0) / .22)); x.fillStyle = '#f1e9da'; for (let i = 0; i <= m; i++) { const px = X(a0 + (a1 - a0) * i / m), py = y(h0 + (h1 - h0) * i / m); x.beginPath(); x.arc(px, py, 3.2, 0, 7); x.fill(); x.fillRect(px - 1, py - 8, 2, 16); x.fillRect(px - 8, py - 1, 16, 2); } };
+      const kolam = (a, h, r) => { x.strokeStyle = '#f1e9da'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { x.beginPath(); x.ellipse(X(a) + Math.cos(i * .785) * r * k * .5, y(h) - Math.sin(i * .785) * r * k * .5, r * k * .5, r * k * .16, -i * .785, 0, 7); x.stroke(); } };
+      for (const s of [-1, 1]) {
+        dots(s * 4.3, .9, s * 4.3, 4.1); dots(s * 4.3, 4.1, s * 3.3, 5.7); dots(s * 7.2, .9, s * 7.2, 6.1); dots(s * 4.6, 5.9, s * 4.6, 7); dots(s * 4.55, 1, s * 4.55, 4.2);
+        rect(Math.min(s * 4.8, s * 7), Math.max(s * 4.8, s * 7), .95, 2.45, '#8e2f26'); for (let r = 0; r < 3; r++) for (let i = 0; i < 3 + r % 2; i++) { const a = s * 5.9 + (i - 1 - (r % 2) / 2) * .6, h = 1.08 + r * .45; x.fillStyle = '#f1e9da'; x.beginPath(); x.moveTo(X(a) - 11, y(h)); x.lineTo(X(a) + 11, y(h)); x.lineTo(X(a), y(h + .28)); x.fill(); x.fillStyle = '#4b1712'; x.beginPath(); x.moveTo(X(a) - 6, y(h + .04)); x.lineTo(X(a) + 6, y(h + .04)); x.lineTo(X(a), y(h + .2)); x.fill(); }
+        kolam(s * 5.9, 4.75, .36); kolam(s * 3.7, 6.35, .42);
+        for (const [a, h, r0, r1] of [[s * 5.9, 3.3, .62, .86]]) { x.fillStyle = '#8e2f26'; x.beginPath(); x.arc(X(a), y(h), r1 * k, 0, 7); x.fill(); x.fillStyle = '#f1e9da'; for (let i = 0; i < 26; i++) { x.beginPath(); x.arc(X(a) + Math.cos(i * .2417) * .75 * k, y(h) + Math.sin(i * .2417) * .75 * k, 3, 0, 7); x.fill(); } }
+      }
+      dots(-3.3, 5.75, 3.3, 5.75); dots(-4.6, 7, 4.6, 7);
+      for (const a of [-2, 0, 2]) { x.fillStyle = '#8e2f26'; for (const o of [-S, 0, S]) { x.beginPath(); x.arc(a * k + o, y(7.35), .62 * k, 0, 7); x.fill(); } for (const o of [-S, 0, S]) x.fillRect(a * k - .62 * k + o, y(7.35), 1.24 * k, .95 * k); }
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+      const wall = new U.Geo(), p = new U.Geo(), roof = new U.Geo(), W1 = [1, 1, 1], half = [[4.1, 0]];
+      for (let i = 0; i < 5; i++) half.push([4.1 - i * .2, 4.2 + i * .28], [3.9 - i * .2, 4.2 + i * .28]); half.push([3.1, 5.45]); // corbelled steps
+      const scoop = []; for (let i = 0; i <= 10; i++) { const q = i / 10 * Math.PI / 2; scoop.push([5.82 + 1.07 * Math.cos(q * 2), 6.3 - 1.05 * Math.sin(q * 2)]); }
+      const right = [...half.slice().reverse(), [7.4, 0], [7.4, 6.3], ...scoop, [4.75, 8.3]], outline = [...right, ...right.slice().reverse().map(q => [-q[0], q[1]])], circ = (a, h, r) => Array.from({ length: 20 }, (_, i) => [a + Math.cos(i * Math.PI / 10) * r, h + Math.sin(i * Math.PI / 10) * r]);
+      const arched = a => [[a - .42, 6.5], [a + .42, 6.5], ...Array.from({ length: 9 }, (_, i) => [a + Math.cos(i * Math.PI / 8) * .42, 7.3 + Math.sin(i * Math.PI / 8) * .42])];
+      plate(wall, at(0, 0), A, Y, outline, [circ(5.9, 3.3, .62), circ(-5.9, 3.3, .62), arched(-2), arched(0), arched(2)], 1.7, W1, 1 / 14.8, p, clay); // rims go to p as plain clay
+      for (const s of [-1, 1]) beam(p, at(s * 7.15, 6.38), at(s * 6.7, 6.38), 2, .2, red);
+      p.box(...[O[0], O[2]], 5.4, 5.6, 1, 3, n[0], n[2], red);
+      // hipped roof in clay tiles, on a white soffit
+      const e = 5.7, d = 2.5, y0 = 8.15, y1 = 9.75, R = [at(-e, y0, d), at(e, y0, d), at(e, y0, -d), at(-e, y0, -d)], r0 = at(-4.1, y1), r1 = at(4.1, y1);
+      const tri = (a, b, c2, col2, g) => { const m = unit(cross(sub(b, a), sub(c2, a))); for (const [v, i, j] of [[a, 0, 0], [b, 1, 0], [c2, .5, 1]]) g.v(v[0], v[1], v[2], m[0], m[1], m[2], i * 1.2, j * .7, col2); };
+      const tile = U.col('#a24a33'), slope = (a, b, c2, f, uv) => quad(roof, a, b, c2, f, tile, 1, uv);
+      slope(R[0], R[1], r1, r0, [0, 0, 6, 1.5]); slope(R[2], R[3], r0, r1, [0, 0, 6, 1.5]); tri(R[1], R[2], r1, tile, roof); tri(R[3], R[0], r0, tile, roof);
+      quad(p, R[3], R[2], R[1], R[0], white); for (let i = 0; i < 4; i++) beam(p, R[i], R[(i + 1) % 4], .16, .22, red); beam(p, r0, r1, .3, .25, red);
+      // name board
+      p.box(at(0, 0, .95)[0], at(0, 0, .95)[2], 4.35, 5.5, .08, 2.9, n[0], n[2], U.col('#8c2620'));
+      { const a = at(.0, 4.97, 1.06), f = '"Nirmala UI", Gautami, "Noto Sans Telugu", sans-serif'; sign('శిల్పారామం', ...a, n[0], n[2], .72, { color: '#f3c331', font: f }); const b = at(-2.08, 4.9, 1.06), w = at(2.15, 4.9, 1.06); sign('Shilparamam', ...b, n[0], n[2], .3, { color: '#f4efe4' }); sign('شلپارامم', ...w, n[0], n[2], .34, { color: '#f4efe4' }); }
+      // timber gate, standing open so the car can drive through
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 7; i++) { const h = 1.9 + i * .3, q = at(s * 3.6, 0, -1.2 - i * .5); p.box(q[0], q[2], .15, h, .14, .07, n[0], n[2], wood); }
+        for (const h of [.4, 1.1, 1.8]) beam(p, at(s * 3.6, h, -1.1), at(s * 3.6, h, -4.3), .06, .06, U.col('#4a2c1c'));
+        for (const m of [-1, 1]) blob(p, new T.CylinderGeometry(.42, .42, .05, 20), at(s * 3.6 + m * .11, 1.6, -2.9), [1, 1, 1], gold, [0, 0, Math.PI / 2]);
+        const g0 = at(s * 3.6, 0, -1.1), g1 = at(s * 3.6, 0, -4.3); U.solid(g0[0], g0[2], g1[0], g1[2], 0, 3, 'wall');
+        const pp = at(s * 3.55, 0, 1.3); p.box(pp[0], pp[2], 0, 3.2, .17, .17, n[0], n[2], U.col('#3d3527')); for (const h of [.8, 1.8, 2.8]) p.box(pp[0], pp[2], h, h + .14, .2, .2, n[0], n[2], gold); blob(p, new T.IcosahedronGeometry(.28, 1), at(s * 3.55, 3.45, 1.3), [1, 1.2, .8], gold); U.solid(pp[0], pp[2], pp[0], pp[2], 0, 3, 'pier').r = .2;
+        for (const [a0, a1] of [[4.1, 7.4]]) for (const f of [-.85, .85]) { const w0 = at(s * a0, 0, f), w1 = at(s * a1, 0, f); U.solid(w0[0], w0[2], w1[0], w1[2], 0, 6, 'wall'); }
+        for (const a0 of [4.1, 7.4]) { const w0 = at(s * a0, 0, -.85), w1 = at(s * a0, 0, .85); U.solid(w0[0], w0[2], w1[0], w1[2], 0, 6, 'wall'); }
+        // horse and rider on a planted plinth, facing the gate
+        const c0 = at(s * 8.6, 0, 3), F = [-A[0] * s, -A[2] * s], base = new T.Matrix4().makeRotationY(Math.atan2(-F[1], F[0])).setPosition(c0[0], .9, c0[2]);
+        blob(p, new T.CylinderGeometry(2.3, 2.4, .7, 24), [c0[0], .35, c0[2]], [1, 1, 1], U.col('#a7583a')); blob(p, new T.CylinderGeometry(2.05, 2.15, .55, 18), [c0[0], .9, c0[2]], [1, 1, 1], U.col('#5c7d35'));
+        U.solid(c0[0], c0[2], c0[0], c0[2], 0, 6, 'wall').r = 2.35; U.keep(c0[0], c0[2], 5);
+        const ball = new T.IcosahedronGeometry(1, 2), tube = new T.CylinderGeometry(1, 1, 1, 14), hr = U.col('#9c3b2b'), B = (g3, q, sc, col2, rot) => blob(p, g3, q, sc, col2, rot, base);
+        B(ball, [-.15, 1.75, 0], [1.35, .78, .68], hr); B(ball, [.75, 1.85, 0], [.72, .85, .66], hr); B(ball, [-1.05, 1.8, 0], [.7, .78, .66], hr); // body, chest, rump
+        for (const [lx, lz] of [[.95, .32], [.95, -.32], [-1.15, .34], [-1.15, -.34]]) { B(tube, [lx, .75, lz], [.2, 1.5, .2], hr); B(tube, [lx, .5, lz], [.23, .12, .23], gold); }
+        B(new T.CylinderGeometry(.34, .62, 1.9, 14), [1.15, 2.95, 0], [1, 1, .85], hr, [0, 0, -.28]); for (const [i, r] of [[0, .6], [1, .53], [2, .46]]) B(tube, [.98 + i * .16, 2.45 + i * .5, 0], [r, .1, r * .9], gold, [0, 0, -.28]); // arched neck with bands
+        B(ball, [1.62, 3.85, 0], [.62, .32, .28], hr, [0, 0, -.75]); B(ball, [1.9, 3.5, 0], [.27, .22, .2], hr); B(tube, [1.72, 3.7, 0], [.31, .07, .29], gold, [0, 0, .8]); for (const z of [-.15, .15]) B(new T.ConeGeometry(.1, .42, 6), [1.32, 4.28, z], [1, 1, 1], hr); B(ball, [.93, 3.4, 0], [.14, .95, .1], red, [0, 0, -.22]);
+        B(new T.TorusGeometry(.42, .13, 8, 14, 4), [-1.8, 2.1, 0], [1, 1, 1], red, [0, 0, 1.2]); B(tube, [-.2, 1.85, 0], [.72, .9, .72], gold, [0, 0, Math.PI / 2]); B(tube, [-.2, 1.85, 0], [.74, .62, .74], red, [0, 0, Math.PI / 2]); // tail, saddle cloth
+        B(tube, [-.2, 3, 0], [.32, .9, .3], hr); B(tube, [-.2, 2.75, 0], [.36, .16, .34], gold); B(ball, [-.18, 3.72, 0], [.25, .3, .24], U.col('#a94a35')); B(new T.ConeGeometry(.24, .5, 10), [-.2, 4.12, 0], [1, 1, 1], gold); // rider
+        for (const z of [-.72, .72]) { B(tube, [.05, 2.15, z], [.16, 1.1, .16], hr, [0, 0, .5]); B(tube, [.12, 3.1, z * .55], [.11, .8, .11], hr, [0, 0, 1]); } B(new T.BoxGeometry(.07, 1.3, .12), [.55, 3.75, .4], [1, 1, 1], gold, [0, 0, -.25]);
+      }
+      U.keep(O[0], O[2], 9); U.keep(...[at(0, 0, 10)[0], at(0, 0, 10)[2]], 9);
+      W.group.add(wall.mesh(new T.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .9 })), p.mesh(M.paint), roof.mesh(M.tiles));
     }
   });
 
