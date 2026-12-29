@@ -31,14 +31,37 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 ## Stage 1: Buildings
 
 ### A. Data match
-- [ ] A1. Check Open Buildings 2.5D Temporal for this map: coverage, latest year, licence, height error, and whether it downloads without an account
+- [x] A1. Check Open Buildings 2.5D Temporal for this map: coverage, latest year, licence, height error, and whether it downloads without an account
 - [ ] A2. Check other open height data the same way (GlobalBuildingAtlas first, then GHSL and others) and choose the order of preference
-- [ ] A3. Set quality checks: minimum footprint overlap, plausible height range, agreement between datasets, and comparison with buildings of known height
-- [ ] A4. Write `tools/build-heights.ps1` to make `data/heights.js`, with height, source, year and confidence for each building
+- [x] A3. Set quality checks: minimum footprint overlap, plausible height range, agreement between datasets, and comparison with buildings of known height
+- [x] A4. Write `tools/build-heights.ps1` to make `data/heights.js`, with height, source, year and confidence for each building
 - [ ] A5. Use the real heights in the game, and update collisions, roof signs and landmark surroundings to match
 - [ ] A6. Refresh type and name from OpenStreetMap where mapped
 - [ ] A7. Write `data/SOURCES.md` with licences and attribution, and add the credits to the game
-- [ ] A8. Report the matched percentage by source
+- [x] A8. Report the matched percentage by source
+
+#### Result: 49.1%, short of the 60% target
+
+4,719 of 9,613 buildings in the map data have a usable height; 60% would be 5,768. The heights are in `data/heights.js` but the game does not load them yet (A5).
+
+| Source | Buildings | Share |
+|---|---|---|
+| Open Buildings 2.5D Temporal 2023 (satellite estimate, CC BY 4.0 / ODbL) | 4,572 | 47.6% |
+| OpenStreetMap floor count, metres assumed | 142 | 1.5% |
+| OpenStreetMap height tag | 5 | 0.1% |
+| Guessed | 4,894 | 50.9% |
+
+Accuracy: for the 79 buildings that pass every check and have a mapped floor count, the median difference is about 3 m (18%), and one in five is off by more than 8.7 m. This assumes 3.4 m a floor, so it is a rough check.
+
+First check failed by each guessed building: footprint under 48 m2 2,089; under half the footprint seen as a building 1,474; 2022 and 2023 disagree 1,247; type (roof, station, construction) 56; uneven height 25; out of range 3.
+
+The checks stay as they are. Dropping the 2022/2023 agreement check would add at most 1,275 buildings and pass 60%, but where floors are mapped, buildings failing only that check are off by a median of 32% (28 buildings) against 18%.
+
+Other height data:
+- 3D-GloBFP: downloaded and rejected. Almost no relation to mapped floors (r = 0.12, against 0.93 for Open Buildings on the same 89 buildings). Its data files also carry no licence on Figshare, although the Zenodo record says CC BY 4.0.
+- Microsoft building footprints: no heights in this area.
+- GlobalBuildingAtlas: not used, heights are CC BY-NC.
+- GHSL: not tested. Its cells are about 100 m, too coarse for single buildings.
 
 ### B. Facades
 At least 8 Hyderabad styles for each type, with varied colours, chosen by building type and height.
