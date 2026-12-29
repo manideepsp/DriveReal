@@ -208,6 +208,35 @@
       }
       g.fillStyle = `rgba(60,50,40,${rnd() * .1})`; g.fillRect(rnd() * 100, 0, 10, S);
     }, { grain: 26 });
+    // older walk-up flats: grilled windows, deep sunshades, a painted stair stripe and pipes down the wall
+    M.flats = facade('#efece5', 235, (g, S, glass, i, lift, matte) => {
+      g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, S - 7, S, 7); lift(0, S - 9, S, 9, 185);
+      if (i === 3) { g.fillStyle = '#b5796a'; g.fillRect(14, 0, S - 28, S); lift(14, 0, S - 28, S, 205); for (let y = 16; y < S - 10; y += 22) for (let x = 34; x < S - 40; x += 20) { g.fillStyle = '#3a2f2a'; g.fillRect(x, y, 13, 14); lift(x, y, 13, 14, 80); } return; }
+      const w = i === 1 ? 40 : 68, x = (S - w) / 2; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x - 8, 40, w + 16, 9); g.fillStyle = '#d9d3c6'; g.fillRect(x - 11, 28, w + 22, 12); lift(x - 11, 28, w + 22, 12, 235);
+      glass(x, 42, w, 50, `hsl(200,12%,${22 + rnd() * 12}%)`, 40, 90); g.fillStyle = '#e8e4da'; for (let q = x; q <= x + w; q += 9) { g.fillRect(q, 42, 2, 50); lift(q, 42, 2, 50, 150); } for (const y of [42, 66, 90]) g.fillRect(x, y, w, 2);
+      if (i === 1) { g.fillStyle = '#8c8a84'; g.fillRect(8, 0, 5, S); lift(8, 0, 5, S, 220); g.fillRect(S - 14, 0, 4, S); lift(S - 14, 0, 4, S, 220); }
+      else if (rnd() < .5) { g.fillStyle = '#eceae4'; g.fillRect(x + w - 26, 96, 26, 18); lift(x + w - 26, 96, 26, 18, 235); g.fillStyle = '#7d7f80'; g.beginPath(); g.arc(x + w - 16, 105, 7, 0, 7); g.fill(); }
+      g.fillStyle = `rgba(50,45,35,${.05 + rnd() * .12})`; g.fillRect(rnd() * 110, 0, 14, S);
+    }, { grain: 30 });
+    // newer apartments: full-width balconies with glass or railing, contrasting fins
+    M.tower = facade('#f2f0eb', 225, (g, S, glass, i, lift, matte) => {
+      if (i % 2) { g.fillStyle = '#8d7b6c'; g.fillRect(0, 0, 14, S); lift(0, 0, 14, S, 235); glass(34, 22, 66, 78, `hsl(205,20%,${30 + rnd() * 10}%)`, 22, 130); g.fillStyle = '#e4e1da'; g.fillRect(65, 22, 3, 78); g.fillRect(34, 46, 66, 3); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, S - 4, S, 4); return; }
+      glass(0, 14, S, S - 24, '#343a3f', 90, 40); g.fillStyle = '#5a4a3d'; g.fillRect(70, 26, 34, S - 40); matte(70, 26, 34, S - 40); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 14, S, 14);
+      if (i === 0) { glass(0, S - 50, S, 38, '#9cb6bd', 25, 100); lift(0, S - 50, S, 38, 200); } else { g.fillStyle = '#d6d1c7'; for (let y = S - 50; y < S - 12; y += 9) { g.fillRect(0, y, S, 3); lift(0, y, S, 3, 200); } }
+      g.fillStyle = '#dedad1'; g.fillRect(0, S - 13, S, 13); lift(0, S - 13, S, 13, 235); matte(0, S - 13, S, 13);
+    }, { grain: 18 });
+    // metal-composite cladding with punched glazing, common on Madhapur's mid-size offices
+    M.clad = facade('#d9dbdc', 95, (g, S, glass, i, lift) => {
+      const dark = i === 2; g.fillStyle = dark ? '#7b3b34' : '#d9dbdc'; g.fillRect(0, 0, S, S);
+      if (!dark) { glass(10, 30, S - 20, 66, `hsl(206,34%,${30 + rnd() * 9}%)`, 14, 175); g.fillStyle = '#c4c8ca'; for (const x of [44, 82]) { g.fillRect(x, 30, 3, 66); lift(x, 30, 3, 66, 150); } }
+      g.fillStyle = 'rgba(20,20,20,.45)'; for (const y of [0, 26, 99]) { g.fillRect(0, y, S, 2); lift(0, y, S, 2, 60); } g.fillRect(0, 0, 2, S); lift(0, 0, 2, S, 60); if (dark) { g.fillRect(S / 2, 0, 2, S); lift(S / 2, 0, 2, S, 60); }
+    }, { tilt: .02, env: 1.1, grain: 5 });
+    // green-tinted ribbon glass behind horizontal sun fins
+    M.fins = facade('#b9c4c0', 110, (g, S, glass, i, lift) => {
+      glass(0, 20, S / 2 - 1, S - 30, `hsl(${165 + rnd() * 25},22%,${32 + rnd() * 7}%)`, 12, 180); glass(S / 2 + 1, 20, S / 2 - 1, S - 30, `hsl(${165 + rnd() * 25},22%,${32 + rnd() * 7}%)`, 12, 180);
+      for (const y of [0, 38, 74]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y + 9, S, 6); g.fillStyle = '#e2e5e3'; g.fillRect(0, y, S, 9); lift(0, y, S, 9, 245); }
+      g.fillStyle = '#8b9694'; g.fillRect(0, 9, S, 11);
+    }, { tilt: .025, env: 1.2 });
     M.shop = facade('#d5d2ca', 210, (g, S, glass, i, lift) => {
       g.fillStyle = pick(['#b3332c', '#1f5fa8', '#e0a21b', '#1c7a4a', '#f3f1ea', '#5a2d82', '#d95b1e']); g.fillRect(2, 4, S - 4, 32); lift(2, 4, S - 4, 32, 205);
       g.fillStyle = 'rgba(255,255,255,.85)'; if (rnd() < .8) g.fillRect(16 + rnd() * 10, 15, 50 + rnd() * 30, 9);
@@ -534,10 +563,10 @@
     }
   }
 
-  const HOME = ['#f3ead7', '#efe0bd', '#e9cfae', '#f5f2ea', '#d9e2e4', '#e8c9b4', '#d6dcc6', '#f0d9a8', '#cfd3d6', '#e3b9a0', '#f7f5f0', '#c9d8e2'].map(col);
-  const OFFICE = ['#f2f1ed', '#dfe3e6', '#e6d9c6', '#cdd3d8', '#d8c3ae'].map(col), GLASS = ['#ffffff', '#cfe3ee', '#d7eee4', '#c5cfe0', '#e8dcc8'].map(col), PLAIN = [[1, 1, 1]];
+  const HOME = ['#f3ead7', '#efe0bd', '#e9cfae', '#f5f2ea', '#d9e2e4', '#e8c9b4', '#d6dcc6', '#f0d9a8', '#cfd3d6', '#e3b9a0', '#f7f5f0', '#c9d8e2', '#f0b98a', '#e7a79a', '#b9d3b4', '#f2cf7a', '#d9d0de', '#bccfd8', '#dfb68c', '#f4e3e0'].map(col);
+  const OFFICE = ['#f2f1ed', '#dfe3e6', '#e6d9c6', '#cdd3d8', '#d8c3ae', '#f7f3e8', '#c9b8a2'].map(col), GLASS = ['#ffffff', '#cfe3ee', '#d7eee4', '#c5cfe0', '#e8dcc8'].map(col), PLAIN = [[1, 1, 1]];
   const ROOF = ['#b4afa5', '#a39d92', '#c4beb2', '#9d8f83'].map(col);
-  const tanks = [];
+  const tanks = [], awnings = []; // awnings: shop walls that face a busy street
   function meshBuildings(M, conc) {
     const TILE = 320, tiles = new Map();
     const geo = (b, mat) => { const k = Math.floor(b.cx / TILE) + ',' + Math.floor(b.cz / TILE) + ',' + mat; let g = tiles.get(k); if (!g) { tiles.set(k, g = new Geo()); g.mat = mat; } return g; };
@@ -552,14 +581,16 @@
         fill(roof, b.o, b.hs, y1, .1, c); continue;
       }
       const pal = b.style === 'home' ? HOME : b.style === 'office' ? OFFICE : b.style === 'glass' ? GLASS : PLAIN, tint = mul(pick(pal), .92 + rnd() * .1);
-      const g = geo(b, b.style), ou = Math.floor(rnd() * 4), ov = Math.floor(rnd() * 4), bay = b.style === 'home' ? 3.4 : 4; let run = ou; // bays carry on around corners, so round towers do not repeat one window
+      const look = Math.abs(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453) % 1; // steady per building, separate from the world's random stream
+      b.mat = b.style === 'home' ? (b.f > 7 ? (look < .5 ? 'tower' : look < .8 ? 'flats' : 'home') : look < .4 ? 'home' : look < .7 ? 'flats' : 'tower') : b.style === 'office' ? (look < .5 ? 'office' : 'clad') : b.style === 'glass' ? (look < .55 ? 'glass' : 'fins') : b.style;
+      const g = geo(b, b.mat), ou = Math.floor(rnd() * 4), ov = Math.floor(rnd() * 4), bay = b.style === 'home' ? 3.4 : 4; let run = ou; // bays carry on around corners, so round towers do not repeat one window
       for (const q of rings) q.forEach((p, i) => {
         const e = q[(i + 1) % q.length], dx = e[0] - p[0], dz = e[1] - p[1], L = Math.hypot(dx, dz); if (L < .05) return;
         const nx = dz / L, nz = -dx / L, bays = L < 1.9 ? .03 : Math.max(1, Math.round(L / bay)); let y0 = 0, f0 = 0;
         if (b.solid) solid(p[0], p[1], e[0], e[1], 0, b.h, 'wall');
         if (b.style === 'home' && b.f >= 2 && b.f < 9 && L > 4) { // shopfronts where a wall faces a busy street
           const mx = p[0] + dx / 2 + nx * 7, mz = p[1] + dz / 2 + nz * 7;
-          if (roadGrid.at(mx, mz).some(s => s.r.rank >= 3 && !s.r.bridge && nearest(s, mx, mz).d < s.hw + 5)) { const u = Math.floor(rnd() * 4); y0 = 3.4; f0 = 1; geo(b, 'shop').wall(p[0], p[1], e[0], e[1], 0, y0, 0, y0, nx, nz, u / 4, (u + bays) / 4, 0, 1, [1, 1, 1]); }
+          if (roadGrid.at(mx, mz).some(s => s.r.rank >= 3 && !s.r.bridge && nearest(s, mx, mz).d < s.hw + 5)) { const u = Math.floor(rnd() * 4); y0 = 3.4; f0 = 1; geo(b, 'shop').wall(p[0], p[1], e[0], e[1], 0, y0, 0, y0, nx, nz, u / 4, (u + bays) / 4, 0, 1, [1, 1, 1]); awnings.push({ a: p, b: e, nx, nz, L, bays }); }
         }
         g.wall(p[0], p[1], e[0], e[1], y0, b.h, y0, b.h, nx, nz, run / 4, (run + bays) / 4, (ov + f0) / 4, (ov + b.f) / 4, tint); if (bays >= 1) run += bays;
       });
@@ -651,11 +682,12 @@
   W.build = function () {
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
-    W.initLandmarks({ Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd() }, M);
+    const kit = { Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
+    W.initLandmarks(kit, M);
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
-    W.group.add(conc.mesh(M.concrete)); plant(); drawMap();
+    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
