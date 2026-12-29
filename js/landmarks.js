@@ -109,5 +109,59 @@
     }
   });
 
-  W.initLandmarks = (util, mats) => { U = util; M = mats; };
+  // ------------------------------------------------------------------ 2. Cyber Gateway
+  // Two office bars tied together at each end by a giant white portal that overhangs both sides.
+  L.push({
+    name: 'Cyber Gateway', spot: { x: -697, z: 6, face: [-746, -52] },
+    claim() { const b = claim(b => b.name === 'Nexiilabs'); b.name = 'Cyber Gateway'; b.h = 27; this.b = b; },
+    build() {
+      const O = [-740, 0, -62.2], u = [.952, 0, .306], v = [.306, 0, -.952], H = 27, at = (a, b, y = 0) => [O[0] + u[0] * a + v[0] * b, y, O[2] + u[2] * a + v[2] * b];
+      const white = [1, 1, 1], panel = new U.Geo(), gl = new U.Geo(), ofc = new U.Geo(), p = new U.Geo(), conc = new U.Geo(), roof = new U.Geo(), grey = U.col('#c9cbc9'), P = 1 / 6;
+      const Y = [0, 1, 0], round = (cx, cy, r, sy = 1) => Array.from({ length: 16 }, (_, i) => [cx + Math.cos(i / 8 * Math.PI) * r, cy + Math.sin(i / 8 * Math.PI) * r * sy]);
+      for (const [a, dir, half] of [[-1.8, 1, 45.7], [-105.2, -1, 45.7]]) { // end portals
+        const ax = [v[0] * -dir, 0, v[2] * -dir], o = at(a, 0); // seen from outside, x runs left to right
+        const outline = [[-half, 0], [-17.5, 0], [-10, 22.6], [10, 22.6], [17.5, 0], [half, 0], [half, H], [-half, H]], holes = [];
+        for (const s of [-1, 1]) { // stacked raking openings by the outer edges
+          holes.push([[s * 43, 14.8], [s * 43, 24], [s * 32.5, 24], [s * 31.6, 23], [s * 34.2, 15.6], [s * 35.2, 14.8]], [[s * 43, 3], [s * 43, 13], [s * 35.6, 13], [s * 35, 12], [s * 38, 3.8], [s * 38.8, 3]]);
+        }
+        for (let i = -2; i <= 2; i++) holes.push(round(i * 3.5, 24.9, 1.1, .85)); // the five portholes over the opening
+        plate(panel, o, ax, Y, outline, holes, 3.6, white, P);
+        for (const s of [-1, 1]) { // zig-zag escape stairs down the face
+          for (let f = 0; f < 6; f++) { const y = 3 + f * 3.8, c = s * (25.5 - f * .9), d = f % 2 ? 1 : -1, q = (x, yy, out) => { const w = add(o, ax, c + x); return [w[0] + u[0] * dir * out, yy, w[2] + u[2] * dir * out]; };
+            beam(p, q(-2.6 * d, y, 2.9), q(2.6 * d, y + 3.8, 2.9), 1.7, .4, grey); beam(p, q(2.4 * d, y + 3.7, 2.9), q(4.2 * d, y + 3.7, 2.9), 1.9, .35, grey);
+            for (const k of [.9, 1.3]) beam(p, q(-2.6 * d, y + k, 3.75), q(2.6 * d, y + 3.8 + k, 3.75), .07, .07, U.col('#8d9294')); }
+        }
+        if (dir === 1) for (const s of [-1, 1]) { const e = at(a, s * (half + .06)); sign(stack('CYBER GATEWAY'), e[0], 14.5, e[2], v[0] * s, v[2] * s, 1.75, { color: '#2d4668', font: 'Georgia, serif', lead: .98 }); }
+      }
+      for (const s of [-1, 1]) { // office bars
+        const q = (a, b, y) => at(a, s * b, y), face = (g, a0, a1, b, y0, y1, out, c, su, sv) => { const A = q(a0, b), B = q(a1, b); g.wall(A[0], A[2], B[0], B[2], y0, y1, y0, y1, v[0] * s * out, v[2] * s * out, 0, Math.abs(a1 - a0) * su, 0, (y1 - y0) * sv, c); };
+        face(gl, -3.5, -103.5, 37, 0, H - 1.2, 1, [.72, .95, 1.2], 1 / 12, 1 / 15); face(panel, -3.5, -103.5, 37.05, H - 1.8, H, 1, white, P, P);
+        face(ofc, -3.5, -103.5, 11, 0, H, -1, white, 1 / 16, 1 / 15.4);
+        U.fill(roof, [q(-3, 11), q(-103.6, 11), q(-103.6, 37), q(-3, 37)].map(w => [w[0], w[2]]), [], H - .6, .1, U.col('#b9b6ae'));
+        // rounded stair core half way along, with raking white cheeks cut into the glass
+        const o = q(-53.5, 37.12), ax = [u[0] * -s, 0, u[2] * -s]; plate(panel, o, ax, Y, [[-6, 0], [6, 0], [13.5, H], [-13.5, H]], [], .3, white, P);
+        const c = q(-53.5, 37), n = 14; let prev = null; const base = Math.atan2(v[2] * s, v[0] * s);
+        for (let i = 0; i <= n; i++) { const t = base - 1.75 + 3.5 * i / n, w = [c[0] + Math.cos(t) * 7.2, c[2] + Math.sin(t) * 7.2, Math.cos(t), Math.sin(t)]; if (prev) { const nx = (prev[2] + w[2]) / 2, nz = (prev[3] + w[3]) / 2, mid = Math.abs(i - n / 2 - .5) < 2.2; panel.wall(prev[0], prev[1], w[0], w[1], 0, H + 3, 0, H + 3, nx, nz, i * .3, (i + 1) * .3, 0, 5, white);
+          if (mid) for (const [y0, y1] of [[3, 11.5], [14, 24]]) gl.wall(prev[0] + nx * .08, prev[1] + nz * .08, w[0] + nx * .08, w[1] + nz * .08, y0, y1, y0, y1, nx, nz, i / 8, (i + 1) / 8, 0, .6, [.72, .95, 1.2]); } prev = w; }
+        U.fill(roof, arc(c[0], c[2], 7.2, 0, Math.PI * 2 * 15 / 16, 15).map(w => [w[0], w[1]]), [], H + 3, .1, grey);
+        const pl = q(-70, 24); roof.box(pl[0], pl[2], H - .6, H + 2.6, 13, 5, u[0], u[2], U.col('#a7aaab'));
+      }
+      for (let k = 1; k < 7; k++) { const a = -104 * k / 7; beam(p, at(a, -11, 21), at(a, 11, 21), 1.4, 1.2, grey); } // ties across the open centre
+      // folded concrete entrance canopy on ribbed piers, beside the main road
+      let c0 = null; for (let a = 30; a < 70 && !c0; a += 4) for (let b = -26; b < 30; b += 4) { const w = at(a, b); if ([[0, 0], [9, 0], [-9, 0], [0, 3], [0, -3], [14, 0]].every(([i, j]) => { const q = at(a + j, b + i); return !U.nearRoad(q[0], q[2], 1.5, true); })) { c0 = [a, b]; break; } }
+      if (c0) {
+        const [a, b] = c0, q = (x, y, z) => at(a + z, b + x, y), C = U.col('#cfccc2'), tip = q(15, 9.2, 0), l = [q(-13, 13, -3), q(-13, 13, 3)], m = [q(1, 8.2, -2.6), q(1, 8.2, 2.6)], mt = [q(1, 10.4, -2.6), q(1, 10.4, 2.6)], lt = [q(-13, 14.4, -3), q(-13, 14.4, 3)];
+        const two = (...w) => { quad(conc, ...w, C); quad(conc, ...w.slice().reverse(), C); };
+        two(lt[0], lt[1], mt[1], mt[0]); two(l[0], l[1], m[1], m[0]); two(l[0], m[0], mt[0], lt[0]); two(l[1], m[1], mt[1], lt[1]); two(l[0], l[1], lt[1], lt[0]); two(mt[0], mt[1], tip, tip); two(m[0], m[1], tip, tip); two(m[0], tip, tip, mt[0]); two(m[1], tip, tip, mt[1]);
+        for (const [x, w] of [[-8, 1.6], [0, 2.2]]) { const f = q(x, 0, 0); conc.box(f[0], f[2], 0, x < 0 ? 11.5 : 8.6, w / 2, 1.5, v[0], v[2], C); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const A = q(x + i * w / 2, 0, j * 1.5), B = q(x - j * w / 2 * (i * j), 0, i * j * j * 1.5); U.solid(A[0], A[2], B[0], B[2], 0, 9, 'wall'); } }
+        const t = q(-4, 3.2, 1.7); sign('HITEC CITY', t[0], t[1], t[2], u[0], u[2], .95, { color: '#5b5e60', bg: '#d9d7cf', font: 'Georgia, serif' });
+      }
+      W.group.add(panel.mesh(M.panel), gl.mesh(M.glass), ofc.mesh(M.office), p.mesh(M.paint), conc.mesh(M.concrete), roof.mesh(M.solid));
+    }
+  });
+
+  W.initLandmarks = (util, mats) => {
+    U = util; M = mats;
+    M.panel = U.facade('#e4e5e2', 130, (g, S, glass, i, lift) => { g.fillStyle = 'rgba(60,66,70,.34)'; g.fillRect(0, 0, S, 2.5); g.fillRect(0, 0, 2.5, S); lift(0, 0, S, 4, 60); lift(0, 0, 4, S, 60); }, { grain: 5 }); // clad in square metal panels
+  };
 })();
