@@ -62,10 +62,13 @@
     if (e.repeat || !car) return;
     if (e.code === 'KeyC') { view = (view + 1) % 3; snap = true; }
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
+    const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
     if (e.code === 'KeyM' || (e.code === 'Escape' && bigMap)) toggleMap();
   });
   addEventListener('keyup', e => { if (KEYS[e.code]) inp[KEYS[e.code]] = false; });
   addEventListener('blur', () => { for (const k in inp) inp[k] = false; });
+
+  function goTo(l) { const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (bigMap) toggleMap(); }
 
   // ---------------------------------------------------------------- camera
   let snap = true; const cam = { x: 0, y: 0, z: 0, yaw: 0 }, look = new T.Vector3();
@@ -142,7 +145,7 @@
     big.width = W.map.width; big.height = W.map.height;
     car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
     $('load').remove(); $('hud').hidden = false;
-    window.Game = { car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
+    window.Game = { goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
     if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); });
   }, 60);
 })();

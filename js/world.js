@@ -214,6 +214,7 @@
       if (rnd() < .5) { glass(6, 40, S - 12, S - 44, '#39434a', 20, 130); g.fillStyle = 'rgba(255,225,170,.25)'; g.fillRect(12, 48, S - 24, 40); }
       else { g.fillStyle = pick(['#7f8b94', '#5c7f8f', '#94806a']); g.fillRect(6, 40, S - 12, S - 42); lift(6, 40, S - 12, S - 42, 90); g.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 44; y < S - 2; y += 6) { g.fillRect(6, y, S - 12, 2); lift(6, y, S - 12, 3, 125); } }
     }, { floors: 1 });
+    M.paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .05 });
     M.frame = facade('#a9a69f', 240, (g, S, glass, i, lift) => { glass(12, 14, S - 24, S - 24, '#2b2a28', 250, 0); if (rnd() < .3) { g.fillStyle = '#9c5b42'; g.fillRect(12, 60, S - 24, S - 70); lift(12, 60, S - 24, S - 70, 105); } }, { grain: 26 });
     return M;
   }
@@ -528,6 +529,7 @@
     let n = 0;
     for (const b of buildings) {
       if (b.skip) continue; n++;
+      if (b.custom) { if (b.solid) for (const q of [b.o, ...b.hs]) q.forEach((p, i) => { const e = q[(i + 1) % q.length]; solid(p[0], p[1], e[0], e[1], 0, b.h, 'wall'); }); continue; } // modelled in landmarks.js
       const rings = [b.o, ...b.hs], roof = geo(b, 'solid'), rc = pick(ROOF);
       if (b.type === 'roof' || b.type === 'train_station') { // canopies and the elevated metro station stand on air
         const y0 = b.type === 'roof' ? 4.7 : 10.5, y1 = b.type === 'roof' ? 5.1 : 22, c = col('#c8ccce'); b.solid = false; b.h = y1;
@@ -654,11 +656,15 @@
 
   W.build = function () {
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
-    parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings(); meshAreas(M);
+    parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
+    W.initLandmarks({ Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd() }, M);
+    for (const l of window.Landmarks) if (l.claim) l.claim();
+    meshAreas(M);
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc); cableBridge(conc);
+    for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
     W.group.add(conc.mesh(M.concrete)); plant(); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
-    W.group.traverse(o => { o.matrixAutoUpdate = false; });
+    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
   };
   W.util = { cross, inPoly, roadGrid };
