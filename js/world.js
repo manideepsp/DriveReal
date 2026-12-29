@@ -422,7 +422,8 @@
         if (prevLow) g.wall(l0[0], l0[2], r0[0], r0[2], 0, ha, 0, ha, ux, uz, 0, W1 * .4, 0, ha * .2, CONC2);
         if (nextLow) g.wall(l1[0], l1[2], r1[0], r1[2], 0, hb, 0, hb, -ux, -uz, 0, W1 * .4, 0, hb * .2, CONC2);
         run += L;
-        if (run > 26 && ha > 4) { if (pier(g, a[0], a[1], ha - 1.2, .8, Math.min(1.6, r.hw * .3), ux, uz)) { g.box(a[0], a[1], ha - 2.2, ha - 1.2, .9, r.hw * .8, ux, uz, CONC2); run = 0; } }
+        const span = r.name === 'Durgam Cheruvu Bridge' && parks.some(q => q.kind === 'water' && inPoly(q.o, a[0], a[1])); // the cable-stayed span has no piers in the lake
+        if (run > 26 && ha > 4 && !span) { if (pier(g, a[0], a[1], ha - 1.2, .8, Math.min(1.6, r.hw * .3), ux, uz)) { g.box(a[0], a[1], ha - 2.2, ha - 1.2, .9, r.hw * .8, ux, uz, CONC2); run = 0; } }
       }
     }
   }
@@ -617,27 +618,6 @@
     W.stats.trees = trees.length; W.stats.lamps = lamps.length;
   }
 
-  // Durgam Cheruvu cable-stayed bridge: pylons and stays are not in OSM, so they are placed over the mapped deck.
-  function cableBridge(conc) {
-    const rs = roads.filter(r => r.bridge && r.name === 'Durgam Cheruvu Bridge'); if (rs.length < 2) return;
-    const lake = parks.filter(p => p.kind === 'water');
-    const wet = rs.map(r => r.pts.filter(q => lake.some(l => inPoly(l.o, q[0], q[1])))).sort((a, b) => b.length - a.length);
-    if (wet[0].length < 4) return;
-    const all = wet[0], e0 = all[0], e1 = all[all.length - 1], L = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), ux = (e1[0] - e0[0]) / L, uz = (e1[1] - e0[1]) / L;
-    // centre between the carriageways
-    const mid = [(e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2], other = rs.find(r => !r.pts.includes(e0)); let o = Infinity, off = 0;
-    for (const q of other.pts) { const dx = q[0] - mid[0], dz = q[1] - mid[1], a = Math.abs(dx * ux + dz * uz); if (a < o) { o = a; off = -dx * uz + dz * ux; } }
-    const cx = mid[0] - uz * off / 2, cz = mid[1] + ux * off / 2, Y = 7, half = 117, lines = [];
-    W.stats.cable = { gap: +Math.abs(off).toFixed(1), overWater: +L.toFixed(0), x: cx, z: cz, ux, uz };
-    for (const s of [-1, 1]) {
-      const x = cx + ux * half * s, z = cz + uz * half * s; conc.box(x, z, 0, Y + 46, 1.7, .8, ux, uz, col('#e4e1d8'));
-      for (let k = 1; k <= 13; k++) for (const d of [-1, 1]) for (const w of [-.5, .5]) lines.push(x, Y + 14 + k * 2.3, z, x + ux * d * (8 + k * 7.6) - uz * w, Y + .3, z + uz * d * (8 + k * 7.6) + ux * w);
-    }
-    const g = new T.CylinderGeometry(.09, .09, 1, 5), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: '#e9e4d2', roughness: .5 }), lines.length / 6), O = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
-    for (let i = 0; i < lines.length; i += 6) { v.set(lines[i + 3] - lines[i], lines[i + 4] - lines[i + 1], lines[i + 5] - lines[i + 2]); const l = v.length(); O.position.set((lines[i] + lines[i + 3]) / 2, (lines[i + 1] + lines[i + 4]) / 2, (lines[i + 2] + lines[i + 5]) / 2); O.quaternion.setFromUnitVectors(up, v.normalize()); O.scale.set(1, l, 1); O.updateMatrix(); m.setMatrixAt(i / 6, O.matrix); }
-    m.computeBoundingSphere(); W.group.add(m);
-  }
-
   // ------------------------------------------------------------------ 2D map for the HUD
   W.mapScale = .5;
   function drawMap() {
@@ -658,9 +638,8 @@
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
     W.initLandmarks({ Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd() }, M);
-    for (const l of window.Landmarks) if (l.claim) l.claim();
-    meshAreas(M);
-    const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc); cableBridge(conc);
+    meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
+    const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
     W.group.add(conc.mesh(M.concrete)); plant(); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;

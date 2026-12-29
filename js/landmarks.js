@@ -160,6 +160,51 @@
     }
   });
 
+  // ------------------------------------------------------------------ 3. Durgam Cheruvu cable bridge
+  // One faceted pylon at each bank, standing between the carriageways, with a single fan of white stays each way.
+  L.push({
+    name: 'Durgam Cheruvu Cable Bridge', spot: { x: 0, z: 0, face: [0, 0] },
+    claim() { // centre line between the two mapped carriageways, over the water
+      const rs = U.roads.filter(r => r.bridge && r.name === 'Durgam Cheruvu Bridge'), lake = U.parks.filter(q => q.kind === 'water');
+      const all = rs.map(r => r.pts.filter(q => lake.some(l => U.inPoly(l.o, q[0], q[1])))).sort((a, b) => b.length - a.length)[0], e0 = all[0], e1 = all[all.length - 1], l = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+      const ux = (e1[0] - e0[0]) / l, uz = (e1[1] - e0[1]) / l, mid = [(e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2], far = rs.find(r => !r.pts.includes(e0)), own = rs.find(r => r.pts.includes(e0));
+      const offset = (r, x, z) => { let b = null; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], c = r.pts[i], n = W.nearest({ ax: a[0], az: a[1], bx: c[0], bz: c[1] }, x, z); if (!b || n.d < b.d) b = { d: n.d, o: -(n.x - x) * uz + (n.z - z) * ux, i, t: n.t, h: r.h[i - 1] + (r.h[i] - r.h[i - 1]) * n.t, x: n.x, z: n.z }; } return b; };
+      this.axis = { ux, uz, mid, rs: [own, far], offset };
+      const at = d => { const x = mid[0] + ux * d, z = mid[1] + uz * d, a = offset(own, x, z), b = offset(far, x, z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: (a.h + b.h) / 2, gap: Math.abs(a.o - b.o) - own.hw - far.hw }; };
+      this.at = at; this.half = 117;
+      const s = offset(own, mid[0] - ux * 62, mid[1] - uz * 62), k = own.pts[s.i], j = own.pts[s.i - 1], fwd = own.one ? 1 : 1, dir = [(k[0] - j[0]) * fwd, (k[1] - j[1]) * fwd];
+      const start = dir[0] * ux + dir[1] * uz > 0 ? s : offset(far, mid[0] - ux * 62, mid[1] - uz * 62);
+      const f = at(100); this.spot = { x: start.x, z: start.z, y: start.h, face: [f.x, f.z] };
+      W.stats.cable = { x: mid[0], z: mid[1], ux, uz, gap: at(0).gap, gapPylon: [at(-117).gap, at(117).gap] };
+    },
+    build() {
+      const { ux, uz, rs, offset, mid } = this.axis, p = new U.Geo(), k = new U.Geo(), white = U.col('#dfe2e4'), edge = U.col('#c3c8cb'), px = -uz, pz = ux;
+      const lines = [];
+      for (const s of [-1, 1]) {
+        const c = this.at(s * this.half), Y = c.y, sec = [[-Y, 1.9, 1], [15, 1.8, 1], [22, 1.85, 1.15], [33, 2.9, 3], [38, 2.85, 2.95], [54, 1.5, 1.5]]; // [height above deck, half length, half width]
+        const ring = ([y, a, b]) => { const m = Math.min(a, b) * .45; return [[a, -b + m], [a, b - m], [a - m, b], [-a + m, b], [-a, b - m], [-a, -b + m], [-a + m, -b], [a - m, -b]].map(([i, j]) => [c.x + ux * i + px * j, Y + y, c.z + uz * i + pz * j]); };
+        for (let q = 1; q < sec.length; q++) { const A = ring(sec[q - 1]), B = ring(sec[q]); for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; quad(p, A[j], A[i], B[i], B[j], i % 2 ? edge : white); } }
+        const top = ring(sec[5]); for (let i = 1; i < 7; i++) p.up(top[0][0], top[0][1], top[0][2], top[i][0], top[i][1], top[i][2], top[i + 1][0], top[i + 1][1], top[i + 1][2], .2, white);
+        for (const w of [-1, 1]) quad(p, ...[[-.55, 35], [.55, 35], [.35, 52], [-.35, 52]].map(([a, y]) => { const b = 2.98 - Math.max(0, (y - 38) / 16) * 1.45; return [c.x + ux * a * w * -1 + px * (b + .03) * w, Y + y, c.z + uz * a * w * -1 + pz * (b + .03) * w]; }), U.col('#8f979c')); // recessed slot in the head
+        p.box(c.x, c.z, 0, Y - 1.3, 3.2, 4.2, ux, uz, edge); // broad pier below the deck
+        for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const n = [-j, i], P = (a, b) => [c.x + ux * 3.2 * a + px * 4.2 * b, c.z + uz * 3.2 * a + pz * 4.2 * b], A = P(i, j), B = P(n[0], n[1]); U.solid(A[0], A[1], B[0], B[1], 0, Y - 1.4, 'pier'); }
+        for (let n = 0; n < 12; n++) for (const d of [-1, 1]) { const e = this.at(s * this.half + d * (13 + n * 6.6)); lines.push([[c.x + ux * d * 1.95, Y + 14 + n * 1.7, c.z + uz * d * 1.95], [e.x, e.y + .4, e.z]]); }
+      }
+      const g = new T.CylinderGeometry(.13, .13, 1, 6), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: '#f4f5f3', roughness: .4 }), lines.length), O = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
+      lines.forEach(([a, b], i) => { v.set(...sub(b, a)); const l = v.length(); O.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); O.quaternion.setFromUnitVectors(up, v.normalize()); O.scale.set(1, l, 1); O.updateMatrix(); m.setMatrixAt(i, O.matrix); });
+      m.castShadow = true; m.computeBoundingSphere(); W.group.add(m);
+      // median between the carriageways, black and yellow kerbs, rails and slim lamps
+      const yel = U.col('#e3b21c'), blk = U.col('#1d1e20'), rail = U.col('#b9bec2'); let n = 0;
+      for (let d = -230; d < 230; d += 2) {
+        const a = this.at(d), b = this.at(d + 2); if (a.gap > 0 && a.gap < 12 && a.y > 1.2) { const w = a.gap / 2 + .1, l = [a.x - px * w, a.y - .02, a.z - pz * w], r = [a.x + px * w, a.y - .02, a.z + pz * w], l1 = [b.x - px * w, b.y - .02, b.z - pz * w], r1 = [b.x + px * w, b.y - .02, b.z + pz * w]; quad(p, l, r, r1, l1, edge); quad(p, l1, r1, r, l, edge); }
+        for (const r of rs) { const q = offset(r, mid[0] + ux * d, mid[1] + uz * d); if (q.h < 1.2) continue; const e = offset(r, mid[0] + ux * (d + 2), mid[1] + uz * (d + 2)); for (const w of [-1, 1]) { const o = (r.hw - .14) * w; beam(k, [q.x + px * o, q.h + .16, q.z + pz * o], [e.x + px * o, e.h + .16, e.z + pz * o], .24, .34, n % 2 ? yel : blk);
+          const o2 = (r.hw + .15) * w; for (const y of [1.2, 1.5]) beam(p, [q.x + px * o2, q.h + y, q.z + pz * o2], [e.x + px * o2, e.h + y, e.z + pz * o2], .07, .07, rail); if (n % 2) beam(p, [q.x + px * o2, q.h + .9, q.z + pz * o2], [q.x + px * o2, q.h + 1.5, q.z + pz * o2], .08, .08, rail); } }
+        n++;
+      }
+      W.group.add(p.mesh(M.paint), k.mesh(M.paint));
+    }
+  });
+
   W.initLandmarks = (util, mats) => {
     U = util; M = mats;
     M.panel = U.facade('#e4e5e2', 130, (g, S, glass, i, lift) => { g.fillStyle = 'rgba(60,66,70,.34)'; g.fillRect(0, 0, S, 2.5); g.fillRect(0, 0, 2.5, S); lift(0, 0, S, 4, 60); lift(0, 0, 4, S, 60); }, { grain: 5 }); // clad in square metal panels
