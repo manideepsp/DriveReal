@@ -533,7 +533,9 @@
   // ------------------------------------------------------------------ buildings
   const buildings = [];
   function parseBuildings() {
-    for (const [h, lv, type, name, ring, ...holes] of D.buildings) {
+    const HT = window.HEIGHTS && window.HEIGHTS.length === D.buildings.length ? window.HEIGHTS : []; // measured heights, row for row with the map
+    for (const [row, [tag, lv, type, name, ring, ...holes]] of D.buildings.entries()) {
+      const src = tag ? 1 : lv ? 2 : HT[row] ? HT[row][0] : 0, h = tag || (src === 3 ? HT[row][1] : 0);
       const o = toRing(ring, true); if (o.length < 3) continue;
       const A = area(o); if (A < 6) continue;
       let cx = 0, cz = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -551,7 +553,7 @@
       }
       b.style = type === 'construction' ? 'frame' : (work && A > 500) || (!home && A > 900) ? (R * 97 % 1 < .5 ? 'glass' : 'office') : 'home';
       const fh = b.style === 'home' || b.style === 'frame' ? 3.2 : 3.9;
-      b.h = h ? h / 10 : f * fh + .5; b.f = h && !lv ? Math.max(1, Math.round(h / 10 / fh)) : f; b.est = !h && !lv;
+      b.h = h ? h / 10 : f * fh + .5; b.f = h && !lv ? Math.max(1, Math.round(h / 10 / fh)) : f; b.src = src; b.osmName = name;
       buildings.push(b); bldGrid.add(x0, z0, x1, z1, 4, b);
     }
     // Footprints that OSM has lying across a public carriageway would block it, so they are left out.
@@ -613,8 +615,25 @@
     for (const g of tiles.values()) W.group.add(g.mesh(M[g.mat]));
     const cg = new T.CylinderGeometry(.62, .68, 1.5, 10); cg.translate(0, .75, 0); // rooftop water tanks
     scatter(cg, new T.MeshStandardMaterial({ color: '#1d1e20', roughness: .6 }), tanks.map(t => ({ x: t[0], y: t[1], z: t[2], s: 1, r: 0 })));
-    W.stats.buildings = n; W.stats.skipped = buildings.length - n; W.stats.estimated = buildings.filter(b => !b.skip && b.est).length;
+    W.stats.buildings = n; W.stats.skipped = buildings.length - n; W.stats.estimated = buildings.filter(b => !b.skip && W.match(b) === 'guessed').length;
   }
+
+  // ------------------------------------------------------------------ how well each building is matched to real data
+  W.SOURCES = ['guessed', 'OpenStreetMap height', 'OpenStreetMap floor count', 'Open Buildings 2023 satellite estimate'];
+  W.match = b => b.photo ? 'photo' : b.src ? 'data' : 'guessed'; // b.photo is set only for landmarks that passed a review against their photos
+  W.matchColours = { photo: '#2f7fe0', data: '#2fa866', guessed: '#e0662f' };
+  W.matchCounts = () => { const n = { photo: 0, data: 0, guessed: 0, total: 0, src: [0, 0, 0, 0] }; for (const b of buildings) if (!b.skip) { n[W.match(b)]++; n.total++; n.src[b.src]++; } return n; };
+  W.matchView = function () { // a coloured skin over every building, made the first time it is asked for
+    const tiles = new Map(), group = new T.Group(), mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    for (const b of buildings) {
+      if (b.skip) continue; const k = Math.floor(b.cx / 320) + ',' + Math.floor(b.cz / 320), c = col(W.matchColours[W.match(b)]); let g = tiles.get(k); if (!g) tiles.set(k, g = new Geo());
+      const y0 = b.type === 'roof' ? 4.7 : b.type === 'train_station' ? 10.5 : 0;
+      for (const q of [b.o, ...b.hs]) q.forEach((p, i) => { const e = q[(i + 1) % q.length], L = Math.hypot(e[0] - p[0], e[1] - p[1]); if (L > .05) g.wall(p[0], p[1], e[0], e[1], y0, b.h, y0, b.h, (e[1] - p[1]) / L, -(e[0] - p[0]) / L, 0, 1, 0, 1, c); });
+      fill(g, b.o, b.hs, b.h, .1, c);
+    }
+    for (const g of tiles.values()) group.add(g.mesh(mat)); return group;
+  };
+  W.buildingAhead = function (x, z, yaw) { for (let d = 2; d < 120; d += 1.5) { const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d; for (const b of bldGrid.at(px, pz)) if (!b.skip && inPoly(b.o, px, pz)) return b; } return null; };
 
   // Instances split into tiles so off-screen ones are culled.
   function scatter(geo, mat, items, tint) {

@@ -35,14 +35,14 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 - [ ] A2. Check other open height data the same way (GlobalBuildingAtlas first, then GHSL and others) and choose the order of preference
 - [x] A3. Set quality checks: minimum footprint overlap, plausible height range, agreement between datasets, and comparison with buildings of known height
 - [x] A4. Write `tools/build-heights.ps1` to make `data/heights.js`, with height, source, year and confidence for each building
-- [ ] A5. Use the real heights in the game, and update collisions, roof signs and landmark surroundings to match
+- [x] A5. Use the real heights in the game, and update collisions, roof signs and landmark surroundings to match
 - [ ] A6. Refresh type and name from OpenStreetMap where mapped
-- [ ] A7. Write `data/SOURCES.md` with licences and attribution, and add the credits to the game
+- [x] A7. Write `data/SOURCES.md` with licences and attribution, and add the credits to the game
 - [x] A8. Report the matched percentage by source
 
 #### Result: 49.1%, short of the 60% target
 
-4,719 of 9,613 buildings in the map data have a usable height; 60% would be 5,768. The heights are in `data/heights.js` but the game does not load them yet (A5).
+4,719 of 9,613 buildings in the map data have a usable height; 60% would be 5,768. The game uses these heights. It draws 9,608 of the buildings, of which 4,717 (49.1%) are matched; the B key shows this. Speed on the GTX 1650 with the new heights: 84-107 fps at ten places.
 
 | Source | Buildings | Share |
 |---|---|---|
@@ -61,6 +61,7 @@ Other height data:
 - 3D-GloBFP: downloaded and rejected. Almost no relation to mapped floors (r = 0.12, against 0.93 for Open Buildings on the same 89 buildings). Its data files also carry no licence on Figshare, although the Zenodo record says CC BY 4.0.
 - Microsoft building footprints: no heights in this area.
 - GlobalBuildingAtlas: not used, heights are CC BY-NC.
+- OpenStreetMap on 29 December 2026: 161 buildings with a height or floor count, against 147 in this map, so refreshing it (A6) adds about 14.
 - GHSL: not tested. Its cells are about 100 m, too coarse for single buildings.
 
 ### B. Facades
@@ -89,9 +90,10 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - (list added by C3)
 
 ### D. Debug view
-- [ ] D1. Key that colours buildings as photo-matched, data-matched or guessed, with a legend
-- [ ] D2. Live percentages and counts, plus the height source of the building in front of the car
+- [x] D1. Key that colours buildings as photo-matched, data-matched or guessed, with a legend
+- [x] D2. Live percentages and counts, plus the height source of the building in front of the car
 - [ ] D3. Automatic check that no guessed height is counted as matched and every shown name exists in OpenStreetMap
+  - Checked by hand so far: no guessed height is counted as matched. Two landmark names, Cyber Towers and Cyber Gateway, come from their photo sources, not from an OpenStreetMap building name.
 
 **Stage 1 is done when** the debug view shows at least 60% matched, or the shortfall is explained.
 

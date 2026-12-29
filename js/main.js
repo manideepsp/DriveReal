@@ -61,6 +61,7 @@
     if (KEYS[e.code]) { inp[KEYS[e.code]] = true; e.preventDefault(); $('help').classList.add('gone'); return; }
     if (e.repeat || !car) return;
     if (e.code === 'KeyC') { view = (view + 1) % 3; snap = true; }
+    if (e.code === 'KeyB') toggleMatch();
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
     if (e.code === 'KeyM' || (e.code === 'Escape' && bigMap)) toggleMap();
@@ -112,12 +113,23 @@
   function toggleMap() { bigMap = !bigMap; $('mapwrap').hidden = !bigMap; if (bigMap) drawBig(); }
   mini.addEventListener('click', toggleMap); $('close').addEventListener('click', toggleMap);
   big.addEventListener('click', e => { const r = big.getBoundingClientRect(); car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; toggleMap(); });
+  // Debug view: which buildings rest on real data
+  let skin = null;
+  function toggleMatch() {
+    if (!skin) {
+      skin = W.matchView(); skin.visible = false; scene.add(skin); const n = W.matchCounts(), box = $('matchrows');
+      for (const [k, t] of [['photo', 'Photo-matched'], ['data', 'Data-matched'], ['guessed', 'Guessed height']]) { const r = document.createElement('div'), i = document.createElement('i'); i.style.background = W.matchColours[k]; r.append(i, t + ': ' + n[k].toLocaleString('en') + ' (' + (100 * n[k] / n.total).toFixed(1) + '%)'); box.append(r); }
+      const r = document.createElement('div'); r.append('Matched in total: ' + (100 * (n.photo + n.data) / n.total).toFixed(1) + '% of ' + n.total.toLocaleString('en')); r.className = 'sum'; box.append(r);
+    }
+    skin.visible = !skin.visible; $('match').hidden = !skin.visible; hudT = 0;
+  }
   let hudT = 0, fpsN = 0, fpsT = 0;
   function hud(dt) {
     setText('kmh', String(Math.round(Math.abs(car.speed) * 3.6))); drawMini();
     if ((hudT -= dt) > 0) return; hudT = .15;
     setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
+    if (skin && skin.visible) { const b = W.buildingAhead(car.x, car.z, car.yaw); setText('ahead', b ? 'Ahead: ' + (b.name || 'unnamed building') + ', ' + (b.custom ? 'modelled by hand' : (b.src === 1 ? '' : 'about ') + b.h.toFixed(b.src === 1 ? 1 : 0) + ' m') + '. Height data: ' + W.SOURCES[b.src] : 'No building ahead'); }
   }
   function countFps(t) { // average over half a second
     if (!fpsT || t - fpsT > 2000) { fpsT = t; fpsN = 0; return; }
