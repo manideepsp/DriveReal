@@ -62,7 +62,9 @@ Other height data:
 - Microsoft building footprints: no heights in this area.
 - GlobalBuildingAtlas: not used, heights are CC BY-NC.
 - OpenStreetMap on 29 December 2026: 161 buildings with a height or floor count, against 147 in this map, so refreshing it (A6) adds about 14.
-- GHSL: not tested. Its cells are about 100 m, too coarse for single buildings.
+- GHSL: not downloaded, but shown to be no help. Its finest height grid has 100 m cells, and only 46 guessed buildings cover even a quarter of one.
+
+**60% is out of reach with every source combined.** 1,048 more buildings are needed. Photos could add at most 791 (all buildings with 3 or more Mapillary images from 2 or more sides, counting ones that are already matched), GHSL at most 46 and an OpenStreetMap refresh about 14: 851 in total, or about 58%.
 
 ### B. Facades
 At least 8 Hyderabad styles for each type, with varied colours, chosen by building type and height.
@@ -78,6 +80,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
 ### C. Landmarks
 - [ ] C1. Split `js/landmarks.js` into one file per landmark in `js/landmarks/`, so work can run in parallel
 - [ ] C2. Search Wikimedia Commons and Mapillary for every named or large building; list photo counts and licences in `reference/INDEX.md`
+  - Mapillary counted. Still to do: look at the images, and match the Commons files to buildings
 - [ ] C3. Decide which buildings have enough photos (at least 3 usable, showing 2 or more sides), sort largest first, and add one checkbox for each below
 - [ ] C4. Separate review of the six existing landmarks, then fix the biggest differences
   - [ ] Cyber Towers
