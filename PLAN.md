@@ -53,7 +53,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
 
 ### C. Landmarks
 - [ ] C1. Split `js/landmarks.js` into one file per landmark in `js/landmarks/`, so work can run in parallel
-- [ ] C2. Search Wikimedia Commons, and Mapillary if a token is available, for every named or large building; list photo counts and licences in `reference/INDEX.md`
+- [ ] C2. Search Wikimedia Commons and Mapillary for every named or large building; list photo counts and licences in `reference/INDEX.md`
 - [ ] C3. Decide which buildings have enough photos (at least 3 usable, showing 2 or more sides), sort largest first, and add one checkbox for each below
 - [ ] C4. Separate review of the six existing landmarks, then fix the biggest differences
   - [ ] Cyber Towers
@@ -110,6 +110,7 @@ Parked bikes, parked autos, stalls, awnings and overhead wires are already in th
 ## Rules
 - No Google Maps or Street View imagery.
 - Every photo has its source, author and licence recorded.
+- The Mapillary token stays in `mapillarycreds.txt`, which git ignores. It is used only by download tools, never by the game, and never appears in code, logs or commits.
 - No invented business name on a real building.
 - A guessed height is never counted as matched.
 
@@ -117,5 +118,5 @@ Parked bikes, parked autos, stalls, awnings and overhead wires are already in th
 - **Height accuracy:** satellite heights can be several metres out, and small houses packed together may blur into one another.
 - **Data dates:** Open Buildings 2.5D covers 2016-2023, so newer towers may be missing or too low.
 - **Tall towers:** its heights are expected to be between 0 and 100 m, so taller towers need another source.
-- **Photos:** open photos of ordinary offices are scarce, so photo-matched buildings will be a small share. Most of the 60% must come from height data.
+- **Photos:** Mapillary has at least 100 images around each of Cyber Towers, Cyber Gateway and Inorbit Mall, but their quality and angles are unchecked. Other buildings may have few, so photo-matched buildings will be a small share. Most of the 60% must come from height data.
 - **Speed:** the last measurement was 97-135 fps on the GTX 1650. Traffic, night lights, reflections and camera effects will use up that margin.
