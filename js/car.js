@@ -7,12 +7,12 @@
 
   function buildModel() {
     const g = new T.Group(), body = new T.Group(); g.add(body);
-    const paint = new T.MeshPhysicalMaterial({ color: '#b3161b', roughness: .38, metalness: .25, clearcoat: 1, clearcoatRoughness: .08 });
-    const glass = new T.MeshStandardMaterial({ color: '#2a343b', roughness: .06, metalness: .7 });
+    const paint = new T.MeshPhysicalMaterial({ color: '#b01217', roughness: .42, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.15 }); // metallic base under a glossy clear coat
+    const glass = new T.MeshStandardMaterial({ color: '#3a464d', roughness: .03, metalness: .75, envMapIntensity: 1.2 });
     const black = new T.MeshStandardMaterial({ color: '#17181a', roughness: .8 }), rim = new T.MeshStandardMaterial({ color: '#c9ccd0', roughness: .3, metalness: .85 });
     const mesh = (geo, mat, p = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
     // side profile (x = forward, y = up) extruded across the width
-    const extrude = (shape, width, bevel) => { const e = new T.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 12 }); e.translate(0, 0, -(width - bevel * 2) / 2); e.rotateY(Math.PI / 2); return e; };
+    const extrude = (shape, width, bevel) => { const e = new T.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 20 }); e.translate(0, 0, -(width - bevel * 2) / 2); e.rotateY(Math.PI / 2); return e; };
     const s = new T.Shape();
     s.moveTo(-1.98, .32); s.lineTo(-1.7, .27); s.absarc(-1.3, .33, .41, Math.PI, 0, true); s.lineTo(.89, .27); s.absarc(1.3, .33, .41, Math.PI, 0, true); s.lineTo(1.95, .3);
     s.quadraticCurveTo(2.06, .5, 1.98, .68); s.quadraticCurveTo(1.75, .84, .95, .9); s.lineTo(-1.72, .95); s.quadraticCurveTo(-2.02, .92, -2.04, .72); s.closePath();

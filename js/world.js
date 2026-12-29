@@ -70,7 +70,7 @@
       const px = -uz, pz = ux;
       const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + ux * hx * i + px * hz * j, z + uz * hx * i + pz * hz * j]);
       const n = [[-px, -pz], [ux, uz], [px, pz], [-ux, -uz]];
-      for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; this.wall(a[0], a[1], b[0], b[1], y0, y1, y0, y1, n[i][0], n[i][1], 0, .01, 0, .01, c); }
+      for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; this.wall(a[0], a[1], b[0], b[1], y0, y1, y0, y1, n[i][0], n[i][1], 0, (i % 2 ? hz : hx) * .4, y0 * .2, y1 * .2, c); }
       this.up(q[0][0], y1, q[0][1], q[1][0], y1, q[1][1], q[2][0], y1, q[2][1], .1, c); this.up(q[0][0], y1, q[0][1], q[2][0], y1, q[2][1], q[3][0], y1, q[3][1], .1, c);
     }
     mesh(mat, order) {
@@ -87,10 +87,11 @@
   const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
   // ------------------------------------------------------------------ textures
-  function canvasTex(w, h, draw, srgb = true) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    draw(c.getContext('2d'), w, h);
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+  // Textures draw from their own random stream, so changing how they look can never move a tree or a building.
+  const WORLD_SEED = -1956260576;
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+  function texture(c, srgb, aniso = 8) {
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso;
     if (srgb) t.colorSpace = T.SRGBColorSpace;
     return t;
   }
@@ -109,73 +110,113 @@
     for (let i = 0; i < d.data.length; i += 4) { const n = (rnd() - .5) * amp; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
     g.putImageData(d, 0, 0);
   }
-  // A facade is a 4 bay x 4 floor tile. `cell` paints one window bay into colour and (roughness, metalness) canvases.
-  function facade(base, rough, cell, floors = 4) {
-    const S = 128, w = S * 4, h = S * floors, orm = document.createElement('canvas'); orm.width = w; orm.height = h;
-    const o = orm.getContext('2d'); o.fillStyle = `rgb(0,${rough},0)`; o.fillRect(0, 0, w, h);
-    const map = canvasTex(w, h, g => {
-      speckle(g, w, h, base, 10, 14);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < floors; j++) {
-        const glass = (x, y, ww, hh, c, r = 25, m = 150) => { g.fillStyle = c; g.fillRect(x, y, ww, hh); o.fillStyle = `rgb(0,${r},${m})`; o.fillRect(x, y, ww, hh); };
-        g.save(); o.save(); g.translate(i * S, j * S); o.translate(i * S, j * S); cell(g, S, glass, i, j); g.restore(); o.restore();
-      }
-    });
-    const rm = new T.CanvasTexture(orm); rm.wrapS = rm.wrapT = T.RepeatWrapping; rm.anisotropy = 4;
-    return new T.MeshStandardMaterial({ map, roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1, vertexColors: true });
+  // Turns a grey height canvas into a tangent-space normal map. `panes` are flat glass areas with a slight tilt of their own.
+  function normalMap(g, w, h, strength, panes = [], aniso = 8) {
+    const s = g.getImageData(0, 0, w, h).data, [c, o] = canvas(w, h), out = o.createImageData(w, h), d = out.data;
+    const put = (i, x, y) => { const l = 127.5 / Math.sqrt(x * x + y * y + 1); d[i] = 127.5 + x * l; d[i + 1] = 127.5 + y * l; d[i + 2] = 127.5 + l; d[i + 3] = 255; };
+    const k = strength / 510;
+    for (let y = 0; y < h; y++) {
+      const up = ((y + h - 1) % h) * w, dn = ((y + 1) % h) * w, row = y * w;
+      for (let x = 0; x < w; x++) put((row + x) * 4, (s[(row + (x + w - 1) % w) * 4] - s[(row + (x + 1) % w) * 4]) * k, (s[(dn + x) * 4] - s[(up + x) * 4]) * k);
+    }
+    for (const [px, py, pw, ph, tx, ty] of panes) for (let y = Math.max(0, py + 2); y < Math.min(h, py + ph - 2); y++) for (let x = Math.max(0, px + 2); x < Math.min(w, px + pw - 2); x++) put((y * w + x) * 4, tx, ty);
+    o.putImageData(out, 0, 0); return texture(c, false, aniso);
+  }
+  // A facade is a 4 bay x 4 floor tile. `cell` paints one window bay; colour, roughness/metalness and relief are drawn together.
+  // glass() cuts a recessed reflective pane, lift() raises or sinks a rectangle (128 = wall face).
+  function facade(base, rough, cell, opt = {}) {
+    const floors = opt.floors || 4, S = 128, w = S * 4, h = S * floors, panes = [], tilt = opt.tilt || .012;
+    const [mc, g] = canvas(w, h), [oc, o] = canvas(w, h), [, k] = canvas(w, h);
+    speckle(g, w, h, base, 10, 14); speckle(k, w, h, '#808080', opt.grain || 14, 0);
+    o.fillStyle = `rgb(0,${rough},0)`; o.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < floors; j++) {
+      const lift = (x, y, ww, hh, v) => { k.fillStyle = `rgb(${v},${v},${v})`; k.fillRect(x, y, ww, hh); };
+      const glass = (x, y, ww, hh, c, r = 25, m = 150) => {
+        g.fillStyle = c; g.fillRect(x, y, ww, hh); o.fillStyle = `rgb(0,${r},${m})`; o.fillRect(x, y, ww, hh); lift(x, y, ww, hh, 70);
+        if (r < 100) panes.push([Math.round(i * S + x), Math.round(j * S + y), Math.round(ww), Math.round(hh), (rnd() - .5) * tilt, (rnd() - .5) * tilt]);
+      };
+      const matte = (x, y, ww, hh) => { o.fillStyle = `rgb(0,${rough},0)`; o.fillRect(x, y, ww, hh); };
+      for (const q of [g, o, k]) { q.save(); q.translate(i * S, j * S); }
+      cell(g, S, glass, i, lift, matte);
+      for (const q of [g, o, k]) q.restore();
+    }
+    const orm = texture(oc, false, 4);
+    return new T.MeshStandardMaterial({ map: texture(mc, true), roughnessMap: orm, metalnessMap: orm, normalMap: normalMap(k, w, h, opt.relief || 3.2, panes, 4), roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: opt.env || 1 });
   }
   const pick = a => a[Math.floor(rnd() * a.length)];
 
   function buildMaterials() {
     const M = {};
-    const flat = (o) => new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .95, metalness: 0, depthTest: false, depthWrite: false }, o));
-    const asphalt = canvasTex(512, 512, (g, w, h) => {
-      speckle(g, w, h, '#8a8a8a', 46, 40);
-      g.strokeStyle = 'rgba(40,40,40,.35)'; g.lineWidth = 1.2;
-      for (let i = 0; i < 7; i++) { let x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (rnd() - .5) * 46; y += (rnd() - .3) * 30; g.lineTo(x, y); } g.stroke(); }
-    });
-    const soil = canvasTex(512, 512, (g, w, h) => speckle(g, w, h, '#c9c9c9', 60, 70));
-    M.ground = flat({ map: soil }); M.area = flat({ map: soil });
-    M.road = flat({ map: asphalt, roughness: .88 }); M.mark = flat({ roughness: .7 });
-    M.water = flat({ roughness: .12, metalness: .35 });
-    M.deck = new T.MeshStandardMaterial({ map: asphalt, vertexColors: true, roughness: .88 });
-    M.solid = new T.MeshStandardMaterial({ map: soil, vertexColors: true, roughness: .9 });
+    // Flat ground layers share one plane: drawn after everything solid, in painter's order, without writing depth.
+    const flat = o => new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .95, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }, o));
 
-    M.glass = facade('#a9b4bc', 90, (g, S, glass, i, j) => {
-      const l = 44 + rnd() * 14; glass(3, 26, S / 2 - 5, S - 29, `hsl(${203 + rnd() * 8},34%,${l}%)`, 18, 170); glass(S / 2 + 2, 26, S / 2 - 5, S - 29, `hsl(${203 + rnd() * 8},34%,${l + rnd() * 6}%)`, 18, 170);
+    // asphalt: stone chips standing out of the binder, hairline cracks, slightly polished patches
+    const N = 1024, [ac, ag] = canvas(N, N), [, ah] = canvas(N, N), [rc, rg] = canvas(N, N);
+    speckle(ag, N, N, '#8a8a8a', 30, 90); speckle(ah, N, N, '#808080', 70, 0); speckle(rg, N, N, '#dcdcdc', 26, 150);
+    for (let i = 0; i < 15000; i++) { const x = rnd() * N, y = rnd() * N, r = 1 + rnd() * 1.8, v = 150 + rnd() * 95; ah.fillStyle = `rgba(${v},${v},${v},.8)`; ah.beginPath(); ah.arc(x, y, r, 0, 6.3); ah.fill(); const c = 105 + rnd() * 90; ag.fillStyle = `rgba(${c},${c},${c - 4},.5)`; ag.beginPath(); ag.arc(x, y, r, 0, 6.3); ag.fill(); }
+    for (let i = 0; i < 9; i++) {
+      let x = rnd() * N, y = rnd() * N, a = rnd() * 6.3; const pts = [[x, y]]; for (let k = 0; k < 34; k++) { a += (rnd() - .5) * 1.1; pts.push([x += Math.cos(a) * 9, y += Math.sin(a) * 9]); }
+      for (const [q, c, l] of [[ag, 'rgba(45,45,45,.3)', 1.4], [ah, 'rgba(20,20,20,.5)', 2]]) { q.strokeStyle = c; q.lineWidth = l; q.beginPath(); pts.forEach((a, n) => n ? q.lineTo(a[0], a[1]) : q.moveTo(a[0], a[1])); q.stroke(); }
+    }
+    const asphalt = { map: texture(ac, true), normalMap: normalMap(ah, N, N, 2.6), roughnessMap: texture(rc, false, 4), roughness: 1.05 };
+
+    const [sc, sg] = canvas(512, 512), [, sh] = canvas(512, 512); speckle(sg, 512, 512, '#c9c9c9', 60, 70); speckle(sh, 512, 512, '#808080', 80, 120);
+    const soil = { map: texture(sc, true), normalMap: normalMap(sh, 512, 512, 1.6) };
+
+    // cast concrete: 5 m tile with formwork seams, tie holes, blowholes and rain streaks
+    const [cc, cg] = canvas(512, 512), [, ch] = canvas(512, 512), [qc, qg] = canvas(512, 512);
+    speckle(cg, 512, 512, '#d2d1cd', 14, 60); speckle(ch, 512, 512, '#a0a0a0', 16, 40); speckle(qg, 512, 512, '#d8d8d8', 20, 50);
+    for (let i = 0; i < 26; i++) { const x = rnd() * 512, l = 60 + rnd() * 220, y = Math.floor(rnd() * 2) * 256, q = cg.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(60,56,48,${.05 + rnd() * .1})`); q.addColorStop(1, 'rgba(60,56,48,0)'); cg.fillStyle = q; cg.fillRect(x, y, 3 + rnd() * 12, l); }
+    for (let i = 0; i < 500; i++) { const x = rnd() * 512, y = rnd() * 512, r = .6 + rnd() * 1.4; ch.fillStyle = 'rgba(50,50,50,.8)'; ch.beginPath(); ch.arc(x, y, r, 0, 6.3); ch.fill(); cg.fillStyle = 'rgba(70,68,62,.35)'; cg.beginPath(); cg.arc(x, y, r, 0, 6.3); cg.fill(); }
+    for (const a of [0, 256]) { ch.fillStyle = '#484848'; ch.fillRect(a, 0, 3, 512); ch.fillRect(0, a, 512, 3); cg.fillStyle = 'rgba(50,48,44,.32)'; cg.fillRect(a, 0, 3, 512); cg.fillRect(0, a, 512, 3); for (const x of [64, 192, 320, 448]) for (const y of [64, 192]) { ch.fillStyle = '#303030'; ch.beginPath(); ch.arc(x, a + y, 4, 0, 6.3); ch.fill(); cg.fillStyle = 'rgba(50,48,44,.4)'; cg.beginPath(); cg.arc(x, a + y, 4, 0, 6.3); cg.fill(); } }
+    const concrete = { map: texture(cc, true), normalMap: normalMap(ch, 512, 512, 2.4), roughnessMap: texture(qc, false, 4), roughness: 1 };
+
+    M.ground = flat(soil); M.area = flat(soil); M.road = flat(asphalt); M.mark = flat({ roughness: .6 });
+    M.water = flat({ roughness: .06, metalness: .35 });
+    M.deck = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt));
+    M.concrete = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, concrete));
+    M.solid = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, soil, { roughness: .9 }));
+
+    // curtain wall: coated panes in proud aluminium mullions, each pane a hair out of plane so reflections break up
+    M.glass = facade('#a9b4bc', 90, (g, S, glass, i, lift) => {
+      const l = 40 + rnd() * 9, m = S / 2;
+      for (const x of [3, m + 2]) glass(x, 26, m - 5, S - 29, `hsl(${203 + rnd() * 8},30%,${l + rnd() * 5}%)`, 12, 190);
       glass(3, 3, S - 6, 20, '#5d707d', 60, 160);
-    });
-    M.office = facade('#dedcd6', 215, (g, S, glass) => {
-      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 34, S, 7);
-      glass(0, 41, S, 58, `hsl(207,26%,${36 + rnd() * 10}%)`);
-      g.fillStyle = '#b9bdc0'; g.fillRect(0, 41, 4, 58); g.fillRect(S / 2, 41, 3, 58);
-      g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(0, S - 3, S, 3);
-    });
-    M.home = facade('#efeeea', 230, (g, S, glass, i, j) => {
-      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, S - 5, S, 5);
+      lift(0, 0, 3, S, 215); lift(m - 2, 26, 4, S - 26, 190); lift(S - 3, 0, 3, S, 215); lift(0, 23, S, 3, 200);
+    }, { tilt: .03, env: 1.25 });
+    M.office = facade('#dedcd6', 215, (g, S, glass, i, lift, matte) => {
+      const m = S / 2;
+      for (const x of [0, m]) glass(x, 41, m, 58, `hsl(207,26%,${34 + rnd() * 9}%)`, 14, 170);
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 34, S, 7); lift(0, 30, S, 11, 175);
+      g.fillStyle = '#b9bdc0'; for (const [x, b] of [[0, 4], [m, 3]]) { g.fillRect(x, 41, b, 58); lift(x, 41, b, 58, 120); matte(x, 41, b, 58); }
+      g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(0, S - 3, S, 3); lift(0, S - 3, S, 3, 90); lift(0, 99, S, 4, 160);
+    }, { tilt: .025, env: 1.15 });
+    M.home = facade('#efeeea', 230, (g, S, glass, i, lift, matte) => {
+      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, S - 5, S, 5); lift(0, S - 6, S, 6, 165);
       if (i % 2 === 0) { // balcony bay
-        glass(16, 18, S - 32, S - 26, '#3a4147', 120, 30); g.fillStyle = '#6d5a48'; g.fillRect(24, 28, 34, S - 36);
+        glass(16, 18, S - 32, S - 26, '#3a4147', 120, 30); g.fillStyle = '#6d5a48'; g.fillRect(24, 28, 34, S - 36); matte(24, 28, 34, S - 36); lift(24, 28, 34, S - 36, 85);
         g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(16, 18, S - 32, 12);
-        g.fillStyle = '#d8d6d0'; g.fillRect(8, S - 46, S - 16, 40); g.strokeStyle = 'rgba(70,70,70,.6)'; g.lineWidth = 2;
-        for (let x = 14; x < S - 8; x += 9) { g.beginPath(); g.moveTo(x, S - 42); g.lineTo(x, S - 10); g.stroke(); }
-        if (rnd() < .5) { g.fillStyle = pick(['#a5413c', '#3f6fa0', '#d0a43a', '#4f8a5b']); g.fillRect(26 + rnd() * 40, S - 50, 20, 26); }
+        g.fillStyle = '#d8d6d0'; g.fillRect(8, S - 46, S - 16, 40); lift(8, S - 46, S - 16, 40, 190); matte(8, S - 46, S - 16, 40);
+        g.fillStyle = 'rgba(70,70,70,.6)'; for (let x = 14; x < S - 8; x += 9) { g.fillRect(x - 1, S - 42, 2, 32); lift(x - 1, S - 42, 2, 32, 120); }
+        if (rnd() < .5) { const x = 26 + rnd() * 40; g.fillStyle = pick(['#a5413c', '#3f6fa0', '#d0a43a', '#4f8a5b']); g.fillRect(x, S - 50, 20, 26); lift(x, S - 50, 20, 26, 205); }
       } else {
-        g.fillStyle = '#c9c6be'; g.fillRect(24, 26, S - 48, 9); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(28, 35, S - 56, 7);
-        glass(30, 38, S - 60, 52, `hsl(208,18%,${32 + rnd() * 12}%)`, 40, 90);
-        g.strokeStyle = '#e9e7e1'; g.lineWidth = 3; g.strokeRect(30, 38, S - 60, 52); g.beginPath(); g.moveTo(S / 2, 38); g.lineTo(S / 2, 90); g.stroke();
-        if (rnd() < .4) { g.fillStyle = '#f2f2f0'; g.fillRect(S - 28, 92, 24, 17); g.fillStyle = '#888'; g.fillRect(S - 25, 95, 13, 11); }
+        lift(26, 34, S - 52, 60, 150);
+        glass(30, 38, S / 2 - 31, 52, `hsl(208,18%,${32 + rnd() * 10}%)`, 25, 120); glass(S / 2 + 1, 38, S / 2 - 31, 52, `hsl(208,18%,${32 + rnd() * 10}%)`, 25, 120);
+        g.fillStyle = '#c9c6be'; g.fillRect(24, 26, S - 48, 9); lift(22, 26, S - 44, 9, 215); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(28, 35, S - 56, 5);
+        g.strokeStyle = '#e9e7e1'; g.lineWidth = 3; g.strokeRect(30, 38, S - 60, 52); g.fillStyle = '#e9e7e1'; g.fillRect(S / 2 - 1, 38, 3, 52);
+        if (rnd() < .4) { g.fillStyle = '#f2f2f0'; g.fillRect(S - 28, 92, 24, 17); lift(S - 28, 92, 24, 17, 225); g.fillStyle = '#888'; g.fillRect(S - 25, 95, 13, 11); lift(S - 25, 95, 13, 11, 190); }
       }
       g.fillStyle = `rgba(60,50,40,${rnd() * .1})`; g.fillRect(rnd() * 100, 0, 10, S);
-    });
-    M.shop = facade('#d5d2ca', 210, (g, S, glass, i) => {
-      g.fillStyle = pick(['#b3332c', '#1f5fa8', '#e0a21b', '#1c7a4a', '#f3f1ea', '#5a2d82', '#d95b1e']); g.fillRect(2, 4, S - 4, 32);
+    }, { grain: 26 });
+    M.shop = facade('#d5d2ca', 210, (g, S, glass, i, lift) => {
+      g.fillStyle = pick(['#b3332c', '#1f5fa8', '#e0a21b', '#1c7a4a', '#f3f1ea', '#5a2d82', '#d95b1e']); g.fillRect(2, 4, S - 4, 32); lift(2, 4, S - 4, 32, 205);
       g.fillStyle = 'rgba(255,255,255,.85)'; if (rnd() < .8) g.fillRect(16 + rnd() * 10, 15, 50 + rnd() * 30, 9);
-      if (rnd() < .5) { glass(6, 40, S - 12, S - 44, '#2c343a', 30, 120); g.fillStyle = 'rgba(255,225,170,.25)'; g.fillRect(12, 48, S - 24, 40); }
-      else { g.fillStyle = pick(['#7f8b94', '#5c7f8f', '#94806a']); g.fillRect(6, 40, S - 12, S - 42); g.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 44; y < S; y += 6) g.fillRect(6, y, S - 12, 2); }
-    }, 1);
-    M.frame = facade('#a9a69f', 240, (g, S, glass) => { glass(12, 14, S - 24, S - 24, '#2b2a28', 250, 0); if (rnd() < .3) { g.fillStyle = '#9c5b42'; g.fillRect(12, 60, S - 24, S - 70); } });
+      if (rnd() < .5) { glass(6, 40, S - 12, S - 44, '#39434a', 20, 130); g.fillStyle = 'rgba(255,225,170,.25)'; g.fillRect(12, 48, S - 24, 40); }
+      else { g.fillStyle = pick(['#7f8b94', '#5c7f8f', '#94806a']); g.fillRect(6, 40, S - 12, S - 42); lift(6, 40, S - 12, S - 42, 90); g.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 44; y < S - 2; y += 6) { g.fillRect(6, y, S - 12, 2); lift(6, y, S - 12, 3, 125); } }
+    }, { floors: 1 });
+    M.frame = facade('#a9a69f', 240, (g, S, glass, i, lift) => { glass(12, 14, S - 24, S - 24, '#2b2a28', 250, 0); if (rnd() < .3) { g.fillStyle = '#9c5b42'; g.fillRect(12, 60, S - 24, S - 70); lift(12, 60, S - 24, S - 70, 105); } }, { grain: 26 });
     return M;
   }
-
   // ------------------------------------------------------------------ roads
   const RANK = { motorway: 7, motorway_link: 6, trunk: 7, primary: 6, primary_link: 5, secondary: 5, secondary_link: 4, tertiary: 4, tertiary_link: 3, unclassified: 2, residential: 2, living_street: 2, service: 1, track: 0 };
   function roadWidth(type, lanes, one) {
@@ -349,7 +390,7 @@
       ribbon(road, p, n, r.hw, null, 1 / 11, c); disc(road, a[0], a[1], r.hw, 1 / 11, c); disc(road, b[0], b[1], r.hw, 1 / 11, c);
       lines(mark, 0);
     }
-    W.group.add(paths.mesh(M.area, -82), curb.mesh(M.area, -80), road.mesh(M.road, -70), mark.mesh(M.mark, -60));
+    W.group.add(paths.mesh(M.area, 118), curb.mesh(M.area, 120), road.mesh(M.road, 130), mark.mesh(M.mark, 140));
     const dm = deck.mesh(M.deck); W.group.add(dm);
     const mm = dmark.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); mm.castShadow = false; W.group.add(mm);
     return conc;
@@ -377,8 +418,8 @@
         const q = (c, m, w, y) => [c[0] + m[0] * w, y, c[1] + m[1] * w], l0 = q(a, n[i - 1], -W1, a0), r0 = q(a, n[i - 1], W1, a0), l1 = q(b, n[i], -W1, b0), r1 = q(b, n[i], W1, b0);
         for (const t of [l0, l1, r0, r0, l1, r1]) g.v(t[0], t[1], t[2], 0, -1, 0, t[0] * .2, t[2] * .2, CONC2);
         const prevLow = i > 1 && Math.max(r.h[i - 2], ha) < 3.2, nextLow = i < p.length - 1 && Math.max(hb, r.h[i + 1]) < 3.2;
-        if (prevLow) g.wall(l0[0], l0[2], r0[0], r0[2], 0, ha, 0, ha, ux, uz, 0, 1, 0, 1, CONC2);
-        if (nextLow) g.wall(l1[0], l1[2], r1[0], r1[2], 0, hb, 0, hb, -ux, -uz, 0, 1, 0, 1, CONC2);
+        if (prevLow) g.wall(l0[0], l0[2], r0[0], r0[2], 0, ha, 0, ha, ux, uz, 0, W1 * .4, 0, ha * .2, CONC2);
+        if (nextLow) g.wall(l1[0], l1[2], r1[0], r1[2], 0, hb, 0, hb, -ux, -uz, 0, W1 * .4, 0, hb * .2, CONC2);
         run += L;
         if (run > 26 && ha > 4) { if (pier(g, a[0], a[1], ha - 1.2, .8, Math.min(1.6, r.hw * .3), ux, uz)) { g.box(a[0], a[1], ha - 2.2, ha - 1.2, .9, r.hw * .8, ux, uz, CONC2); run = 0; } }
       }
@@ -411,7 +452,7 @@
         for (let d = 0; d < L; d += 4) { run += 4; if (run >= 28 && pier(conc, a[0] + ux * d, a[1] + uz * d, Y - 1.8, .9, .9, ux, uz)) run = 0; }
       }
     }
-    W.group.add(bed.mesh(M.area, -86), steel.mesh(M.mark, -85));
+    W.group.add(bed.mesh(M.area, 114), steel.mesh(M.mark, 115));
   }
 
   // ------------------------------------------------------------------ parks, lakes
@@ -425,13 +466,13 @@
       parks.push({ kind, name, o });
       if (kind === 'water') for (const q of [o, ...hs]) q.forEach((a, i) => { const b = q[(i + 1) % q.length]; solid(a[0], a[1], b[0], b[1], -1, 1.5, 'water'); });
     }
-    W.group.add(land.mesh(M.area, -90), water.mesh(M.water, -88));
+    W.group.add(land.mesh(M.area, 110), water.mesh(M.water, 112));
     // ground, tinted by low-frequency noise so the texture repeat is not obvious
     const g = new T.PlaneGeometry(9000, 9000, 150, 150); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, uv = g.attributes.uv, cs = []; const a = col('#c2b08a'), b = col('#a3a275');
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = clamp(.5 + .5 * Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + Math.sin(x * .005) * 2), 0, 1); uv.setXY(i, x / 23, z / 23); cs.push(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); }
     g.setAttribute('color', new T.Float32BufferAttribute(cs, 3));
-    const m = new T.Mesh(g, M.ground); m.renderOrder = -100; m.receiveShadow = true; W.group.add(m);
+    const m = new T.Mesh(g, M.ground); m.renderOrder = 100; m.receiveShadow = true; W.group.add(m);
   }
   function fill(g, o, hs, y, s, c) {
     const v = q => q.map(p => new T.Vector2(p[0], p[1])), all = o.concat(...hs);
@@ -612,10 +653,10 @@
   W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2; if (q < d) { d = q; n = b.name; } } return n; };
 
   W.build = function () {
-    const t0 = performance.now(), M = buildMaterials();
+    const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings(); meshAreas(M);
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc); cableBridge(conc);
-    W.group.add(conc.mesh(M.solid)); plant(); drawMap();
+    W.group.add(conc.mesh(M.concrete)); plant(); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.matrixAutoUpdate = false; });
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);

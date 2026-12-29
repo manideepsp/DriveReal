@@ -8,28 +8,47 @@
   let renderer;
   try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { $('load').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings and reload.'; return; }
-  let ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+  const full = Math.min(window.devicePixelRatio || 1, 1.75); let ratio = full;
   renderer.setPixelRatio(ratio); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   document.body.prepend(renderer.domElement);
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .3, 6000);
   scene.fog = new T.FogExp2(HAZE, .00085);
-  const sky = new T.Mesh(new T.SphereGeometry(4500, 32, 20), new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { sun: { value: SUN }, haze: { value: HAZE }, top: { value: new T.Color('#5a8fc4') } },
-    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform vec3 sun, haze, top; varying vec3 d;
-      void main(){ vec3 v = normalize(d); float h = max(v.y, 0.), s = max(dot(v, sun), 0.);
-        vec3 c = mix(haze, top, 1. - exp(-h * 3.2)); c += vec3(1., .85, .6) * (pow(s, 12.) * .18 + pow(s, 900.) * 6.);
-        gl_FragColor = vec4(c, 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }` }));
-  sky.renderOrder = -200; sky.frustumCulled = false;
-  const sunLight = new T.DirectionalLight('#fff0d6', 3.1); sunLight.castShadow = true; sunLight.shadow.mapSize.set(2048, 2048);
-  Object.assign(sunLight.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 600 }); sunLight.shadow.bias = -.0004; sunLight.shadow.normalBias = .12;
-  scene.add(sunLight, sunLight.target);
 
+  // The sky (haze, blue, clouds, sun) is painted once into a cube map. It is the backdrop and also what glass and paint reflect.
+  function bakeSky(size, sunDisc, zenith, ground) {
+    const s = new T.Scene(), mat = new T.ShaderMaterial({
+      side: T.BackSide, uniforms: { sun: { value: SUN }, haze: { value: HAZE }, top: { value: new T.Color(zenith) }, low: { value: new T.Color(ground) }, disc: { value: sunDisc } },
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 sun, haze, top, low; uniform float disc; varying vec3 d;
+        float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+        float fbm(vec2 p){ float a = .5, r = 0.; for (int i = 0; i < 6; i++) { r += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return r; }
+        void main(){ vec3 v = normalize(d); float h = max(v.y, 0.), s = max(dot(v, sun), 0.);
+          vec3 c = mix(haze, top, 1. - exp(-h * 3.4));
+          vec2 p = v.xz / (h + .16) * 1.5 + 7.; float n = fbm(p), cover = smoothstep(.5, .78, n) * smoothstep(.03, .22, h) * .85;
+          float lit = clamp(.75 + (n - fbm(p + sun.xz * .18)) * 2.2, .5, 1.15); // brighter on the side facing the sun
+          c = mix(c, vec3(1., .985, .96) * lit, cover);
+          c += vec3(1., .85, .6) * (pow(s, 12.) * .16 + pow(s, 1400.) * disc * (1. - cover * .8));
+          gl_FragColor = vec4(mix(c, low, smoothstep(0., .06, -v.y)), 1.); }` });
+    s.add(new T.Mesh(new T.SphereGeometry(50, 48, 32), mat));
+    const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    new T.CubeCamera(.1, 100, rt).update(renderer, s); mat.dispose(); return rt.texture;
+  }
+
+  // Sun shadows. The map covers SPAN metres, is shifted ahead of the car, and fades out at its rim instead of ending in a line.
+  const SPAN = 230, SHADOW = 2048;
+  T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
+    'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );');
+  const sunLight = new T.DirectionalLight('#fff0d6', 3.3); sunLight.castShadow = true; sunLight.shadow.mapSize.set(SHADOW, SHADOW);
+  Object.assign(sunLight.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 10, far: 700 }); sunLight.shadow.bias = -.0005; sunLight.shadow.normalBias = .14;
+  scene.add(sunLight, sunLight.target);
+  const lx = new T.Vector3(0, 1, 0).cross(SUN).normalize(), ly = SUN.clone().cross(lx), centre = new T.Vector3();
+  function aimSun() { // move in whole shadow-map texels, measured across the light, so edges do not shimmer
+    centre.set(car.x - Math.sin(cam.yaw) * 45, car.y, car.z - Math.cos(cam.yaw) * 45); const q = SPAN / SHADOW, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
+    sunLight.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(SUN, c); sunLight.position.copy(sunLight.target.position).addScaledVector(SUN, 330);
+  }
   function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
@@ -74,13 +93,14 @@
   }
 
   // ---------------------------------------------------------------- HUD
-  const mini = $('mini'), mg = mini.getContext('2d'), big = $('big'), bg = big.getContext('2d');
+  const mini = $('mini'), big = $('big'), bg = big.getContext('2d');
   function arrow(g, x, y, r) { g.save(); g.translate(x, y); g.rotate(-car.yaw); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .7, r * .8); g.lineTo(0, r * .4); g.lineTo(-r * .7, r * .8); g.closePath(); g.fillStyle = '#b3161b'; g.strokeStyle = '#fff'; g.lineWidth = r * .22; g.stroke(); g.fill(); g.restore(); }
-  function drawMini() {
-    const s = W.mapScale, w = mini.width, h = mini.height, span = 560 * s, sh = span * h / w; mg.fillStyle = '#d8d3c5'; mg.fillRect(0, 0, w, h);
-    mg.drawImage(W.map, (car.x - W.bounds.x0) * s - span / 2, (car.z - W.bounds.z0) * s - sh / 2, span, sh, 0, 0, w, h); arrow(mg, w / 2, h / 2, 13);
+  const MINI = .39 / W.mapScale; // css pixels per map pixel
+  function drawMini() { // the map canvas is slid around by the compositor; nothing is redrawn
+    W.map.style.transform = `translate(${-(car.x - W.bounds.x0) * W.mapScale * MINI}px,${-(car.z - W.bounds.z0) * W.mapScale * MINI}px) scale(${MINI})`;
+    $('me').style.transform = `rotate(${-car.yaw}rad)`;
   }
-  function drawBig() {
+  const setText = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };  function drawBig() {
     bg.drawImage(W.map, 0, 0); const s = W.mapScale; bg.textAlign = 'center'; bg.lineJoin = 'round';
     bg.font = '600 44px "Segoe UI", system-ui, sans-serif';
     for (const [n, x, z] of [['HITEC City', -65, -550], ['Madhapur', 800, 561], ['Kondapur', -1160, -1410], ['Ayyappa Society', 672, -386], ['Kavuri Hills', 1100, 825], ['Durgam Cheruvu', 640, 1250]]) { const X = (x - W.bounds.x0) * s, Y = (z - W.bounds.z0) * s; bg.strokeStyle = 'rgba(255,255,255,.9)'; bg.lineWidth = 10; bg.strokeText(n, X, Y); bg.fillStyle = '#2b2a26'; bg.fillText(n, X, Y); }
@@ -89,35 +109,36 @@
   function toggleMap() { bigMap = !bigMap; $('mapwrap').hidden = !bigMap; if (bigMap) drawBig(); }
   mini.addEventListener('click', toggleMap); $('close').addEventListener('click', toggleMap);
   big.addEventListener('click', e => { const r = big.getBoundingClientRect(); car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; toggleMap(); });
-  let hudT = 0;
+  let hudT = 0, fpsN = 0, fpsT = 0;
   function hud(dt) {
-    $('kmh').textContent = Math.round(Math.abs(car.speed) * 3.6);
-    if ((hudT -= dt) > 0) return; hudT = .15; drawMini();
-    $('road').textContent = car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road';
-    const l = W.landmark(car.x, car.z); $('near').textContent = car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''; $('gear').textContent = car.speed < -.3 ? 'R' : 'D';
+    setText('kmh', String(Math.round(Math.abs(car.speed) * 3.6))); drawMini();
+    if ((hudT -= dt) > 0) return; hudT = .15;
+    setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
+    const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
   }
-
+  function countFps(t) { // average over half a second
+    if (!fpsT || t - fpsT > 2000) { fpsT = t; fpsN = 0; return; }
+    fpsN++; if (t - fpsT < 500) return;
+    const f = Math.round(fpsN * 1000 / (t - fpsT)); setText('fps', f + ' fps' + (ratio < full ? ' at ' + Math.round(ratio / full * 100) + '% resolution' : '')); fpsN = 0; fpsT = t;
+  }
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, slow = 0, frames = 0;
   function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } }
-  function draw(dt) {
-    moveCamera(dt); sky.position.copy(camera.position);
-    const q = 220 / 2048 * 4, sx = Math.round(car.x / q) * q, sz = Math.round(car.z / q) * q; // coarse steps keep shadow edges from crawling
-    sunLight.target.position.set(sx, 0, sz); sunLight.position.copy(sunLight.target.position).addScaledVector(SUN, 300);
-    renderer.render(scene, camera); hud(dt);
-  }
+  function draw(dt) { moveCamera(dt); aimSun(); renderer.render(scene, camera); hud(dt); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     if (!bigMap) advance(dt);
-    draw(dt);
-    if (raw < .5 && ++frames > 60) { slow = slow * .97 + raw * .03; if (slow > .03 && ratio > .7) { ratio = Math.max(.7, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } } // drop resolution on slow GPUs
+    draw(dt); countFps(t);
+    // Sustained drop below about 50 fps: lower the render resolution a step.
+    if (raw < .5 && ++frames > 60) { slow = slow ? slow * .98 + raw * .02 : raw; if (frames > 70 && slow > .02 && ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } }
   }
 
   setTimeout(() => {
-    W.build(); scene.add(W.group, sky);
-    const env = new T.Scene(), sky2 = sky.clone(); sky2.material = sky.material.clone(); sky2.material.uniforms.top.value.set('#a3adb5'); env.add(sky2); // greyer sky for ambient light keeps shadows neutral
-    const under = new T.Mesh(new T.CircleGeometry(4000, 24), new T.MeshBasicMaterial({ color: '#8f8a76' })); under.rotation.x = -Math.PI / 2; under.position.y = -40; env.add(under);
-    const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0, 1, 6000).texture; scene.environmentIntensity = .95;
+    W.build(); scene.add(W.group);
+    scene.background = bakeSky(1024, 7, '#4d86c2', '#d3d5d0');
+    const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(bakeSky(256, 0, '#8ea3b5', '#8a7f68')).texture; scene.environmentIntensity = .95; // reflections use a slightly greyer sky, or every shadow turns blue
+    pm.dispose();
+    $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
     $('load').remove(); $('hud').hidden = false;
