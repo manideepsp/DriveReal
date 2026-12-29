@@ -258,11 +258,53 @@
     }
   });
 
+  // ------------------------------------------------------------------ 5. Inorbit Mall
+  L.push({
+    name: 'Inorbit Mall', spot: { x: 171, z: 1415.3, face: [228, 1376] },
+    claim() { const b = claim(b => /^Inorbit Mall/.test(b.name || '')); b.h = 27; this.b = b; },
+    build() {
+      const o = this.b.o, N = o.length, H = 27, G = () => new U.Geo(), white = G(), cop = G(), tri = G(), gl = G(), p = G(), roof = G(), W1 = [1, 1, 1], grey = U.col('#7f858a'), lite = U.col('#eeece6'), navy = U.col('#1f4c9a'), black = U.col('#1b1d20');
+      const cum = [0]; for (let i = 0; i < N; i++) { const a = o[i], b = o[(i + 1) % N]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+      const each = (s0, s1, f) => { for (let i = 0; i < N; i++) { const a = Math.max(s0, cum[i]), b = Math.min(s1, cum[i + 1]); if (b - a < .01) continue; const A = o[i], B = o[(i + 1) % N], l = cum[i + 1] - cum[i], ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l, at = (t, k = 0) => [A[0] + ux * (t - cum[i]) + uz * k, A[1] + uz * (t - cum[i]) - ux * k]; f(at, a, b, uz, -ux); } };
+      const strip = (g, s0, s1, y0, y1, out, c, k = .2, kv = k) => each(s0, s1, (at, a, b, nx, nz) => { const q = at(a, out), r = at(b, out); g.wall(q[0], q[1], r[0], r[1], y0, y1, y0, y1, nx, nz, a * k, b * k, y0 * kv, y1 * kv, c); });
+      const ledge = (s0, s1, y, d, h, c) => each(s0, s1, (at, a, b) => { const q = at(a, d / 2), r = at(b, d / 2); beam(p, [q[0], y, q[1]], [r[0], y, r[1]], d, h, c); });
+      const post = (t, y0, y1, w, out, c) => each(t, t + .02, (at, a) => { const q = at(a, out); beam(p, [q[0], y0, q[1]], [q[0], y1, q[1]], w, w, c); });
+      const E = cum[13], S0 = cum[27], C0 = cum[38], C1 = cum[50], NW = cum[53], END = cum[N];
+      // lake side: grey podium, white faceted band, copper fin screen with window bays, black panel at the north end
+      strip(p, 0, E, 0, 8, 0, grey); strip(tri, 0, E, 8, 14, 0, W1, 1 / 12); strip(cop, 21, E, 14, H, .5, W1, 1 / 14); strip(p, 0, 21, 14, H, .5, black); ledge(0, E, 14, .6, .25, lite);
+      for (const [a, b, y0, rows] of [[64, 77, 14.4, 3], [88, 119, 16.6, 2], [131, E - .5, 14.4, 3]]) { strip(p, a, b, y0, y0 + rows * 3.7 + .3, .56, lite); for (let r = 0; r < rows; r++) { const n = Math.round((b - a) / 6.3); for (let k = 0; k < n; k++) strip(gl, a + (b - a) * k / n + .3, a + (b - a) * (k + 1) / n - .3, y0 + r * 3.7 + .5, y0 + r * 3.7 + 3.5, .62, [.7, .8, .85], 1 / 14); } }
+      strip(p, 31, 55, 17.4, 24, .75, navy); each(43, 43.02, (at, a, b, nx, nz) => { const q = at(a, .85); sign('Inorbit', q[0], 20.7, q[1], nx, nz, 6.2, { color: '#f6c22d' }); });
+      // terrace bays between the lake side and the south wall
+      strip(white, E, S0, 0, H - 3, 0, W1, 1 / 6); for (let f = 0; f < 5; f++) { strip(gl, E + 1, S0 - 1, 1 + f * 4.8, 4 + f * 4.8, .08, [.8, .9, .9], 1 / 14); ledge(E, S0, 4.7 + f * 4.8, 1, .35, lite); }
+      strip(white, E, S0, H - 3, H, 0, W1, 1 / 6);
+      // curved south wall: glazed ground floor, plain white above with grooves and blank display panels
+      strip(p, S0, C0, 0, 5, 0, grey); for (let t = S0 + 4; t < C0 - 6; t += 12) strip(gl, t, t + 6, .3, 4, .06, [.5, .56, .6], 1 / 14); strip(p, S0, C0, 5, H, .1, lite); for (let y = 8; y < H; y += 2.4) strip(p, S0, C0, y, y + .1, .13, U.col('#a9a8a2')); ledge(S0, C0, 5.2, 2.4, .5, lite); ledge(S0, C0, H, .5, .5, lite);
+      for (const [a, w, y0, y1, c] of [[C0 - 7, 3.5, 17, 23, '#b8242c'], [C0 - 7, 3.5, 8, 16.4, '#2a3f4e'], [C0 - 21, 11, 17.5, 22.5, '#24282e'], [C0 - 15, 5, 12.6, 16.8, '#c9447c'], [C0 - 21, 5, 12.6, 16.8, '#c9447c'], [C0 - 15, 5, 7.8, 12, '#c9447c'], [C0 - 21, 5, 7.8, 12, '#c9447c'], [C0 - 32, 8, 19.6, 22.6, '#b4aea3'], [C0 - 32, 8, 16.6, 19.4, '#24282e'], [C0 - 28, 4, 7.8, 16, '#4fa08e'], [C0 - 40, 6, 7.8, 17, '#2f74b5']]) strip(p, a, a + w, y0, y1, .4, U.col(c)); // hoardings, left blank
+      // corner cylinder with its metal band
+      const cx = 224.4, cz = 1369.6, R = 9.8, ring = arc(cx, cz, R, 0, Math.PI * 2, 40), cyl = (g, r, y0, y1, c, k = .2) => { for (let i = 0; i < 40; i++) { const a = ring[i], b = ring[i + 1], n = unit([a[2] + b[2], 0, a[3] + b[3]]), q = w => [cx + w[2] * r, cz + w[3] * r], A = q(b), B = q(a); g.wall(A[0], A[1], B[0], B[1], y0, y1, y0, y1, n[0], n[2], i * 1.54 * k, (i + 1) * 1.54 * k, y0 * k, y1 * k, c); } };
+      cyl(p, R, 0, 5, U.col('#5d6063')); cyl(p, R, 5, 31, lite); cyl(p, R + .25, 27, 30.4, U.col('#b7a27a')); cyl(p, R + .3, 28.6, 28.75, U.col('#7d5f2c')); cyl(p, R + 1.3, 5, 5.6, lite);
+      roof.box; U.fill(roof, ring.slice(0, 40).map(a => [cx + a[2] * R, cz + a[3] * R]), [], 30.6, .1, U.col('#b9b6ae'));
+      for (let i = 0; i < 40; i += 2) { const a = ring[i]; beam(p, [cx + a[2] * (R + .3), 27, cz + a[3] * (R + .3)], [cx + a[2] * (R + .3), 30.4, cz + a[3] * (R + .3)], .08, .08, U.col('#8a6a34')); }
+      for (let i = 0; i < 10; i++) { const a = arc(cx, cz, R, i * .628, (i + 1) * .628, 1); U.solid(a[0][0], a[0][1], a[1][0], a[1][1], 0, 31, 'wall'); }
+      // west and north: grey louvred base, white upper floors with ledges
+      strip(p, C1, END, 0, 9, 0, grey); strip(white, C1, END, 9, H, 0, W1, 1 / 6); for (const y of [9.2, 13.6, 18, 22.4, 26.9]) ledge(C1, END, y, y === 9.2 ? 1 : .6, .4, lite);
+      for (let t = C1 + 5; t < NW - 6; t += 8) { strip(p, t, t + 5, 5.2, 7.8, .06, black); for (let y = 5.5; y < 7.8; y += .5) ledge(t, t + 5, y, .16, .08, U.col('#a3a9ad')); if (t % 3 < 1.6) strip(p, t, t + 5, .1, 4, .06, U.col('#4b5156')); strip(gl, t + .5, t + 4.5, 19.2, 21.6, .06, [.7, .8, .85], 1 / 14); }
+      U.fill(roof, o, [], H - .4, .1, U.col('#c3c0b8'));
+      for (const [x, z, a, b, h] of [[300, 1200, 7, 12, 3], [288, 1245, 6, 9, 3.6], [262, 1310, 5, 12, 2.6], [248, 1348, 8, 6, 3]]) roof.box(x, z, H - .4, H + h, a, b, .27, -.96, U.col('#a9adae'));
+      { const n = 8, u = [-.29, .957], c = [276, 1275]; for (let i = 0; i < n; i++) { const f = k => [Math.cos(k / n * Math.PI) * 9, Math.sin(k / n * Math.PI) * 5], [x0, y0] = f(i), [x1, y1] = f(i + 1), P = (x, y, t) => [c[0] + u[1] * x + u[0] * t, H - .4 + y, c[1] - u[0] * x + u[1] * t]; quad(gl, P(x0, y0, 28), P(x0, y0, -28), P(x1, y1, -28), P(x1, y1, 28), [.8, .9, .95], 1 / 14); quad(gl, P(x0, y0, -28), P(x0, y0, 28), P(x1, y1, 28), P(x1, y1, -28), [.8, .9, .95], 1 / 14); } }
+      // roadside pylon
+      for (const [x, z] of [[228, 1402], [232, 1402], [224, 1402], [240, 1402], [250, 1402]]) if (!U.nearRoad(x, z, 1.8, true)) { p.box(x, z, 0, 14, 1.7, .4, .8, .6, navy); p.box(x, z, 0, .8, 2.1, .8, .8, .6, grey); U.solid(x - 1.5, z - 1.1, x + 1.5, z + 1.1, 0, 14, 'wall').r = .5; for (const k of [-1, 1]) { sign('Inorbit', x - .6 * k * .45, 9, z + .8 * k * .45, -.6 * k, .8 * k, 3.2, { color: '#f6c22d' }).rotation.z = Math.PI / 2; for (const [r, c] of [[1.3, '#f0b429'], [.95, '#27407c'], [.6, '#f6d873'], [.3, '#27407c']]) { const m = new T.Mesh(new T.CircleGeometry(r, 28), new T.MeshStandardMaterial({ color: c, roughness: .6 })), d = .43 + (1.4 - r) * .02; m.position.set(x - .6 * k * d, 2.6, z + .8 * k * d); m.rotation.y = Math.atan2(-.6 * k, .8 * k); W.group.add(m); } } U.keep(x, z, 9); break; }
+      for (const [x, z, r] of [[208, 1394, 16], [190, 1406, 13], [226, 1402, 12]]) U.keep(x, z, r);
+      W.group.add(white.mesh(M.panel), cop.mesh(M.copper), tri.mesh(M.tri), gl.mesh(M.glass), p.mesh(M.paint), roof.mesh(M.solid));
+    }
+  });
+
   W.initLandmarks = (util, mats) => {
     U = util; M = mats;
     M.sheet = U.facade('#d2d5d6', 95, (g, S, glass, i, lift) => { for (let x = 0; x < S; x += 16) { lift(x, 0, 8, S, 185); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 7, 0, 2, S); } }, { grain: 4 }); // ribbed metal roofing
-    M.copper = U.facade('#8a4a2a', 120, (g, S, glass, i, lift) => { // folded triangular fins with light slots between them
-      for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) { const x = (k + (j ? .5 : 0)) * S / 2 % S, y = j * S / 2, h = S / 2; for (const X of [x, x - S]) { g.fillStyle = '#c67a4c'; g.beginPath(); g.moveTo(X, y); g.lineTo(X + h * .5, y); g.lineTo(X + h * .25, y + h); g.fill(); g.fillStyle = '#e9d9c6'; g.beginPath(); g.moveTo(X + h * .78, y + h * .12); g.lineTo(X + h * .9, y + h * .5); g.lineTo(X + h * .78, y + h * .88); g.lineTo(X + h * .66, y + h * .5); g.fill(); } }
+    M.tiles = U.facade('#d9cfc8', 200, (g, S, glass, i, lift) => { for (let y = 0; y < S; y += S / 2) for (let x = 0; x < S; x += S / 4) { lift(x, y, S / 6, S / 2, 215); g.fillStyle = 'rgba(40,10,5,.35)'; g.fillRect(x + S / 6, y, S / 12, S / 2); g.fillRect(x, y + S / 2 - 6, S / 4, 6); } }, { grain: 12 }); // half-round clay tiles
+    M.copper = U.facade('#9a6242', 150, (g, S, glass, i, lift) => { // folded triangular fins with light slots between them
+      for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) { const x = (k + (j ? .5 : 0)) * S / 2 % S, y = j * S / 2, h = S / 2; for (const X of [x, x - S]) { g.fillStyle = '#cf9268'; g.beginPath(); g.moveTo(X, y); g.lineTo(X + h * .5, y); g.lineTo(X + h * .25, y + h); g.fill(); g.fillStyle = '#e9d9c6'; g.beginPath(); g.moveTo(X + h * .78, y + h * .12); g.lineTo(X + h * .9, y + h * .5); g.lineTo(X + h * .78, y + h * .88); g.lineTo(X + h * .66, y + h * .5); g.fill(); } }
     }, { grain: 6 });
     M.tri = U.facade('#e9e8e3', 170, (g, S) => { g.strokeStyle = 'rgba(90,95,100,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(S / 2, S); g.lineTo(S, 0); g.moveTo(0, S - 1); g.lineTo(S, S - 1); g.stroke(); }, { grain: 5 });
     M.panel = U.facade('#e4e5e2', 130, (g, S, glass, i, lift) => { g.fillStyle = 'rgba(60,66,70,.34)'; g.fillRect(0, 0, S, 2.5); g.fillRect(0, 0, 2.5, S); lift(0, 0, S, 4, 60); lift(0, 0, 4, S, 60); }, { grain: 5 }); // clad in square metal panels
