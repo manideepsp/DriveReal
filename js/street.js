@@ -35,7 +35,7 @@
       const x = X / 10, z = Z / 10, unit = width(s, 30) / 30 * 1.25; let hit = null;
       for (const b of U.bldGrid.at(x, z)) {
         if (b.skip || b.custom || b.name === s || b.type === 'roof' || b.type === 'train_station' || b.h < 3) continue; const inside = U.inPoly(b.o, x, z);
-        for (const e of edges(b)) { if (e.L < 2.6) continue; const n = U.nearest({ ax: e.a[0], az: e.a[1], bx: e.c[0], bz: e.c[1] }, x, z); if (!inside && n.d > 9) continue; const f = facing(e), score = (inside ? 0 : 30) + n.d - f * 2.5; if (!hit || score < hit.score) hit = { b, e, t: n.t * e.L, score, i: b.o.indexOf(e.a) }; }
+        for (const e of edges(b)) { if (e.L < 2.6) continue; const n = Object.assign({}, U.nearest({ ax: e.a[0], az: e.a[1], bx: e.c[0], bz: e.c[1] }, x, z)); if (!inside && n.d > 9) continue; const f = facing(e), score = (inside ? 0 : 30) + n.d - f * 2.5; if (!hit || score < hit.score) hit = { b, e, t: n.t * e.L, score, i: b.o.indexOf(e.a) }; }
       }
       if (!hit) continue; const { b, e } = hit, h = Math.min(.55, (e.L * .92 - .5) / (unit + .9)); if (h < .2) continue;
       const w = unit * h / 2 + h * .45, t = U.clamp(hit.t, w + .1, e.L - w - .1), id = U.buildings.indexOf(b) + ':' + hit.i, l = used.get(id) || []; used.set(id, l);
@@ -57,5 +57,84 @@
     W.group.add(boards.mesh(M.paint), frame.mesh(M.paint), lm); W.stats.names = nb; W.stats.places = np; W.stats.atlas = c.height;
   };
 
-  S.life = function () {};
+  // ------------------------------------------------------------------ street life
+  const LABELS = [['CHAI', '#1f5fa8', '#ffffff'], ['TIFFINS', '#b3261e', '#ffe08a'], ['MEALS', '#1c7a4a', '#ffffff'], ['JUICE', '#e8a317', '#5a1d10'], ['FRUITS', '#f1ead6', '#1c6a35'], ['TEA & SNACKS', '#7a2e1d', '#ffe9b8']];
+  S.life = function (U, M) {
+    const { quad, beam, blob } = W.landmarkKit; let seed = 20260611; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[Math.floor(rnd() * a.length)], C = U.col;
+    // one small sheet holds the generic words; plain parts sample its white corner
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 512; g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.textAlign = 'center'; g.textBaseline = 'middle';
+    LABELS.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(0, i * 72, 400, 70); g.fillStyle = fg; g.font = '700 52px "Segoe UI", Arial, sans-serif'; g.fillText(t, 200, i * 72 + 37, 380); });
+    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; const mat = new T.MeshStandardMaterial({ map, vertexColors: true, roughness: .7 });
+    const label = (g3, i, w, y0, y1, z) => quad(g3, [-w / 2, y0, z], [w / 2, y0, z], [w / 2, y1, z], [-w / 2, y1, z], [1, 1, 1], 1, [2 / 512, 1 - (i * 72 + 69) / 512, 398 / 512, 1 - (i * 72 + 1) / 512]);
+    const prop = (make, lab) => { const q = new U.Geo(); make(q); for (let i = 0; i < q.u.length; i++) q.u[i] = .97 * (i % 2 ? .02 : 1) + (i % 2 ? .01 : 0); if (lab) lab(q); return q.mesh(mat).geometry; };
+    const box = (q, x, z, y0, y1, hx, hz, col) => { q.box(x, z, y0, y1, hx, hz, 1, 0, C(col)); }, cyl = (q, x, y, z, r, h, col, n = 8, rot) => blob(q, new T.CylinderGeometry(r, r, h, n), [x, y, z], [1, 1, 1], C(col), rot);
+    const stool = (q, x, z, col) => { box(q, x, z, .4, .45, .16, .16, col); for (const [i, j] of [[-1, -1], [1, 1], [1, -1], [-1, 1]]) box(q, x + i * .12, z + j * .12, 0, .4, .025, .025, col); };
+    const sheet = (q, w, z0, y0, z1, y1, a, b) => { const n = Math.round(w / .4); for (let i = 0; i < n; i++) { const x0 = -w / 2 + w * i / n, x1 = -w / 2 + w * (i + 1) / n, k = C(i % 2 ? a : b); quad(q, [x0, y1, z1], [x1, y1, z1], [x1, y0, z0], [x0, y0, z0], k); quad(q, [x1, y1, z1], [x0, y1, z1], [x0, y0, z0], [x1, y0, z0], k); } };
+    // front of each stall is +z
+    const kiosk = (w, d, wall, a, b, lab, tables) => prop(q => {
+      box(q, 0, -d / 2 + .05, 0, 2.5, w / 2, .05, wall); for (const s of [-1, 1]) { box(q, s * (w / 2 - .04), -.1, 0, 2.4, .04, d / 2 - .1, wall); box(q, s * (w / 2 - .05), d / 2 - .1, 0, 2.35, .04, .04, '#6a6d70'); }
+      box(q, 0, d / 2 - .35, 0, .95, w / 2 - .05, .25, wall); box(q, 0, d / 2 - .35, .95, 1, w / 2, .32, '#b9bcbd'); sheet(q, w + .4, -d / 2 - .1, 2.72, d / 2 + .7, 2.3, a, b);
+      cyl(q, -w * .28, 1.13, d / 2 - .35, .17, .26, '#a8abad'); cyl(q, -w * .28 + .42, 1.09, d / 2 - .35, .13, .18, '#8b6b3a'); for (let i = 0; i < 4; i++) cyl(q, w * .08 + i * .2, 1.12, d / 2 - .35, .07, .24, ['#d9a441', '#b5522e', '#e6dcc0', '#7d3f22'][i], 6);
+      box(q, 0, -d / 2 + .2, 1.45, 1.5, w / 2 - .1, .12, '#7a5a3c'); for (let i = 0; i < 5; i++) box(q, -w * .36 + i * w * .18, -d / 2 + .2, 1.5, 1.72, .08, .07, ['#c0392b', '#e1b12c', '#2f7d4f', '#2a6fb0', '#d8d4c8'][i]);
+      for (const x of tables) { const col = x < 0 ? '#b8322a' : '#2a62a8'; box(q, x, .3, .68, .72, .36, .36, col); box(q, x, .3, 0, .68, .05, .05, col); stool(q, x, .95, col); stool(q, x, -.4, col); }
+    }, q => label(q, lab, Math.min(w, 2.6), 2.42, 2.92, d / 2 + .42));
+    const cart = prop(q => {
+      box(q, 0, 0, .72, .82, 1, .55, '#8a6238'); for (const s of [-1, 1]) { box(q, 0, s * .55, .8, .95, 1, .03, '#2d7a4b'); for (const t of [-1, 1]) { cyl(q, t * .7, .34, s * .5, .34, .06, '#2a2a2a', 12, [Math.PI / 2, 0, 0]); box(q, t * .92, s * .5, .8, 2.1, .03, .03, '#77706a'); } }
+      sheet(q, 2.3, -.85, 2.25, .85, 2.05, '#d8c23a', '#2d7a4b'); [['#d9731f', -.68], ['#c9372c', -.23], ['#d9c12e', .23], ['#6fa03a', .68]].forEach(([k, x]) => { for (const [a, b, y] of [[-.1, -.2, .9], [.1, -.05, .9], [-.1, .1, .9], [.1, .25, .9], [0, 0, 1.03]]) blob(q, new T.IcosahedronGeometry(.13, 0), [x + a, y, b], [1, 1, 1], C(k)); });
+    }, q => label(q, 4, 1.5, .45, .8, .6));
+    const bike = prop(q => { // lengthways on z, front towards +z; the white parts take the paint colour
+      for (const z of [-.63, .63]) { cyl(q, 0, .3, z, .3, .1, '#1c1c1d', 12, [0, 0, Math.PI / 2]); cyl(q, 0, .3, z, .17, .12, '#8f9396', 8, [0, 0, Math.PI / 2]); }
+      box(q, 0, -.02, .3, .55, .13, .24, '#3a3c3f'); box(q, 0, .16, .62, .86, .13, .24, '#ffffff'); box(q, 0, -.36, .68, .8, .13, .38, '#17181a'); box(q, 0, -.55, .5, .68, .1, .2, '#ffffff');
+      for (const s of [-1, 1]) beam(q, [s * .07, .32, .64], [s * .07, .98, .4], .05, .05, C('#7d8184')); beam(q, [-.34, 1.02, .34], [.34, 1.02, .34], .04, .04, C('#1c1c1d')); box(q, 0, .5, .8, .98, .1, .07, '#ffffff'); box(q, 0, .575, .83, .95, .07, .01, '#dfe6ea'); box(q, 0, .64, .58, .61, .07, .2, '#ffffff'); beam(q, [.15, .3, -.05], [.15, .36, -.75], .07, .07, C('#a9adaf'));
+    });
+    const auto = prop(q => { // three-wheeler, front towards +z
+      const Y = '#e8b21c', K = '#1d1e1f'; box(q, 0, -.55, .3, .95, .65, .75, Y); box(q, 0, .45, .3, .42, .62, .4, K); box(q, 0, .98, .3, 1, .42, .16, Y); quad(q, [-.42, 1, 1.14], [.42, 1, 1.14], [.5, 1.62, .8], [-.5, 1.62, .8], C('#55666e')); box(q, 0, -.25, 1.62, 1.76, .66, 1.1, K); box(q, 0, -1.28, .95, 1.65, .64, .03, K);
+      for (const s of [-1, 1]) { box(q, s * .6, -.55, .95, 1.62, .03, .06, K); beam(q, [s * .46, .95, 1.08], [s * .56, 1.65, .78], .06, .06, C(Y)); cyl(q, s * .55, .24, -.75, .24, .12, '#19191a', 12, [0, 0, Math.PI / 2]); cyl(q, s * .3, .78, 1.15, .08, .04, '#f0efe6', 8, [Math.PI / 2, 0, 0]); } box(q, 0, -.6, .6, 1.25, .55, .12, '#3b3230'); cyl(q, 0, .24, .98, .24, .12, '#19191a', 12, [0, 0, Math.PI / 2]);
+    });
+    const kinds = [[kiosk(2.2, 1.5, '#4f86b0', '#2f6ea5', '#e9e6db', 0, []), 1.1, .8], [kiosk(3.2, 2, '#c9b08a', '#b3322a', '#f0e6cf', 1, [-2.2, 2.2]), 2.7, 1.05], [kiosk(3.2, 2, '#8fae8c', '#2b7a4b', '#f0ecd9', 2, [2.2]), 2.7, 1.05], [kiosk(2, 1.5, '#e0a83a', '#e0791f', '#f7ecc8', 3, []), 1, .8], [cart, 1.1, .65], [kiosk(2.4, 1.6, '#8b5a44', '#7a2e1d', '#e8d9b8', 5, [2]), 2.3, .85]].map(([geo, hw, hd]) => ({ geo, hw, hd, at: [] }));
+    const bikes = [], autos = [], poles = [], wires = new Map(), PAINT = ['#b3201c', '#1d1f22', '#23252a', '#2453a0', '#8d9296', '#0f6b6b', '#c7c9ca', '#5c1220'];
+    const clear = (x, z, r) => U.solidGrid.at(x, z).every(s => U.nearest(s, x, z).d > r + (s.r || 0)), near = (x, z) => U.bldGrid.at(x, z).some(b => !b.skip);
+    const strand = (a, b, sag) => { const k = Math.floor(a[0] / 400) + ',' + Math.floor(a[2] / 400); let l = wires.get(k); if (!l) wires.set(k, l = []); const n = 7, p = i => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; }; for (let i = 0; i < n; i++) l.push(...p(i), ...p(i + 1)); };
+    for (const r of U.roads) {
+      if (r.rank < 2 || r.bridge || r.tunnel) continue; const kerb = r.rank >= 3 ? 1.9 : .8, last = [null, null]; let gapS = 18 + rnd() * 30, gapB = 8 + rnd() * 20, gapP = 0;
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+        for (let d = 1; d < L; d += 2) {
+          gapS -= 2; gapB -= 2; gapP -= 2; const s = rnd() < .5 ? -1 : 1, nx = -uz * s, nz = ux * s, P = (t, o) => [a[0] + ux * (d + t) + nx * (r.hw + o), a[1] + uz * (d + t) + nz * (r.hw + o)];
+          if (gapP <= 0) { // power poles keep to the left, wires sag between them, a drop runs to the nearest building
+            const o = kerb + .35, x = a[0] + ux * d + uz * (r.hw + o), z = a[1] + uz * d - ux * (r.hw + o);
+            if (U.free(x, z, .3, .8) && clear(x, z, .5)) {
+              const now = { x, z, ax: uz, az: -ux }, was = last[0]; poles.push({ x, z, s: 1, r: Math.atan2(-uz, ux) + Math.PI / 2 }); U.solid(x, z, x, z, 0, 8.5, 'lamp').r = .16; gapP = 30 + rnd() * 6;
+              if (was && Math.hypot(was.x - x, was.z - z) < 48 && [.3, .5, .7].every(t => !U.bldGrid.at(was.x + (x - was.x) * t, was.z + (z - was.z) * t).some(q => !q.skip && U.inPoly(q.o, was.x + (x - was.x) * t, was.z + (z - was.z) * t)))) { for (const k of [-.75, 0, .75]) strand([was.x + was.ax * k, 8.35, was.z + was.az * k], [x + now.ax * k, 8.35, z + now.az * k], .55); for (const [y, g0] of [[6.6, .8], [6.35, 1.05], [6.1, .7]]) strand([was.x, y, was.z], [x, y, z], g0); }
+              for (const q of U.bldGrid.at(x + uz * 7, z - ux * 7)) if (!q.skip && !q.custom && q.h > 5 && q.solid) { let m = null; q.o.forEach((e, j) => { const f = q.o[(j + 1) % q.o.length], n = U.nearest({ ax: e[0], az: e[1], bx: f[0], bz: f[1] }, x, z); if (!m || n.d < m.d) m = Object.assign({}, n); }); if (m && m.d > 1.5 && m.d < 13) { strand([x, 7.2, z], [m.x, Math.min(q.h - .5, 5.6), m.z], .35); break; } }
+              last[0] = now;
+            } else gapP = 4;
+          }
+          if (gapS <= 0) {
+            const q = P(0, kerb + 6); if (!near(q[0], q[1]) && rnd() < .85) { gapS = 14; continue; }
+            const k = pick(kinds), o = kerb + .5 + k.hd; if ([[0, 0], [-k.hw, -k.hd], [k.hw, -k.hd], [-k.hw, k.hd], [k.hw, k.hd]].every(([t, e]) => { const w = P(t, o + e); return U.free(w[0], w[1], .5, .3) && clear(w[0], w[1], .45); }) && [-.5, 0, .5].every(t => { const w = P(t * k.hw, o); return !U.nearRoad(w[0], w[1], k.hd + .2, true); })) {
+              const w = P(0, o), e0 = P(-k.hw + .3, o), e1 = P(k.hw - .3, o); k.at.push({ x: w[0], z: w[1], s: 1, r: Math.atan2(-nx, -nz) }); U.solid(e0[0], e0[1], e1[0], e1[1], 0, 2.4, 'stall').r = k.hd; gapS = (r.rank >= 3 ? 34 : 60) + rnd() * 60; gapB = Math.max(gapB, 10);
+            } else gapS = 4;
+          } else if (gapB <= 0) {
+            const q = P(0, kerb + 6); if (!near(q[0], q[1]) && rnd() < .9) { gapB = 12; continue; }
+            const isAuto = rnd() < .16, n = isAuto ? 1 + Math.floor(rnd() * 2) : 2 + Math.floor(rnd() * 5), w = isAuto ? 1.6 : .78, half = isAuto ? 1.35 : .95, o = Math.max(.35, kerb - half * 2 + .5) + half; let ok = true; for (let j = 0; j < n && ok; j++) { const v = P(j * w, o); ok = !U.nearRoad(v[0], v[1], half + .1, true); } for (let j = 0; j < n && ok; j++) for (const e of [-half, 0, half]) { const v = P(j * w, o + e); if (!U.free(v[0], v[1], .2, .25) || !clear(v[0], v[1], .45)) { ok = false; break; } }
+            if (ok) { for (let j = 0; j < n; j++) { const v = P(j * w, o); (isAuto ? autos : bikes).push({ x: v[0], z: v[1], s: 1, r: Math.atan2(nx, nz) + (rnd() - .5) * .3 + (isAuto && rnd() < .5 ? Math.PI : 0), c: isAuto ? '#ffffff' : pick(PAINT) }); } const v0 = P(0, o), v1 = P((n - 1) * w, o); U.solid(v0[0], v0[1], v1[0], v1[1], 0, 1.1, 'bike').r = half * .9; gapB = 16 + rnd() * (r.rank >= 3 ? 30 : 46); } else gapB = 3;
+          }
+        }
+      }
+    }
+    for (const k of kinds) U.scatter(k.geo, mat, k.at); U.scatter(bike, mat, bikes, true); U.scatter(auto, mat, autos, true);
+    const pole = prop(q => { box(q, 0, 0, 0, 8.6, .11, .11, '#a9a69e'); box(q, 0, 0, 8.15, 8.27, .95, .05, '#6e6a64'); for (const x of [-.75, 0, .75]) cyl(q, x, 8.33, 0, .05, .14, '#7b3f2c', 6); box(q, .2, 0, 5.9, 6.5, .1, .14, '#55595c'); }); U.scatter(pole, mat, poles);
+    const wm = new T.LineBasicMaterial({ color: '#1b1b1d' }); let nw = 0; for (const l of wires.values()) { const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(l, 3)); W.group.add(new T.LineSegments(w, wm)); nw += l.length / 6; }
+    // striped awnings over the shopfronts
+    const tiles = new Map(), CL = [['#b3322a', '#f0e9da'], ['#2b6a9e', '#f0e9da'], ['#2b7a4b', '#efe7cf'], ['#c98a1e', '#f3ead2'], ['#4a4f55', '#d8d6cf']]; let na = 0;
+    for (const w of U.awnings) {
+      const n = Math.max(1, Math.round(w.L / 4)), k = Math.floor(w.a[0] / 400) + ',' + Math.floor(w.a[1] / 400); let q = tiles.get(k); if (!q) tiles.set(k, q = new U.Geo()); const ux = (w.b[0] - w.a[0]) / w.L, uz = (w.b[1] - w.a[1]) / w.L;
+      for (let i = 0; i < n; i++) { if (rnd() < .38) continue; const t0 = w.L * i / n + .15, t1 = w.L * (i + 1) / n - .15, m = Math.max(2, Math.round((t1 - t0) / .55)), [a, b] = pick(CL), out = 1.05 + rnd() * .35, at = (t, o, y) => [w.a[0] + ux * t + w.nx * o, y, w.a[1] + uz * t + w.nz * o]; na++;
+        for (let j = 0; j < m; j++) { const x0 = t0 + (t1 - t0) * j / m, x1 = t0 + (t1 - t0) * (j + 1) / m, kc = C(j % 2 ? a : b); quad(q, at(x1, out, 2.12), at(x0, out, 2.12), at(x0, .02, 2.5), at(x1, .02, 2.5), kc); quad(q, at(x0, out, 2.12), at(x1, out, 2.12), at(x1, .02, 2.5), at(x0, .02, 2.5), kc); quad(q, at(x1, out, 1.95), at(x0, out, 1.95), at(x0, out, 2.12), at(x1, out, 2.12), kc); } }
+    }
+    for (const q of tiles.values()) W.group.add(q.mesh(M.paint));
+    W.stats.life = { stalls: kinds.map(k => k.at.length), bikes: bikes.length, autos: autos.length, poles: poles.length, wires: nw, awnings: na };
+    S.items = { stalls: kinds.flatMap(k => k.at), bikes, autos, poles };
+  };
 })();

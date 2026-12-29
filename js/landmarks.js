@@ -47,13 +47,13 @@
     const m = new T.Matrix4().compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(...scale)); if (base) m.premultiply(base);
     geo = geo.index ? geo.toNonIndexed() : geo.clone(); geo.applyMatrix4(m); const a = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < a.count; i++) g.v(a.getX(i), a.getY(i), a.getZ(i), n.getX(i), n.getY(i), n.getZ(i), 0, 0, col);
   }
-  W.landmarkKit = { quad, beam, plate, arc, sign };
+  W.landmarkKit = { blob, quad, beam, plate, arc, sign };
 
   // ------------------------------------------------------------------ 1. Cyber Towers
   // Two terracotta crescents wrapped in a white diagrid, a glass atrium in each gap, and a pergola crown.
   const CT = { x: -306, z: -495.6, R: 46.5 };
   L.push({
-    name: 'Cyber Towers', spot: { x: -418, z: -409, face: [-318, -484] },
+    name: 'Cyber Towers', spot: { x: -422, z: -419, face: [-318, -484] },
     claim() { const b = claim(b => Math.hypot(b.cx - CT.x, b.cz - CT.z) < 12 && b.A > 4000); b.name = 'Cyber Towers'; b.h = 43; this.b = b; },
     build() {
       const { x: X, z: Z, R } = CT, F = 3.9, TOP = 10 * F + 1, rad = Math.PI / 180, white = U.col('#eceae4'), dark = U.col('#6f6a64');
@@ -118,7 +118,8 @@
   // Two office bars tied together at each end by a giant white portal that overhangs both sides.
   L.push({
     name: 'Cyber Gateway', spot: { x: -697, z: 6, face: [-746, -52] },
-    claim() { const b = claim(b => b.name === 'Nexiilabs'); b.name = 'Cyber Gateway'; b.h = 27; this.b = b; },
+    claim() { const b = claim(b => b.name === 'Nexiilabs'); b.name = 'Cyber Gateway'; b.h = 27; b.solid = false; // walls are added in build, so the open centre can be driven through
+      this.b = b; },
     build() {
       const O = [-740, 0, -62.2], u = [.952, 0, .306], v = [.306, 0, -.952], H = 27, at = (a, b, y = 0) => [O[0] + u[0] * a + v[0] * b, y, O[2] + u[2] * a + v[2] * b];
       const white = [1, 1, 1], panel = new U.Geo(), gl = new U.Geo(), ofc = new U.Geo(), p = new U.Geo(), conc = new U.Geo(), roof = new U.Geo(), grey = U.col('#c9cbc9'), P = 1 / 6;
@@ -151,6 +152,8 @@
         U.fill(roof, arc(c[0], c[2], 7.2, 0, Math.PI * 2 * 15 / 16, 15).map(w => [w[0], w[1]]), [], H + 3, .1, grey);
         const pl = q(-70, 24); roof.box(pl[0], pl[2], H - .6, H + 2.6, 13, 5, u[0], u[2], U.col('#a7aaab'));
       }
+      const hard = (a0, b0, a1, b1, r = 0) => { const A = at(a0, b0), B = at(a1, b1); U.solid(A[0], A[2], B[0], B[2], 0, H, 'wall').r = r; };
+      for (const s of [-1, 1]) { for (const a of [-1.8, -105.2]) hard(a, s * 18.5, a, s * 44.7, 1.8); hard(-3.5, s * 11, -103.5, s * 11); hard(-3.5, s * 37, -103.5, s * 37); hard(-53.5, s * 37, -53.5, s * 37, 7.2); }
       for (let k = 1; k < 7; k++) { const a = -104 * k / 7; beam(p, at(a, -11, 21), at(a, 11, 21), 1.4, 1.2, grey); } // ties across the open centre
       // folded concrete entrance canopy on ribbed piers, beside the main road
       let c0 = null; for (let a = 30; a < 70 && !c0; a += 4) for (let b = -26; b < 30; b += 4) { const w = at(a, b); if ([[0, 0], [9, 0], [-9, 0], [0, 3], [0, -3], [14, 0]].every(([i, j]) => { const q = at(a + j, b + i); return !U.nearRoad(q[0], q[2], 1.5, true); })) { c0 = [a, b]; break; } }

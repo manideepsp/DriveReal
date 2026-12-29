@@ -465,15 +465,21 @@
   }
 
   // Pier standing in the middle of a wide two-way road, as the metro does over the main road.
+  const medians = [];
   function medianPier(g, x, z, top, hx, hz, reach = 5) {
+    const old = medians.find(q => Math.hypot(q[0] - x, q[1] - z) < 15); if (old) return old; // both tracks share one row of piers
     let b = null; for (const s of roadGrid.at(x, z)) if (s.r.rank >= 4 && !s.r.bridge) {
-      const n = nearest(s, x, z), l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (s.r.one) { n.x -= (s.bz - s.az) / l * (s.r.hw + .3); n.z += (s.bx - s.ax) / l * (s.r.hw + .3); n.d = Math.hypot(n.x - x, n.z - z); } // one-way halves keep left, so the median is on the right
+      const n = Object.assign({}, nearest(s, x, z)), l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (s.r.one) { n.x -= (s.bz - s.az) / l * (s.r.hw + .3); n.z += (s.bx - s.ax) / l * (s.r.hw + .3); n.d = Math.hypot(n.x - x, n.z - z); } // one-way halves keep left, so the median is on the right
       if (n.d < reach && (!b || n.d < b.n.d)) b = { n, s };
     }
     if (!b) return null; const { n, s } = b, l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, ux = (s.bx - s.ax) / l, uz = (s.bz - s.az) / l;
+    if (s.r.one) { // stand midway between the two directions
+      const own = Object.assign({}, nearest(s, n.x, n.z)); let o = null; for (const q of roadGrid.at(n.x, n.z)) { if (!q.r.one || q.r.bridge || q.r.name !== s.r.name) continue; const k = Math.hypot(q.bx - q.ax, q.bz - q.az) || 1; if (((q.bx - q.ax) * ux + (q.bz - q.az) * uz) / k > -.7) continue; const m = nearest(q, own.x, own.z); if (!o || m.d < o.d) o = Object.assign({}, m); }
+      if (!o) return null; n.x = (own.x + o.x) / 2; n.z = (own.z + o.z) / 2;
+    }
     if (roadGrid.at(n.x, n.z).some(q => { if (q.r === s.r || q.r.name && q.r.name === s.r.name) return false; const m = nearest(q, n.x, n.z); return m.d < q.hw + 2.5; })) return null; // keep junctions open
     g.box(n.x, n.z, 0, top, hx, hz, ux, uz, CONC2); g.box(n.x, n.z, 0, .9, hx + .5, hz + .2, ux, uz, CONC);
-    solid(n.x - ux * hx, n.z - uz * hx, n.x + ux * hx, n.z + uz * hx, 0, top, 'pier').r = hz + .2; return [n.x, n.z];
+    solid(n.x - ux * hx, n.z - uz * hx, n.x + ux * hx, n.z + uz * hx, 0, top, 'pier').r = hz + .2; medians.push([n.x, n.z]); return [n.x, n.z];
   }
 
   // ------------------------------------------------------------------ rail
@@ -616,7 +622,7 @@
     for (const i of items) { const k = Math.floor(i.x / 500) + ',' + Math.floor(i.z / 500); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
     for (const l of t.values()) {
       const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = m.receiveShadow = true;
-      l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, c.setHSL(.23 + i.k * .08, .34 + i.k * .14, .2 + i.k * .12)); });
+      l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.c ? c.set(i.c) : c.setHSL(.23 + i.k * .08, .34 + i.k * .14, .2 + i.k * .12)); });
       m.computeBoundingSphere(); W.group.add(m);
     }
   }
@@ -677,7 +683,7 @@
     W.map = c;
   }
 
-  W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2; if (q < d) { d = q; n = b.name; } } return n; };
+  W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2 - (b.custom ? 40 : 0); if (q < d) { d = q; n = b.name; } } return n; };
 
   W.build = function () {
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
@@ -687,6 +693,7 @@
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
+    for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
     W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
