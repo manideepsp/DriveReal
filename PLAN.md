@@ -115,6 +115,8 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - Fps on the GTX 1650 (30 December 2026, 1896 x 954, computer idle): IKEA 80 to 87, Mindspace Social 126, Qualcomm 96, ITC Kohenur 155, the same as the version before these landmarks. With a browser and an editor also busy, both versions fall to between 46 and 57 at IKEA and Inorbit Mall.
   - [ ] Cut the processor work per frame, so busy views stay above 60 while other programs run (IKEA view: 1,250 draw calls)
   - [ ] Mindspace gate, Mindspace road and the other Mindspace buildings
+  - [ ] Cognine Technologies: the map link on its own contact page puts 207 Kavuri Hills Phase 2 Rd at 17.43801, 78.39414, inside building row 2611 (game position 1074, 893; height 16.8 m from satellite data). This is the position of the address, so the building still needs confirming. No open photo found so far shows it clearly.
+  - [ ] Red faceted building on Kavuri Hills Road, about 100 m west of there: good photos (Commons 'Kavuri Hills Road (95779).jpg', Syced, CC0; Mapillary 291432626039875, gunmac, CC BY-SA 4.0). Name not known.
   - [ ] T-Hub (no clear photo of the new building yet)
   - [ ] The Westin ("eastern hotel" is taken to mean this)
   - [ ] Cognizant Technologies
