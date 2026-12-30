@@ -531,7 +531,7 @@
   }
 
   // ------------------------------------------------------------------ buildings
-  const buildings = [];
+  const buildings = [], GONE = new Set([26]); // GONE: map rows whose real building was demolished, so they get no name (26 is Mindspace Building 7, once Qualcomm)
   function parseBuildings() {
     const HT = window.HEIGHTS && window.HEIGHTS.length === D.buildings.length ? window.HEIGHTS : []; // measured heights, row for row with the map
     for (const [row, [tag, lv, type, name, ring, ...holes]] of D.buildings.entries()) {
@@ -540,7 +540,7 @@
       const A = area(o); if (A < 6) continue;
       let cx = 0, cz = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const p of o) { cx += p[0]; cz += p[1]; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      const b = { type, name, o, hs: holes.map(q => toRing(q, false)), A, cx: cx / o.length, cz: cz / o.length, solid: true, skip: false };
+      const b = { type, name: GONE.has(row) ? '' : name, o, hs: holes.map(q => toRing(q, false)), A, cx: cx / o.length, cz: cz / o.length, solid: true, skip: false };
       const R = rnd(), work = /commercial|office|retail|hospital|government|warehouse/.test(type), home = /residential|apartments|house/.test(type);
       let f = lv;
       if (!f) {
@@ -553,7 +553,7 @@
       }
       b.style = type === 'construction' ? 'frame' : (work && A > 500) || (!home && A > 900) ? (R * 97 % 1 < .5 ? 'glass' : 'office') : 'home';
       const fh = b.style === 'home' || b.style === 'frame' ? 3.2 : 3.9;
-      b.h = h ? h / 10 : f * fh + .5; b.f = h && !lv ? Math.max(1, Math.round(h / 10 / fh)) : f; b.src = src; b.osmName = name;
+      b.h = h ? h / 10 : f * fh + .5; b.f = h && !lv ? Math.max(1, Math.round(h / 10 / fh)) : f; b.src = src; b.osmName = b.name; b.gone = GONE.has(row);
       buildings.push(b); bldGrid.add(x0, z0, x1, z1, 4, b);
     }
     // Footprints that OSM has lying across a public carriageway would block it, so they are left out.

@@ -1,4 +1,5 @@
-// Qualcomm, Mindspace Building 7. Photos and measurements: reference/qualcomm/SOURCES.md.
+// NOT LOADED BY THE GAME. This building has been demolished; index.html leaves this file out and a plain unnamed building stands there instead.
+// Qualcomm, Mindspace Building 7, as it looked in 2019 to 2021. Photos and measurements: reference/qualcomm/SOURCES.md.
 // Grey stone with teal glass bands, blocks of deep square windows beside a recessed entrance, curved glass end, green roof canopy.
 (function () {
   'use strict';

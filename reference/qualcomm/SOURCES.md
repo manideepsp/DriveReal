@@ -1,5 +1,7 @@
 # Qualcomm, Mindspace Building 7: photo sources
 
+**Not in the game since 30 December 2026.** The building was demolished, so a plain unnamed building with a guessed height stands there. The model is kept in `js/landmarks/qualcomm.js` but not loaded.
+
 Photos were used only to measure and model the building. None is shown in or shipped with the game.
 
 | Source | Author | Date | Licence |

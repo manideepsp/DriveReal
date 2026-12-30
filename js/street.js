@@ -32,7 +32,7 @@
     // shops, eateries, offices and clinics on the building they are mapped in
     const used = new Map(), BG = { food: ['#b3261e', '#e0a21b', '#7a2e1d', '#d8541c'], shop: ['#1f5fa8', '#c02a55', '#1c7a4a', '#f3f1ea'], bank: ['#173f7a', '#f3f1ea'], health: ['#1c7a4a', '#f3f1ea'], office: ['#24282e', '#f3f1ea', '#33506e'], hotel: ['#5a2d3f', '#24282e'], civic: ['#f0ead8', '#2f5a3b'] };
     for (const [s, kind, X, Z] of window.PLACES || []) {
-      const x = X / 10, z = Z / 10, unit = width(s, 30) / 30 * 1.25; let hit = null;
+      const x = X / 10, z = Z / 10, unit = width(s, 30) / 30 * 1.25; let hit = null; if (U.bldGrid.at(x, z).some(b => b.gone && U.inPoly(b.o, x, z))) continue; // its building was demolished
       for (const b of U.bldGrid.at(x, z)) {
         if (b.skip || b.custom || b.name === s || b.type === 'roof' || b.type === 'train_station' || b.h < 3) continue; const inside = U.inPoly(b.o, x, z);
         for (const e of edges(b)) { if (e.L < 2.6) continue; const n = Object.assign({}, U.nearest({ ax: e.a[0], az: e.a[1], bx: e.c[0], bz: e.c[1] }, x, z)); if (!inside && n.d > 9) continue; const f = facing(e), score = (inside ? 0 : 30) + n.d - f * 2.5; if (!hit || score < hit.score) hit = { b, e, t: n.t * e.L, score, i: b.o.indexOf(e.a) }; }

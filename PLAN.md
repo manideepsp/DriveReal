@@ -33,7 +33,7 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 
 Do these in order and commit after each one. **Do not start stage 2 until the user says so.**
 
-- [ ] 1. Qualcomm: replace it with a plain unnamed building marked "guessed". Keep the old model in the repo but out of the game.
+- [x] 1. Qualcomm: replaced by a plain unnamed building, counted as "guessed". The old model stays in `js/landmarks/qualcomm.js` but is not loaded.
 - [ ] 2. Cognine lane. Use the free photos that show the lane. Model Cognine's building and Sree Lakshmi Heaven's Woman's Hostel (near Metro Pillar C-1728) with their real names in plain lettering. Add generic eateries, stalls, parked bikes and wires. List what is guessed. Add a key that jumps to the lane.
 - [ ] 3. Processor load: profile it and fix the biggest costs. Target 60 fps at all test places with the browser and editor open. Report before and after.
 - [ ] 4. Facades: tell the user whether the new styles are on all generic buildings. If not, show 4 street-level screenshots and **stop for approval**.
@@ -119,7 +119,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - [x] IKEA: built, review passed, tested
   - [x] Mindspace Social and its junction: built, review passed, tested
   - [x] Mercedes-Benz showroom, Madhapur: built, review passed, tested
-  - [ ] Qualcomm (Mindspace Building 7): shows the building of 2019 to 2021, since demolished. Never set as photo-matched. The tower that replaces it has no photo when finished
+  - Qualcomm (Mindspace Building 7): demolished, so taken out of the game on 30 December 2026
   - [x] ITC Kohenur: built, review passed, tested
     - [ ] Smaller review points: hall and canopy glass off the drives, glass edges, base under the name wall, parapet posts, name stone, gate shape, paler rails
   - [x] My Home Bhooja: built, review passed after one last beam fix, tested
