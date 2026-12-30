@@ -122,7 +122,6 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - [ ] Cognizant Technologies
   - [x] Cafe Niloufer: built, review passed, tested
   - [ ] Hard Rock Cafe, in Sattva Knowledge City (not in OpenStreetMap; one listing shows it as closed)
-  - [ ] Cognine Technologies (not in OpenStreetMap; building not identified yet)
   - (list added by C3)
 
 ### D. Debug view
