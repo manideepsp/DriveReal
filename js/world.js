@@ -720,7 +720,7 @@
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); drawMap();
+    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
