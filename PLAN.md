@@ -37,7 +37,7 @@ Do these in order and commit after each one. **Do not start stage 2 until the us
 - [x] 2. Cognine lane. Use the free photos that show the lane. Model Cognine's building and Sree Lakshmi Heaven's Woman's Hostel (near Metro Pillar C-1728) with their real names in plain lettering. Add generic eateries, stalls, parked bikes and wires. List what is guessed. Add a key that jumps to the lane.
 - [x] 3. Processor load: profile it and fix the biggest costs. Target 60 fps at all test places with the browser and editor open. Report before and after.
 - [x] 4. (approved by the user; now on all 9,518 ordinary buildings) Facades: tell the user whether the new styles are on all generic buildings. If not, show 4 street-level screenshots and **stop for approval**.
-- [ ] 5. (2 of 4 done: T-Hub and the Mindspace gate. No open photo shows the outside of The Westin, Cognizant or Hard Rock Cafe, so the user must choose what to do about the other two.) After that approval, model 4 more landmarks with usable photos, chosen from T-Hub, The Westin, Cognizant, Hard Rock Cafe and the Mindspace gate. Then stage 1 is finished.
+- [x] 5. (done: T-Hub, the Mindspace gate, T-Works and Sattva Knowledge City. The user chose the last two because no open photo shows the outside of The Westin, Cognizant or Hard Rock Cafe.) After that approval, model 4 more landmarks with usable photos, chosen from T-Hub, The Westin, Cognizant, Hard Rock Cafe and the Mindspace gate. Then stage 1 is finished.
 
 Results of item 3 on the GTX 1650, old and new version run one after the other with the browser and editor open: HITEC City 48 to 89 fps, Ayyappa Society 58 to 90, facade street 2 42 to 72, IKEA 39 to 75. Other places: 60 or more, except single low readings at Inorbit Mall (38) and a view beside Mindspace Social (58) that were 61-85 when repeated. Main fixes: simple trees and no small props far away, 5,000 fixed objects no longer updated every frame, fewer and larger batches, small details cast shadows only nearby.
 
@@ -134,6 +134,8 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - [x] Cognine Technologies lane: built. The look of Cognine and of the hostel is guessed (no free photo). A.C.K Bhavan, the white block, the blue block and the corner shops at the lane mouth passed a photo review; the mauve block did not, because its mapped outline is too narrow. The map link on its own contact page puts 207 Kavuri Hills Phase 2 Rd at 17.43801, 78.39414, inside building row 2611 (game position 1074, 893; height 16.8 m from satellite data). This is the position of the address, so the building still needs confirming. No open photo found so far shows it clearly.
   - [ ] Red faceted building on Kavuri Hills Road, about 100 m west of there: good photos (Commons 'Kavuri Hills Road (95779).jpg', Syced, CC0; Mapillary 291432626039875, gunmac, CC BY-SA 4.0). Name not known.
   - [x] T-Hub: built from two photos, review passed, tested
+  - [x] T-Works: built from one photo, review passed, tested
+  - [x] Sattva Knowledge City: slab and C-shaped building, built from two photos, review passed, tested. The C-shaped building's 70 m height is estimated from the photos.
   - [ ] The Westin ("eastern hotel" is taken to mean this): open photos show only its rooms, lobby, pool and views out
   - [ ] Cognizant Technologies: no usable open photo found
   - [x] Cafe Niloufer: built, review passed, tested
@@ -146,7 +148,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
 - [ ] D3. Automatic check that no guessed height is counted as matched and every shown name exists in OpenStreetMap
   - Checked by hand so far: no guessed height is counted as matched. Two landmark names, Cyber Towers and Cyber Gateway, come from their photo sources, not from an OpenStreetMap building name.
 
-**Stage 1 is done when** every item above is ticked and the game averages 60 fps or more on the GTX 1650.
+**Stage 1 ends with item 5 of the current work order** (user's decision, 30 December 2026). Boxes still open above are leftovers, not finished work.
 
 ## Stage 2: Street life
 Parked bikes, parked autos, stalls, awnings and overhead wires are already in the game; these items build on them.
