@@ -81,6 +81,8 @@ The 2022 estimate is used. It also wins if a floor is taken as 3.0 m or 3.8 m in
 ### B. Facades
 Order: the streets around the start point first, then stop for approval before the rest of the map.
 At least 8 Hyderabad styles for each type, with varied colours, chosen by building type and height.
+**Waiting for approval (30 December 2026).** The styles are built in `js/facades.js` and used on 434 buildings within 700 m of the start point: 9 office, 8 apartment, 8 hostel, 8 shop and 8 house styles, all of them in use. Speed on the GTX 1650: 83-109 fps at eight places. Screenshots: `screenshots/facades-1` to `facades-4`. Which building gets which kind is a guess from its size, floors, mapped type and street, not real data. The boxes below stay open until the look is approved and covers the whole map.
+
 - [ ] B1. Facade system: shared texture sheets, instanced details, near / middle / far levels of detail
 - [ ] B2. Glass offices (8+)
 - [ ] B3. Apartment blocks (8+)

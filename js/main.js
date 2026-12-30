@@ -121,12 +121,12 @@
       for (const [k, t] of [['photo', 'Photo-matched'], ['data', 'Data-matched'], ['low', 'Low confidence, not matched'], ['guessed', 'Guessed height']]) { const r = document.createElement('div'), i = document.createElement('i'); i.style.background = W.matchColours[k]; r.append(i, t + ': ' + n[k].toLocaleString('en') + ' (' + (100 * n[k] / n.total).toFixed(1) + '%)'); box.append(r); }
       const r = document.createElement('div'); r.append('Matched in total: ' + (100 * (n.photo + n.data) / n.total).toFixed(1) + '% of ' + n.total.toLocaleString('en')); r.className = 'sum'; box.append(r);
     }
-    skin.visible = !skin.visible; $('match').hidden = !skin.visible; hudT = 0;
+    skin.visible = !skin.visible; window.Facades.hidden = skin.visible; $('match').hidden = !skin.visible; hudT = 0;
   }
   let hudT = 0, fpsN = 0, fpsT = 0;
   function hud(dt) {
     setText('kmh', String(Math.round(Math.abs(car.speed) * 3.6))); drawMini();
-    if ((hudT -= dt) > 0) return; hudT = .15;
+    if ((hudT -= dt) > 0) return; hudT = .15; window.Facades.lod(camera.position.x, camera.position.z);
     setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
     if (skin && skin.visible) { const b = W.buildingAhead(car.x, car.z, car.yaw); setText('ahead', b ? 'Ahead: ' + (b.name || 'unnamed building') + ', ' + (b.custom ? 'modelled by hand' : (b.src === 1 ? '' : 'about ') + b.h.toFixed(b.src === 1 ? 1 : 0) + ' m') + '. Height data: ' + W.SOURCES[b.src] : 'No building ahead'); }

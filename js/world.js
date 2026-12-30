@@ -583,6 +583,7 @@
       if (b.skip) continue; n++;
       if (b.custom) { if (b.solid) for (const q of [b.o, ...b.hs]) q.forEach((p, i) => { const e = q[(i + 1) % q.length]; solid(p[0], p[1], e[0], e[1], 0, b.h, 'wall'); }); continue; } // modelled in landmarks.js
       const rings = [b.o, ...b.hs], roof = geo(b, 'solid'), rc = pick(ROOF);
+      if (b.type !== 'roof' && b.type !== 'train_station' && window.Facades.covers(b)) { window.Facades.building(b, roof); continue; } // js/facades.js
       if (b.type === 'roof' || b.type === 'train_station') { // canopies and the elevated metro station stand on air
         const y0 = b.type === 'roof' ? 4.7 : 10.5, y1 = b.type === 'roof' ? 5.1 : 22, c = col('#c8ccce'); b.solid = false; b.h = y1;
         for (const q of rings) q.forEach((p, i) => { const e = q[(i + 1) % q.length], L = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; roof.wall(p[0], p[1], e[0], e[1], y0, y1, y0, y1, (e[1] - p[1]) / L, -(e[0] - p[0]) / L, 0, L * .1, 0, .5, c); });
@@ -612,6 +613,7 @@
         }
       }
     }
+    window.Facades.finish();
     for (const g of tiles.values()) W.group.add(g.mesh(M[g.mat]));
     const cg = new T.CylinderGeometry(.62, .68, 1.5, 10); cg.translate(0, .75, 0); // rooftop water tanks
     scatter(cg, new T.MeshStandardMaterial({ color: '#1d1e20', roughness: .6 }), tanks.map(t => ({ x: t[0], y: t[1], z: t[2], s: 1, r: 0 })));
@@ -708,7 +710,7 @@
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
     const kit = { Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
-    W.initLandmarks(kit, M);
+    W.initLandmarks(kit, M); window.Facades.init(kit);
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
