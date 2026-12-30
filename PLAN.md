@@ -39,7 +39,7 @@ Do these in order and commit after each one. **Do not start stage 2 until the us
 - [ ] 4. (waiting for the user's approval) Facades: tell the user whether the new styles are on all generic buildings. If not, show 4 street-level screenshots and **stop for approval**.
 - [ ] 5. After that approval, model 4 more landmarks with usable photos, chosen from T-Hub, The Westin, Cognizant, Hard Rock Cafe and the Mindspace gate. Then stage 1 is finished.
 
-Results of item 3 on the GTX 1650, old and new version run one after the other with the browser and editor open: HITEC City 48 to 89 fps, Ayyappa Society 58 to 90, facade street 2 42 to 72, IKEA 39 to 75. Other places: 60 or more, except single low readings at Inorbit Mall (38) and Cafe Niloufer junction view (58) that were 61-85 when repeated. Main fixes: simple trees and no small props far away, 5,000 fixed objects no longer updated every frame, fewer and larger batches, small details cast shadows only nearby.
+Results of item 3 on the GTX 1650, old and new version run one after the other with the browser and editor open: HITEC City 48 to 89 fps, Ayyappa Society 58 to 90, facade street 2 42 to 72, IKEA 39 to 75. Other places: 60 or more, except single low readings at Inorbit Mall (38) and a view beside Mindspace Social (58) that were 61-85 when repeated. Main fixes: simple trees and no small props far away, 5,000 fixed objects no longer updated every frame, fewer and larger batches, small details cast shadows only nearby.
 
 Item 4: 434 of 9,605 drawn buildings have the new facades. A test copy with them on 9,518 buildings ran at 78-84 fps where the current version ran at 70-90, and took about 1.3 to 2 s longer to load.
 
