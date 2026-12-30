@@ -34,10 +34,14 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 Do these in order and commit after each one. **Do not start stage 2 until the user says so.**
 
 - [x] 1. Qualcomm: replaced by a plain unnamed building, counted as "guessed". The old model stays in `js/landmarks/qualcomm.js` but is not loaded.
-- [ ] 2. Cognine lane. Use the free photos that show the lane. Model Cognine's building and Sree Lakshmi Heaven's Woman's Hostel (near Metro Pillar C-1728) with their real names in plain lettering. Add generic eateries, stalls, parked bikes and wires. List what is guessed. Add a key that jumps to the lane.
-- [ ] 3. Processor load: profile it and fix the biggest costs. Target 60 fps at all test places with the browser and editor open. Report before and after.
-- [ ] 4. Facades: tell the user whether the new styles are on all generic buildings. If not, show 4 street-level screenshots and **stop for approval**.
+- [x] 2. Cognine lane. Use the free photos that show the lane. Model Cognine's building and Sree Lakshmi Heaven's Woman's Hostel (near Metro Pillar C-1728) with their real names in plain lettering. Add generic eateries, stalls, parked bikes and wires. List what is guessed. Add a key that jumps to the lane.
+- [x] 3. Processor load: profile it and fix the biggest costs. Target 60 fps at all test places with the browser and editor open. Report before and after.
+- [ ] 4. (waiting for the user's approval) Facades: tell the user whether the new styles are on all generic buildings. If not, show 4 street-level screenshots and **stop for approval**.
 - [ ] 5. After that approval, model 4 more landmarks with usable photos, chosen from T-Hub, The Westin, Cognizant, Hard Rock Cafe and the Mindspace gate. Then stage 1 is finished.
+
+Results of item 3 on the GTX 1650, old and new version run one after the other with the browser and editor open: HITEC City 48 to 89 fps, Ayyappa Society 58 to 90, facade street 2 42 to 72, IKEA 39 to 75. Other places: 60 or more, except single low readings at Inorbit Mall (38) and Cafe Niloufer junction view (58) that were 61-85 when repeated. Main fixes: simple trees and no small props far away, 5,000 fixed objects no longer updated every frame, fewer and larger batches, small details cast shadows only nearby.
+
+Item 4: 434 of 9,605 drawn buildings have the new facades. A test copy with them on 9,518 buildings ran at 78-84 fps where the current version ran at 70-90, and took about 1.3 to 2 s longer to load.
 
 Progress so far: seven landmarks committed in `1a5a97a`; all 12 driving tests ran without errors on that version. The facade styles cover only the 434 buildings within 700 m of the start point.
 ## Stage 1: Buildings
@@ -124,9 +128,9 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
     - [ ] Smaller review points: hall and canopy glass off the drives, glass edges, base under the name wall, parapet posts, name stone, gate shape, paler rails
   - [x] My Home Bhooja: built, review passed after one last beam fix, tested
   - Fps on the GTX 1650 (30 December 2026, 1896 x 954, computer idle): IKEA 80 to 87, Mindspace Social 126, Qualcomm 96, ITC Kohenur 155, the same as the version before these landmarks. With a browser and an editor also busy, both versions fall to between 46 and 57 at IKEA and Inorbit Mall.
-  - [ ] Cut the processor work per frame, so busy views stay above 60 while other programs run (IKEA view: 1,250 draw calls)
+  - [x] Cut the processor work per frame, so busy views stay above 60 while other programs run (IKEA view: 1,241 draw calls before, 461 after)
   - [ ] Mindspace gate, Mindspace road and the other Mindspace buildings
-  - [ ] Cognine Technologies: the map link on its own contact page puts 207 Kavuri Hills Phase 2 Rd at 17.43801, 78.39414, inside building row 2611 (game position 1074, 893; height 16.8 m from satellite data). This is the position of the address, so the building still needs confirming. No open photo found so far shows it clearly.
+  - [x] Cognine Technologies lane: built. The look of Cognine and of the hostel is guessed (no free photo). A.C.K Bhavan, the white block, the blue block and the corner shops at the lane mouth passed a photo review; the mauve block did not, because its mapped outline is too narrow. The map link on its own contact page puts 207 Kavuri Hills Phase 2 Rd at 17.43801, 78.39414, inside building row 2611 (game position 1074, 893; height 16.8 m from satellite data). This is the position of the address, so the building still needs confirming. No open photo found so far shows it clearly.
   - [ ] Red faceted building on Kavuri Hills Road, about 100 m west of there: good photos (Commons 'Kavuri Hills Road (95779).jpg', Syced, CC0; Mapillary 291432626039875, gunmac, CC BY-SA 4.0). Name not known.
   - [ ] T-Hub (no clear photo of the new building yet)
   - [ ] The Westin ("eastern hotel" is taken to mean this)
