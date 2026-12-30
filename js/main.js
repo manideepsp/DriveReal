@@ -64,12 +64,14 @@
     if (e.code === 'KeyB') toggleMatch();
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
+    if (e.code === 'KeyL') goTo(window.Landmarks[(lastLm + (e.shiftKey ? window.Landmarks.length - 1 : 1)) % window.Landmarks.length]); // next one, Shift for the one before
     if (e.code === 'KeyM' || (e.code === 'Escape' && bigMap)) toggleMap();
   });
   addEventListener('keyup', e => { if (KEYS[e.code]) inp[KEYS[e.code]] = false; });
   addEventListener('blur', () => { for (const k in inp) inp[k] = false; });
 
-  function goTo(l) { const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (bigMap) toggleMap(); }
+  let lastLm = -1;
+  function goTo(l) { lastLm = window.Landmarks.indexOf(l); const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (bigMap) toggleMap(); }
 
   // ---------------------------------------------------------------- camera
   let snap = true; const cam = { x: 0, y: 0, z: 0, yaw: 0 }, look = new T.Vector3();

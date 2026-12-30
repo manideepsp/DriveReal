@@ -104,7 +104,23 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - [ ] Inorbit Mall
   - [ ] HITEC City metro station
   - [ ] Shilparamam entrance (not in the building data, so not in the percentages)
-- [ ] C5. Model each new landmark: build, separate review, fix, commit
+- [ ] C5. Model each new landmark: build, separate review, fix, commit. The user's preference: model as many real buildings as possible from Mapillary photos. A box is ticked only after the review passes and the tests and fps are checked.
+  - [x] IKEA: built, review passed, tested
+  - [x] Mindspace Social and its junction: built, review passed, tested
+  - [x] Mercedes-Benz showroom, Madhapur: built, review passed, tested
+  - [ ] Qualcomm (Mindspace Building 7): shows the building of 2019 to 2021, since demolished. Never set as photo-matched. The tower that replaces it has no photo when finished
+  - [x] ITC Kohenur: built, review passed, tested
+    - [ ] Smaller review points: hall and canopy glass off the drives, glass edges, base under the name wall, parapet posts, name stone, gate shape, paler rails
+  - [x] My Home Bhooja: built, review passed after one last beam fix, tested
+  - Fps on the GTX 1650 (30 December 2026, 1896 x 954, computer idle): IKEA 80 to 87, Mindspace Social 126, Qualcomm 96, ITC Kohenur 155, the same as the version before these landmarks. With a browser and an editor also busy, both versions fall to between 46 and 57 at IKEA and Inorbit Mall.
+  - [ ] Cut the processor work per frame, so busy views stay above 60 while other programs run (IKEA view: 1,250 draw calls)
+  - [ ] Mindspace gate, Mindspace road and the other Mindspace buildings
+  - [ ] T-Hub (no clear photo of the new building yet)
+  - [ ] The Westin ("eastern hotel" is taken to mean this)
+  - [ ] Cognizant Technologies
+  - [x] Cafe Niloufer: built, review passed, tested
+  - [ ] Hard Rock Cafe, in Sattva Knowledge City (not in OpenStreetMap; one listing shows it as closed)
+  - [ ] Cognine Technologies (not in OpenStreetMap; building not identified yet)
   - (list added by C3)
 
 ### D. Debug view

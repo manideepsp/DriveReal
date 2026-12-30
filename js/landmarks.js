@@ -42,12 +42,19 @@
   }
   const stack = s => s.split('').map(c => c === ' ' ? '' : c); // vertical lettering, one letter per row
   const claim = test => { const b = U.buildings.find(test); if (b) { b.custom = true; b.skip = false; b.solid = true; } return b; };
+  // One wall seen from outside: s runs left to right in metres, y up, out is the distance in front of the wall.
+  function face(A, B) {
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), u = [(B[0] - A[0]) / L, 0, (B[1] - A[1]) / L], n = [-u[2], 0, u[0]], at = (s, y = 0, out = 0) => [A[0] + u[0] * s + n[0] * out, y, A[1] + u[2] * s + n[2] * out];
+    const rect = (g, s0, s1, y0, y1, out, c, k = .2, kv = k) => { const a = at(s0, 0, out), b = at(s1, 0, out); g.wall(a[0], a[2], b[0], b[2], y0, y1, y0, y1, n[0], n[2], s0 * k, s1 * k, y0 * kv, y1 * kv, c); };
+    const box = (g, s0, s1, y0, y1, o0, o1, c) => { const m = at((s0 + s1) / 2, 0, (o0 + o1) / 2); g.box(m[0], m[2], y0, y1, (s1 - s0) / 2, (o1 - o0) / 2, u[0], u[2], c); };
+    return { L, u, n, at, rect, box };
+  }
   // Any three.js shape, moved, turned and stretched, into a Geo.
   function blob(g, geo, pos, scale, col, rot = [0, 0, 0], base) {
     const m = new T.Matrix4().compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(...scale)); if (base) m.premultiply(base);
     geo = geo.index ? geo.toNonIndexed() : geo.clone(); geo.applyMatrix4(m); const a = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < a.count; i++) g.v(a.getX(i), a.getY(i), a.getZ(i), n.getX(i), n.getY(i), n.getZ(i), 0, 0, col);
   }
-  W.landmarkKit = { blob, quad, beam, plate, arc, sign };
+  W.landmarkKit = { blob, quad, beam, plate, arc, sign, stack, claim, unit, cross, face, get U() { return U; }, get M() { return M; } }; // U and M are ready once claim() and build() run; used by the files in js/landmarks/
 
   // ------------------------------------------------------------------ 1. Cyber Towers
   // Two terracotta crescents wrapped in a white diagrid, a glass atrium in each gap, and a pergola crown.
