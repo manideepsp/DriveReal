@@ -43,7 +43,7 @@ Results of item 3 on the GTX 1650, old and new version run one after the other w
 
 Item 4: 434 of 9,605 drawn buildings have the new facades. A test copy with them on 9,518 buildings ran at 78-84 fps where the current version ran at 70-90, and took about 1.3 to 2 s longer to load.
 
-Progress so far: seven landmarks committed in `1a5a97a`; all 12 driving tests ran without errors on that version. The facade styles now cover all 9,518 ordinary buildings: 127-246 fps at ten places with the computer otherwise quiet, all 12 driving tests without errors.
+Progress so far: seven landmarks committed in `04310a9`; all 12 driving tests ran without errors on that version. The facade styles now cover all 9,518 ordinary buildings: 127-246 fps at ten places with the computer otherwise quiet, all 12 driving tests without errors.
 ## Stage 1: Buildings
 
 ### A. Data match
@@ -170,7 +170,7 @@ The six older landmarks and the red building on Kavuri Hills Road each passed a 
 **Stage 1 ends with item 5 of the current work order** (user's decision, 30 December 2026). Boxes still open above are leftovers, not finished work.
 
 ## Stage 2: Street life
-Finished on 30 December 2026. Traffic, pedestrians and collisions are in `js/traffic.js`; stalls, parked bikes, poles and wires in `js/street.js`. Built on HITEC City Road first (commit `5087de2`), then citywide.
+Finished on 30 December 2026. Traffic, pedestrians and collisions are in `js/traffic.js`; stalls, parked bikes, poles and wires in `js/street.js`. Built on HITEC City Road first (commit `6c1b551`), then citywide.
 - [x] 2.1. Moving traffic that keeps left, follows lanes and avoids the player: cars, vans and buses
 - [x] 2.2. Moving autos
 - [x] 2.3. Moving motorbikes and scooters with riders
@@ -226,8 +226,8 @@ Finished on 30 December 2026. Traffic, pedestrians and collisions are in `js/tra
 
 A last check that refuses any move into a wall, pier or building was added after that drive and after the fps table. With it, `walls.js` made 236006 vehicle checks at the same eight places: 0 in a wall, pier or building, 7 overlaps deeper than 8 cm (deepest 0.93 m), longest wait 57 s. The four places picked for a repeat fps run (HITEC City start, Inorbit Mall, Cognine lane, T-Works) gave 88, 106, 113, 107 fps. The full 10-minute drive and all 27 places were not repeated after this change.
 
-### Proposed, not started: metro stations and trains
-Passed on by another Claude session on 30 December 2026 as the user's request. **To be confirmed by the user before any work.**
+### Next, before stage 3: metro stations and trains
+Requested by the user on 30 December 2026, to follow stage 2 and the GitHub push. Not started.
 - Stage 1 parts: Madhapur, Durgam Cheruvu and Raidurg stations to the standard of HITEC City; stairs, escalators, lifts and entrances on both sides at all four; footpaths, kerbs, dividers, crossings and signals around them, with guesses listed; trains both ways on a fixed timetable with timed stops and a turnback at Raidurg; the new stations in the landmark list.
 - Stage 2 parts: traffic obeys the new signals and dividers; pedestrians use footpaths, crossings and entrances; passengers wait and board.
 - Checks: no pillar or stair in a driving lane, existing tests pass, fps before and after.
