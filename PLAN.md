@@ -48,7 +48,7 @@ Progress so far: seven landmarks committed in `1a5a97a`; all 12 driving tests ra
 
 ### A. Data match
 - [x] A1. Check Open Buildings 2.5D Temporal for this map: coverage, latest year, licence, height error, and whether it downloads without an account
-- [ ] A2. Check other open height data the same way (GlobalBuildingAtlas first, then GHSL and others) and choose the order of preference
+- [x] A2. (results under "Other height data" below; Open Buildings first, then mapped floors and tags) Check other open height data the same way (GlobalBuildingAtlas first, then GHSL and others) and choose the order of preference
 - [x] A3. Set quality checks: minimum footprint overlap, plausible height range, agreement between datasets, and comparison with buildings of known height
 - [x] A4. Write `tools/build-heights.ps1` to make `data/heights.js`, with height, source, year and confidence for each building
 - [x] A5. Use the real heights in the game, and update collisions, roof signs and landmark surroundings to match
@@ -96,29 +96,29 @@ The 2022 estimate is used. It also wins if a floor is taken as 3.0 m or 3.8 m in
 ### B. Facades
 Order: the streets around the start point first, then stop for approval before the rest of the map.
 At least 8 Hyderabad styles for each type, with varied colours, chosen by building type and height.
-**Waiting for approval (30 December 2026).** The styles are built in `js/facades.js` and used on 434 buildings within 700 m of the start point: 9 office, 8 apartment, 8 hostel, 8 shop and 8 house styles, all of them in use. Speed on the GTX 1650: 83-109 fps at eight places. Screenshots: `screenshots/facades-1` to `facades-4`. Which building gets which kind is a guess from its size, floors, mapped type and street, not real data. The boxes below stay open until the look is approved and covers the whole map.
+**Approved by the user on 30 December 2026 and used on all 9,518 ordinary buildings.** The styles are built in `js/facades.js`, first tried on 434 buildings within 700 m of the start point: 9 office, 8 apartment, 8 hostel, 8 shop and 8 house styles, all of them in use. Speed on the GTX 1650: 83-109 fps at eight places. Screenshots: `screenshots/facades-1` to `facades-4`. Which building gets which kind is a guess from its size, floors, mapped type and street, not real data.
 
-- [ ] B1. Facade system: shared texture sheets, instanced details, near / middle / far levels of detail
-- [ ] B2. Glass offices (8+)
-- [ ] B3. Apartment blocks (8+)
-- [ ] B4. Hostels (8+)
-- [ ] B5. Small shop buildings (8+)
-- [ ] B6. Independent houses (8+)
-- [ ] B7. Balconies, water tanks, stair heads and other rooftop details
-- [ ] B8. Shopfronts, using real names only where OpenStreetMap has them, otherwise blank signs
+- [x] B1. Facade system: shared texture sheets, instanced details, near / middle / far levels of detail
+- [x] B2. Glass offices (8+)
+- [x] B3. Apartment blocks (8+)
+- [x] B4. Hostels (8+)
+- [x] B5. Small shop buildings (8+)
+- [x] B6. Independent houses (8+)
+- [x] B7. Balconies, water tanks, stair heads and other rooftop details
+- [x] B8. Shopfronts, using real names only where OpenStreetMap has them, otherwise blank signs
 
 ### C. Landmarks
 - [ ] C1. Split `js/landmarks.js` into one file per landmark in `js/landmarks/`, so work can run in parallel
 - [ ] C2. Search Wikimedia Commons and Mapillary for every named or large building; list photo counts and licences in `reference/INDEX.md`
   - Mapillary counted. Still to do: look at the images, and match the Commons files to buildings
 - [ ] C3. Decide which buildings have enough photos (at least 3 usable, showing 2 or more sides), sort largest first, and add one checkbox for each below
-- [ ] C4. Separate review of the six existing landmarks, then fix the biggest differences
-  - [ ] Cyber Towers
-  - [ ] Cyber Gateway (only 3 photos)
-  - [ ] Durgam Cheruvu cable bridge (not a building, so not in the percentages)
-  - [ ] Inorbit Mall
-  - [ ] HITEC City metro station
-  - [ ] Shilparamam entrance (not in the building data, so not in the percentages)
+- [x] C4. Separate review of the six existing landmarks, then fix the biggest differences. All six passed on 30 December 2026; photo and game side by side in `screenshots/compare-*.jpg`, guesses listed in each `reference/*/SOURCES.md`
+  - [x] Cyber Towers
+  - [x] Cyber Gateway (only 3 photos; the place of the entrance canopy is a guess)
+  - [x] Durgam Cheruvu cable bridge (not a building, so not in the percentages)
+  - [x] Inorbit Mall
+  - [x] HITEC City metro station
+  - [x] Shilparamam entrance (not in the building data, so not in the percentages)
 - [ ] C5. Model each new landmark: build, separate review, fix, commit. The user's preference: model as many real buildings as possible from Mapillary photos. A box is ticked only after the review passes and the tests and fps are checked.
   - [x] IKEA: built, review passed, tested
   - [x] Mindspace Social and its junction: built, review passed, tested
@@ -132,7 +132,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - [x] Mindspace gate: built from one photo, review passed, tested
   - [ ] Mindspace road and the other Mindspace buildings
   - [x] Cognine Technologies lane: built. The look of Cognine and of the hostel is guessed (no free photo). A.C.K Bhavan, the white block, the blue block and the corner shops at the lane mouth passed a photo review; the mauve block did not, because its mapped outline is too narrow. The map link on its own contact page puts 207 Kavuri Hills Phase 2 Rd at 17.43801, 78.39414, inside building row 2611 (game position 1074, 893; height 16.8 m from satellite data). This is the position of the address, so the building still needs confirming. No open photo found so far shows it clearly.
-  - [ ] Red faceted building on Kavuri Hills Road, about 100 m west of there: good photos (Commons 'Kavuri Hills Road (95779).jpg', Syced, CC0; Mapillary 291432626039875, gunmac, CC BY-SA 4.0). Name not known.
+  - [x] Red faceted building on Kavuri Hills Road, at the junction about 100 m west of there: built from Commons 'Kavuri Hills Road (48229).jpg' (Syced, CC0) and Mapillary 291432626039875 (gunmac, CC BY-SA 4.0), review passed, tested. Name not known, so none is shown.
   - [x] T-Hub: built from two photos, review passed, tested
   - [x] T-Works: built from one photo, review passed, tested
   - [x] Sattva Knowledge City: slab and C-shaped building, built from two photos, review passed, tested. The C-shaped building's 70 m height is estimated from the photos.
@@ -147,6 +147,25 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
 - [x] D2. Live percentages and counts, plus the height source of the building in front of the car
 - [ ] D3. Automatic check that no guessed height is counted as matched and every shown name exists in OpenStreetMap
   - Checked by hand so far: no guessed height is counted as matched. Two landmark names, Cyber Towers and Cyber Gateway, come from their photo sources, not from an OpenStreetMap building name.
+
+#### Stage 1 clean-up (30 December 2026)
+
+The six older landmarks and the red building on Kavuri Hills Road each passed a separate review; all 12 driving tests ran without errors. Speed on the GTX 1650 at 1896 x 954 with resolution locked at 100% and the browser and editor open:
+
+| Place | fps | Place | fps |
+|---|---|---|---|
+| HITEC City start | 99 | Mindspace Social | 104 |
+| Mindspace flyover | 116 | Mercedes-Benz | 95 |
+| Ayyappa Society | 101 | Cafe Niloufer | 113 |
+| Durgam Cheruvu bridge road | 105 | ITC Kohenur | 108 |
+| Facade streets 1 to 4 | 116, 95, 114, 110 | My Home Bhooja | 154 |
+| Cyber Towers | 111 | Cognine lane | 137 |
+| Cyber Gateway | 57, then 77, 86, 88 | Sree Lakshmi hostel | 124 |
+| Cable bridge | 80, then 88, 84 | T-Hub | 105 |
+| Metro station | 108 | Mindspace gate | 131 |
+| Inorbit Mall | 101 | T-Works | 130 |
+| Shilparamam | 114 | Knowledge City | 143 |
+| IKEA | 107 | Red building | 145 |
 
 **Stage 1 ends with item 5 of the current work order** (user's decision, 30 December 2026). Boxes still open above are leftovers, not finished work.
 

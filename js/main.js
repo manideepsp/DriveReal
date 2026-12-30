@@ -150,7 +150,7 @@
     if (!bigMap) advance(dt);
     draw(dt); countFps(t);
     // Sustained drop below about 57 fps: lower the render resolution a step.
-    if (raw < .5 && ++frames > 60) { slow = slow ? slow * .98 + raw * .02 : raw; if (frames > 70 && slow > .0175 && ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } }
+    if (raw < .5 && ++frames > 60) { slow = slow ? slow * .98 + raw * .02 : raw; if (frames > 70 && slow > .0175 && ratio > full * .55 && !window.LOCK_RESOLUTION) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } }
   }
 
   setTimeout(() => {

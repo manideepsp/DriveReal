@@ -11,3 +11,9 @@ All from Wikimedia Commons, resized to 1280 px. Used only as modelling reference
 | shilparamam-new.jpg | https://commons.wikimedia.org/wiki/File:Shilparamam_New.jpg | Ishanjyotibora | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | shilparamam-in-hyderabad-10.jpg | https://commons.wikimedia.org/wiki/File:Shilparamam_in_Hyderabad_10.jpg | Tarunsamanta | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | shilparamam-in-hyderabad-15.jpg | https://commons.wikimedia.org/wiki/File:Shilparamam_in_Hyderabad_15.jpg | Tarunsamanta | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+
+## Review and guesses (30 December 2026)
+
+Only entrance-of-shilparamam-jubileehills.jpg and hyd-shilparamam-entrance.jpg show the modelled gate; shilparamam-new.jpg is a different gate. The gate is not in the building data. Its place and sizes are estimated.
+
+Guessed: the back, the rear roof slope and the far sides of the horses. The gate leaves stand open so that the car can drive through; the photos show them closed.
