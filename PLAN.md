@@ -13,7 +13,7 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 | Only a floor count tagged in OpenStreetMap | 142 | 1.5% |
 | Height guessed by the game | 9,461 | 98.5% |
 
-**Target: 5,765 matched buildings (60%).** Position and footprint are already real, so the work is finding heights.
+**No percentage target.** The first target of 60% was dropped on 30 December 2026 because open data cannot reach it (see the result below). The accuracy rules stay.
 
 ### What counts as matched
 
@@ -21,12 +21,13 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 |---|---|
 | Photo-matched | Modelled individually from openly licensed photos, and passed a separate review against them. The height source is still recorded; a height guessed from photos is labelled as such. |
 | Data-matched | Real footprint, plus a height from OpenStreetMap or an open height dataset that passes the quality checks in A3. |
+| Low confidence | Satellite height from 2022 where 2023 disagrees. Used because it beats the guess, shown separately, **never counted as matched**. |
 | Guessed | Everything else, including buildings where the dataset has no usable value. |
 
 - Satellite heights are model estimates, not surveys. They count as data-matched, but the source and expected error are recorded.
 - Mapped floor counts are real, but turning them into metres assumes a floor height. They are recorded as `osm-levels` and reported on their own line.
 - Each building counts once. Facade style is generated, so it never makes a building matched.
-- If good data runs out below 60%, the real figure is reported. The rules are not loosened to reach the target.
+- The rules are not loosened to raise the figure.
 
 ## Stage 1: Buildings
 
@@ -66,7 +67,19 @@ Other height data:
 
 **60% is out of reach with every source combined.** 1,048 more buildings are needed. Photos could add at most 791 (all buildings with 3 or more Mapillary images from 2 or more sides, counting ones that are already matched), GHSL at most 46 and an OpenStreetMap refresh about 14: 851 in total, or about 58%.
 
+### A+. Low-confidence heights
+- [x] Test the satellite heights where 2022 and 2023 disagree, and use them if they beat the guesses
+
+| On 25 buildings with a mapped floor count where the years differ | Average error | Closer than the guess |
+|---|---|---|
+| Game's guess | 5.5 m | |
+| 2022 estimate | 3.4 m | 15 of 25 |
+| 2023 estimate | 6.4 m | 10 of 25 |
+
+The 2022 estimate is used. It also wins if a floor is taken as 3.0 m or 3.8 m instead of 3.4 m, but 25 buildings are too few to be sure (97.5% range of the gain: -0.4 to 4.8 m), and it was chosen after seeing both years. Buildings the 2022 data does not show at all keep the guess.
+
 ### B. Facades
+Order: the streets around the start point first, then stop for approval before the rest of the map.
 At least 8 Hyderabad styles for each type, with varied colours, chosen by building type and height.
 - [ ] B1. Facade system: shared texture sheets, instanced details, near / middle / far levels of detail
 - [ ] B2. Glass offices (8+)
@@ -98,7 +111,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
 - [ ] D3. Automatic check that no guessed height is counted as matched and every shown name exists in OpenStreetMap
   - Checked by hand so far: no guessed height is counted as matched. Two landmark names, Cyber Towers and Cyber Gateway, come from their photo sources, not from an OpenStreetMap building name.
 
-**Stage 1 is done when** the debug view shows at least 60% matched, or the shortfall is explained.
+**Stage 1 is done when** every item above is ticked and the game averages 60 fps or more on the GTX 1650.
 
 ## Stage 2: Street life
 Parked bikes, parked autos, stalls, awnings and overhead wires are already in the game; these items build on them.

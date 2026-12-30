@@ -8,4 +8,6 @@
 
 Changes made to the Open Buildings data: resampled to 1 m, median height taken inside each OpenStreetMap footprint, and buildings that fail the checks in `tools/build-heights.ps1` left out.
 
+Source 4 in `heights.js` is the June 2022 estimate for buildings where 2022 and 2023 disagree. The game labels it low confidence and does not count it as matched.
+
 Photo sources are listed in each `reference/<landmark>/SOURCES.md`.

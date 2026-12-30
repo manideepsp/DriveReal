@@ -118,7 +118,7 @@
   function toggleMatch() {
     if (!skin) {
       skin = W.matchView(); skin.visible = false; scene.add(skin); const n = W.matchCounts(), box = $('matchrows');
-      for (const [k, t] of [['photo', 'Photo-matched'], ['data', 'Data-matched'], ['guessed', 'Guessed height']]) { const r = document.createElement('div'), i = document.createElement('i'); i.style.background = W.matchColours[k]; r.append(i, t + ': ' + n[k].toLocaleString('en') + ' (' + (100 * n[k] / n.total).toFixed(1) + '%)'); box.append(r); }
+      for (const [k, t] of [['photo', 'Photo-matched'], ['data', 'Data-matched'], ['low', 'Low confidence, not matched'], ['guessed', 'Guessed height']]) { const r = document.createElement('div'), i = document.createElement('i'); i.style.background = W.matchColours[k]; r.append(i, t + ': ' + n[k].toLocaleString('en') + ' (' + (100 * n[k] / n.total).toFixed(1) + '%)'); box.append(r); }
       const r = document.createElement('div'); r.append('Matched in total: ' + (100 * (n.photo + n.data) / n.total).toFixed(1) + '% of ' + n.total.toLocaleString('en')); r.className = 'sum'; box.append(r);
     }
     skin.visible = !skin.visible; $('match').hidden = !skin.visible; hudT = 0;

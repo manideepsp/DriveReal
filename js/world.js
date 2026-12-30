@@ -535,7 +535,7 @@
   function parseBuildings() {
     const HT = window.HEIGHTS && window.HEIGHTS.length === D.buildings.length ? window.HEIGHTS : []; // measured heights, row for row with the map
     for (const [row, [tag, lv, type, name, ring, ...holes]] of D.buildings.entries()) {
-      const src = tag ? 1 : lv ? 2 : HT[row] ? HT[row][0] : 0, h = tag || (src === 3 ? HT[row][1] : 0);
+      const src = tag ? 1 : lv ? 2 : HT[row] ? HT[row][0] : 0, h = tag || (src >= 3 ? HT[row][1] : 0);
       const o = toRing(ring, true); if (o.length < 3) continue;
       const A = area(o); if (A < 6) continue;
       let cx = 0, cz = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -619,10 +619,10 @@
   }
 
   // ------------------------------------------------------------------ how well each building is matched to real data
-  W.SOURCES = ['guessed', 'OpenStreetMap height', 'OpenStreetMap floor count', 'Open Buildings 2023 satellite estimate'];
-  W.match = b => b.photo ? 'photo' : b.src ? 'data' : 'guessed'; // b.photo is set only for landmarks that passed a review against their photos
-  W.matchColours = { photo: '#2f7fe0', data: '#2fa866', guessed: '#e0662f' };
-  W.matchCounts = () => { const n = { photo: 0, data: 0, guessed: 0, total: 0, src: [0, 0, 0, 0] }; for (const b of buildings) if (!b.skip) { n[W.match(b)]++; n.total++; n.src[b.src]++; } return n; };
+  W.SOURCES = ['guessed', 'OpenStreetMap height', 'OpenStreetMap floor count', 'Open Buildings 2023 satellite estimate', 'Open Buildings 2022 satellite estimate, low confidence because 2023 disagrees'];
+  W.match = b => b.photo ? 'photo' : b.src === 4 ? 'low' : b.src ? 'data' : 'guessed'; // low is never counted as matched; b.photo is set only for landmarks that passed a review against their photos
+  W.matchColours = { photo: '#2f7fe0', data: '#2fa866', low: '#e3bd2f', guessed: '#e0662f' };
+  W.matchCounts = () => { const n = { photo: 0, data: 0, low: 0, guessed: 0, total: 0, src: [0, 0, 0, 0, 0] }; for (const b of buildings) if (!b.skip) { n[W.match(b)]++; n.total++; n.src[b.src]++; } return n; };
   W.matchView = function () { // a coloured skin over every building, made the first time it is asked for
     const tiles = new Map(), group = new T.Group(), mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     for (const b of buildings) {
