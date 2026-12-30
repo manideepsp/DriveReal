@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const T = THREE, W = window.World, F = window.Facades = {};
-  // Only buildings around the start point use the new facades until the look is approved.
-  F.centre = [-355, -480]; F.radius = window.FACADE_RADIUS || 700;
+  // Every ordinary building uses these facades (approved by the user). Set window.FACADE_RADIUS to limit them to an area around the start point.
+  F.centre = [-355, -480]; F.radius = window.FACADE_RADIUS || Infinity;
   F.covers = b => b.style !== 'frame' && Math.hypot(b.cx - F.centre[0], b.cz - F.centre[1]) < F.radius;
   const hash = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
   let seed = 90210; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[Math.floor(rnd() * a.length)];
