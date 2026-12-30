@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const T = THREE, W = window.World, X = window.Traffic = { level: 2, vehicles: [], people: [], stats: { spawned: 0, removed: 0, stuck: 0, hits: 0 } };
-  let ONLY = /^HITEC City Road$/; // limits traffic to the roads with that name; null means everywhere
+  let ONLY = null; // limits traffic to the roads with that name; null means everywhere
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TICK = 1 / 30;
   let seed = 99; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
@@ -25,11 +25,11 @@
   function blocked(x, z, y, pad) {
     for (const s of W.solidAt(x, z)) { if (s.kind === 'water' || s.top <= y + .15 || s.base >= y + 3.2) continue; if (W.nearest(s, x, z).d - (s.r || 0) < pad) return true; }
     for (const b of U.bldGrid.at(x, z)) {
-      if (b.skip || !b.solid || b.h <= y + .2) continue;
+      if (b.skip || b.type === 'roof' || b.type === 'train_station' || b.h <= y + .2) continue;
       if (b.rad === undefined) { b.rad = 0; for (const p of b.o) b.rad = Math.max(b.rad, Math.hypot(p[0] - b.cx, p[1] - b.cz)); }
       if ((b.cx - x) ** 2 + (b.cz - z) ** 2 < b.rad * b.rad && U.inPoly(b.o, x, z)) return true;
     }
-    for (const s of U.roadGrid.at(x, z)) if (s.r.bridge) { const n = W.nearest(s, x, z), h = s.ah + (s.bh - s.ah) * n.t; if (n.d < s.hw + .3 + pad && h - y > .5 && h - 1.2 - y < 3.3) return true; } // flyover ramps
+    for (const s of U.roadGrid.at(x, z)) if (s.r.bridge) { const n = W.nearest(s, x, z), h = s.ah + (s.bh - s.ah) * n.t; if (n.d < s.hw + (y > .3 ? 0 : .3 + pad) && h - y > (y > .3 ? 1.3 : .5) && h - 1.2 - y < 3.3) return true; } // flyover ramps
     return false;
   }
   X.blocked = blocked;
@@ -39,7 +39,7 @@
     edges = X.edges = []; slots = new Map();
     const V = new Map(), node = (p) => { const k = Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10); let v = V.get(k); if (!v) V.set(k, v = { x: p[0], z: p[1], inc: [], c: null }); return v; };
     for (const r of U.roads) {
-      if (r.rank < 2 || r.tunnel || ONLY && !ONLY.test(r.name)) continue; const q = [];
+      if (r.rank < 2 || ONLY && !ONLY.test(r.name)) continue; const q = [];
       r.pts.forEach((p, i) => { const n = node(p); if (!q.length || q[q.length - 1].n !== n) q.push({ n, y: r.h ? r.h[i] : 0 }); }); if (q.length < 2) continue;
       q.forEach((p, i) => { if (i < q.length - 1) p.n.inc.push({ r, q, i, d: 1 }); if (i) p.n.inc.push({ r, q, i, d: -1 }); });
     }
@@ -54,15 +54,15 @@
     }
     // how much of each end belongs to the junction
     const dir = (e, end) => { const p = e.p, L = e.raw, at = s => { let k = 1; while (k < p.length - 1 && e.cum[k] < s) k++; const t = (s - e.cum[k - 1]) / (e.cum[k] - e.cum[k - 1] || 1); return [p[k - 1][0] + (p[k][0] - p[k - 1][0]) * t, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * t]; }, s = Math.min(8, L), u = end ? at(L - s) : at(0), v = end ? at(L) : at(s), l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; };
-    const trim = (e, n, end) => { const r = end ? e.last : e.first, d = dir(e, end); let t = 0; for (const h of n.inc) { if (h.r === r) { if (n.inc.length > 2) continue; } const a = h.q[h.i].n, b = h.q[h.i + h.d].n, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, s = Math.abs(d[0] * (b.z - a.z) - d[1] * (b.x - a.x)) / l; t = Math.max(t, h.r.hw * s); } return n.inc.length < 2 ? 0 : t + 1.6; };
+    const trim = (e, n, end) => { const r = end ? e.last : e.first, d = dir(e, end); let t = 0; for (const h of n.inc) { if (h.r === r) { if (n.inc.length > 2) continue; } const a = h.q[h.i].n, b = h.q[h.i + h.d].n, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, s = Math.abs(d[0] * (b.z - a.z) - d[1] * (b.x - a.x)) / l; t = Math.max(t, h.r.hw * s); const f = (d[0] * (b.x - a.x) + d[1] * (b.z - a.z)) / l * (end ? -1 : 1); if (f > .5) t = Math.max(t, Math.min(22, (h.r.hw + r.hw) / (2 * Math.sqrt(Math.max(.001, (1 - f) / 2))))); /* where roads fork, wait before they overlap */ } return n.inc.length < 2 ? 0 : t + 1.6; };
     for (const e of raw) { e.ta = Math.min(trim(e, e.a, false), e.raw * .42); e.tb = Math.min(trim(e, e.b, true), e.raw * .42); }
     // junction nodes a few metres apart act as one junction
     const find = n => { while (n.up) n = n.up; return n; };
     for (const n of V.values()) if (junction(n)) { n.box = [n.x, n.z, n.x, n.z]; }
-    for (const e of raw.slice().sort((a, b) => a.raw - b.raw)) if (e.raw < e.ta + e.tb + 7 || e.raw < 9) { const a = find(e.a), b = find(e.b); if (a === b) continue; const q = [Math.min(a.box[0], b.box[0]), Math.min(a.box[1], b.box[1]), Math.max(a.box[2], b.box[2]), Math.max(a.box[3], b.box[3])]; if (Math.hypot(q[2] - q[0], q[3] - q[1]) > 48) continue; b.up = a; a.box = q; }
+    for (const e of raw.slice().sort((a, b) => a.raw - b.raw)) if (e.raw < e.ta + e.tb + 14 || e.raw < 9) { const a = find(e.a), b = find(e.b); if (a === b) continue; const q = [Math.min(a.box[0], b.box[0]), Math.min(a.box[1], b.box[1]), Math.max(a.box[2], b.box[2]), Math.max(a.box[3], b.box[3])]; if (Math.hypot(q[2] - q[0], q[3] - q[1]) > 105) continue; b.up = a; a.box = q; }
     const D = window.MAP_DATA.bounds.map(v => v / 10), clusters = new Map();
     for (const n of V.values()) if (junction(n)) { const f = find(n); let c = clusters.get(f); if (!c) clusters.set(f, c = { hold: [], wait: [] }); n.c = c; n.out = []; }
-    for (const e of raw) { e.inner = e.a.c === e.b.c && e.raw < 34; e.a.out.push(e); }
+    for (const e of raw) { e.inner = e.a.c === e.b.c && e.raw < 70; e.a.out.push(e); }
     for (const e of raw) if (!e.inner) { sample(e, dir); e.sink = e.b.inc.length < 2 && e.last.rank >= 3 && (e.b.x < D[0] + 40 || e.b.x > D[2] - 40 || e.b.z < D[1] + 40 || e.b.z > D[3] - 40); e.moves = []; edges.push(e); }
     for (const e of edges) if (e.open >= CLASS[0].need) { movements(e); if (ONLY && !e.moves.length) e.sink = true; }
     // a class only uses lanes from which it can carry on
@@ -117,13 +117,13 @@
     const walk = (node, via, len, from) => {
       for (const x of node.out) {
         if (x.b === (from ? from.a : e.a) && x.lh && Math.abs(x.raw - (from || e).raw) < .3 && x.first === (from || e).last) continue; // straight back
-        if (x.inner) { if (via.length < 4 && !via.includes(x) && x.b !== node) walk(x.b, [...via, x], len + x.raw, x); continue; }
+        if (x.inner) { if (via.length < 9 && len + x.raw < 140 && !via.includes(x) && x.b !== node && !(from && x.b === from.a) && !(best.get(x.b) < len + x.raw && via.length > 3)) walk(x.b, [...via, x], len + x.raw, x); continue; }
         if (x.open < CLASS[0].need) continue; const o = best.get(x); if (!o || o.l > len) best.set(x, { out: x, via, l: len });
       }
     }; walk(e.b, [], 0, null);
     for (const m of best.values()) {
       const x = m.out, dot = hx * x.tx[0] + hz * x.tz[0]; m.turn = Math.atan2(hx * x.tz[0] - hz * x.tx[0], dot); if (dot < -.8 && Math.hypot(x.x[0] - e.x[n], x.z[0] - e.z[n]) < 7) continue; // no turning on the spot
-      const c = way(e, m, (e.lo[n] + e.hi[n]) / 2, (x.lo[0] + x.hi[0]) / 2); if (c.len > 75) continue; m.cls = fits(c, 0, Math.min(3, e.open >= 2.9 && x.open >= 2.9 && x.rank >= 4 ? 3 : 2)); if (m.cls < 0) continue;
+      const c = way(e, m, (e.lo[n] + e.hi[n]) / 2, (x.lo[0] + x.hi[0]) / 2); if (c.len > 135) continue; m.cls = fits(c, 0, Math.min(3, e.open >= 2.9 && x.open >= 2.9 && x.rank >= 4 ? 3 : 2)); if (m.cls < 0) continue;
       m.w = (x.rank + .5) ** 2 * (Math.abs(m.turn) < .6 ? 2.6 : dot < -.8 ? .12 : 1) * (x.rank < 3 && e.rank >= 4 ? .5 : 1); e.moves.push(m);
     }
   }
@@ -143,8 +143,9 @@
   function route(v, avoid) {
     const c = v.k.c; let t = 0; v.mv = null; v.path = null; if (v.e.sink && !v.e.moves.length) return; const l = v.e.moves.filter(m => m.cls >= c && m.out.alive[c] && (m !== avoid || v.e.moves.length === 1)); for (const m of l) t += m.w; let q = rnd() * t; for (const m of l) if ((q -= m.w) <= 0) { v.mv = m; break; } if (!v.mv && l.length) v.mv = l[0]; if (v.mv) plan(v);
   }
-  function plan(v) { const e = v.e, m = v.mv, r = room(e, e.len, 0, v.k.r), oa = v.e.len - v.s < 4 ? clamp(v.o, r[0], r[1]) : lane(v, e, e.len, 0); v.oa = oa; const q = room(m.out, 0, 9, v.k.r), p = m.turn < -.6 ? Math.min(v.pref, .3) : m.turn > .6 ? Math.max(v.pref, .7) : v.pref; v.ob = q[1] - (q[1] - q[0]) * p; let c = way(e, m, oa, v.ob);
-    if (Math.abs(m.turn) > .3 && fits(c, 0, v.k.c) < v.k.c) { v.ob = (m.out.lo[0] + m.out.hi[0]) / 2; const mid = (e.lo[e.n - 1] + e.hi[e.n - 1]) / 2; v.oa = Math.abs(v.o - mid) < .3 || e.len - v.s > 4 ? mid : oa; c = way(e, m, v.oa, v.ob); }
+  function plan(v) { const c = v.k.c; for (let g = 0; g < 4; g++) { lay(v, g); if (fits(v.path, c, c) === c) return; } }
+  function lay(v, g) { const e = v.e, m = v.mv, r = room(e, e.len, 0, v.k.r), oa = v.e.len - v.s < v.k.hl + 4 ? clamp(v.o, r[0], r[1]) : lane(v, e, e.len, 0); v.oa = oa; const q = room(m.out, 0, 9, v.k.r), p = m.turn < -.6 ? Math.min(v.pref, .3) : m.turn > .6 ? Math.max(v.pref, .7) : v.pref; v.ob = q[1] - (q[1] - q[0]) * p; let c = way(e, m, oa, v.ob);
+    if (g) { const x = room(m.out, 0, 3, v.k.r), y = room(e, e.len, 0, v.k.r); v.ob = [0, (x[0] + x[1]) / 2, x[1], x[0]][g]; const z = room(e, e.len, 0, v.k.r); if (e.len - v.s >= v.k.hl + 4) v.oa = [0, (y[0] + y[1]) / 2, z[1], z[0]][g]; c = way(e, m, v.oa, v.ob); } // the first choice touches a wall or pier
     v.path = c; let k = 0; for (let i = 2; i < c.x.length - 2; i += 2) { const ax = c.x[i] - c.x[i - 2], az = c.z[i] - c.z[i - 2], bx = c.x[i + 2] - c.x[i], bz = c.z[i + 2] - c.z[i]; k = Math.max(k, Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) / (c.ds * 2)); } v.pv = clamp(Math.sqrt(2.6 / Math.max(k, .001)), 2.6, 11); }
 
   function make(kind, e, s) {
@@ -176,19 +177,27 @@
     let s = v.s + d; if (v.on) { if (s <= v.path.len) return onPath(v.path, s, p); s -= v.path.len; return onEdge(v.mv.out, s, v.ob, p); }
     if (s <= v.e.len || !v.path) { const t = Math.min(1, d / (3 + v.v)); return onEdge(v.e, s, v.o + (ot - v.o) * t, p); } s -= v.e.len; if (s <= v.path.len) return onPath(v.path, s, p); return onEdge(v.mv.out, s - v.path.len, v.ob, p);
   }
-  const C = []; const HIT = { gap: 0, v: 0, j: null };
+  const PX = new Float32Array(400), PZ = new Float32Array(400), PH = new Float32Array(400); let tickN = 0; const C = [], all = []; const HIT = { gap: 0, v: 0, j: null };
   function scan(v, ot, L, pad) { // first thing in the way
     HIT.gap = 1e3; HIT.j = null; if (!C.length) return HIT; const hl = v.k.hl;
-    for (let d = .3; d < L; d += 1.3) { ahead(v, hl + d, ot, Q); for (const j of C) { const R = v.k.r + j.k.r + pad; for (let i = 0; i < j.cx.length; i++) { const dx = j.cx[i] - Q.x, dz = j.cz[i] - Q.z; if (dx * dx + dz * dz < R * R) { const al = dx * Q.tx + dz * Q.tz, si = dx * Q.tz - dz * Q.tx; if (al < -.3 && d < 1) continue; HIT.gap = Math.max(0, d + al - Math.min(j.k.r, Math.sqrt(Math.max(0, j.k.r * j.k.r - si * si * .5)))); HIT.v = Math.max(0, j.v * (j.hx * Q.tx + j.hz * Q.tz)); HIT.j = j; return HIT; } } } } return HIT;
+    for (let d = .3; d < L; d += 1.3) { ahead(v, hl + d, ot, Q); for (const j of C) { const R = v.k.r + j.k.r + pad, ex = j.x - Q.x, ez = j.z - Q.z, F = R + j.k.hl; if (ex * ex + ez * ez > F * F) continue; for (let i = 0; i < j.cx.length; i++) { const dx = j.cx[i] - Q.x, dz = j.cz[i] - Q.z; if (dx * dx + dz * dz < R * R) { const al = dx * Q.tx + dz * Q.tz, si = dx * Q.tz - dz * Q.tx; if (al < -.3 && d < 1) continue; HIT.gap = Math.max(0, d + al - Math.min(j.k.r, Math.sqrt(Math.max(0, j.k.r * j.k.r - si * si * .5)))); HIT.v = Math.max(0, j.v * (j.hx * Q.tx + j.hz * Q.tz)); HIT.j = j; return HIT; } } } } return HIT;
   }
-  function cross(a, b, sb, gap) { // do two ways through a junction touch, counting only what b still has to clear
-    const n = Math.max(0, Math.floor(sb / b.ds)); for (let i = 0; i < a.x.length; i++) for (let j = n; j < b.x.length; j++) { const dx = a.x[i] - b.x[j], dz = a.z[i] - b.z[j]; if (dx * dx + dz * dz < gap * gap && Math.abs(a.y[i] - b.y[j]) < 3) return true; } return false;
+  function box(c) { if (!c.b) { let a = 1e9, b = 1e9, d = -1e9, e = -1e9; for (let i = 0; i < c.x.length; i++) { a = Math.min(a, c.x[i]); d = Math.max(d, c.x[i]); b = Math.min(b, c.z[i]); e = Math.max(e, c.z[i]); } c.b = [a, b, d, e]; } return c.b; }
+  function cross(a, b, sb, gap) { const p = box(a), q = box(b); if (p[0] > q[2] + gap || q[0] > p[2] + gap || p[1] > q[3] + gap || q[1] > p[3] + gap) return false; // do two ways through a junction touch, counting only what b still has to clear
+    const n = Math.max(0, Math.floor(sb / b.ds)); for (let i = 0; i < a.x.length; i += 2) for (let j = n; j < b.x.length; j++) { const dx = a.x[i] - b.x[j], dz = a.z[i] - b.z[j]; if (dx * dx + dz * dz < gap * gap && Math.abs(a.y[i] - b.y[j]) < 3) return true; } return false;
   }
+  let pids = 0; function meet(a, b, gap) { const id = b.id || (b.id = ++pids), m = a.seen || (a.seen = new Map()); let r = m.get(id); if (r === undefined) { if (m.size > 80) m.clear(); r = cross(a, b, 0, gap); m.set(id, r); } return r; } // the same, whole length, remembered
   function ask(v) { // leave to enter the junction
     const c = v.e.b.c, gap = o => v.k.r + o.k.r + .75;
-    for (const h of c.hold) if (h !== v && h.e !== v.e && h.path && cross(v.path, h.path, h.gone ? 1e6 : h.on ? h.s - h.k.hl - 1.5 : 0, gap(h))) { if (!h.gone) return false; if (h.mv0 && h.mv0.out === v.mv.out && Math.abs(h.o - v.ob) < gap(h)) return false; }
-    const mine = v.wait + v.e.rank * 1.2; for (const w of c.wait) if (w !== v && w.path && w.e !== v.e && w.wait + w.e.rank * 1.2 > mine + 5 && w.clear && cross(v.path, w.path, 0, gap(w))) return false; // the one that has waited longest goes next
+    for (const h of c.hold) if (h !== v && h.path && h.mv && !h.gone && h.e === v.e) { if (h.mv.out !== v.mv.out && (v.oa - h.oa) * (h.mv.turn - v.mv.turn) < 0 && meet(v.path, h.path, v.k.r + h.k.r) && cross(v.path, h.path, h.on ? h.s - h.k.hl : 0, v.k.r + h.k.r)) return false; } // same approach, but one would cut across the other
+    else if (h !== v && h.path && (h.gone || meet(v.path, h.path, gap(h)) && (!h.on || cross(v.path, h.path, h.s - h.k.hl - 1.5, gap(h))))) { if (!h.gone) return false; if (h.mv0 && h.mv0.out === v.mv.out && Math.abs(h.o - v.ob) < gap(h)) return false; }
+    for (const j of list) if (j !== v && j.v < .8 && j.on && Math.abs(j.y - v.y) < 3) { const b = box(v.path); if (j.x < b[0] - 3 || j.x > b[2] + 3 || j.z < b[1] - 3 || j.z > b[3] + 3) continue; const R = v.k.r + j.k.r + .1; for (let i = 0; i < v.path.x.length; i++) for (let q = 0; q < j.cx.length; q++) if ((j.cx[q] - v.path.x[i]) ** 2 + (j.cz[q] - v.path.z[i]) ** 2 < R * R) return false; } // somebody is standing in the way
+    if (c.green && c.green !== v.e) for (const w of c.wait) if (w.e === c.green && w.path && meet(v.path, w.path, gap(w))) return false; // others may go if they do not cross the side whose turn it is
     return true;
+  }
+  function turns(dt) { // each approach to a junction gets its turn, the one with the most waiting first
+    const done = new Set(); for (const v of list) { const c = v.e.b.c; if (v.on || !c.wait.length || done.has(c)) continue; done.add(c); c.t = (c.t || 0) + dt; const sum = new Map(); for (const w of c.wait) sum.set(w.e, (sum.get(w.e) || 0) + w.wait + .5 + w.e.rank * .3);
+      if (c.green && sum.has(c.green)) c.gap = 0; else c.gap = (c.gap || 0) + dt; if (!c.green || c.gap > 1.2 || c.t > 15 && sum.size > 1) { let best = null, m = 0; for (const [e, q] of sum) if (q > m && (e !== c.green || sum.size === 1)) { m = q; best = e; } c.green = best; c.t = 0; c.gap = 0; } }
   }
   function exitClear(v) { // do not stop inside a junction
     const x = v.mv.out; let need = v.k.L + 1.2, slow = false; for (const h of v.e.b.c.hold) if (h !== v && !h.gone && h.mv && h.mv.out === x && Math.abs(h.ob - v.ob) < h.k.r + v.k.r + .2) need += h.k.L + 1;
@@ -196,33 +205,40 @@
   }
 
   function tick() {
-    const dt = TICK; syncMe(); if ((nearT -= dt) <= 0) { nearT = 1; lookAround(); }
-    for (let i = list.length - 1; i >= 0; i--) { const v = list[i], d = Math.hypot(v.x - me.x, v.z - me.z); if (d > FAR || d > 250 && !seen(v.x, v.z) || v.done) drop(i); else if (v.stuck > 22 && d > 25 && !seen(v.x, v.z) || v.stuck > 60 && d > 90) { X.stats.stuck++; drop(i); } }
-    if (list.length < want) for (let k = 0; k < 4; k++) spawn(false); else if (list.length > want * 1.15 + 6) { const i = list.findIndex(v => !seen(v.x, v.z) && Math.hypot(v.x - me.x, v.z - me.z) > 60); if (i >= 0) drop(i); }
+    const dt = TICK; tickN++; syncMe(); if ((nearT -= dt) <= 0) { nearT = 1; lookAround(); }
+    for (let i = list.length - 1; i >= 0; i--) { const v = list[i], d = Math.hypot(v.x - me.x, v.z - me.z); if (d > FAR || d > 250 && !seen(v.x, v.z) || v.done) drop(i); else if ((v.stuck > 18 || v.on && v.stuck > 10) && d > 25 && !seen(v.x, v.z) || v.stuck > 45 && d > 70) { X.stats.stuck++; drop(i); } }
+    let still = 0; for (const v of list) if (v.v < .3) still++; if (list.length < want) { if (still < list.length * .3 + 4) for (let k = 0; k < 4; k++) spawn(false); } else if (list.length > want * 1.15 + 6) { const i = list.findIndex(v => !seen(v.x, v.z) && Math.hypot(v.x - me.x, v.z - me.z) > 60); if (i >= 0) drop(i); }
     for (const v of list) { v.was[0] = v.x; v.was[1] = v.y; v.was[2] = v.z; v.was[3] = v.yaw; }
-    for (const v of list) drive(v, dt);
+    for (let i = 0; i < list.length; i++) { const v = list[i]; PX[i] = v.x; PZ[i] = v.z; PH[i] = v.k.hl; } // packed, because every vehicle searches it
+    if (tickN % 6 === 0) turns(dt * 6); for (const v of list) drive(v, dt);
   }
 
   function drive(v, dt) {
     const k = v.k, e = v.e, hard = v.kt > 0; let vmax = e.v * k.v * v.calm;
     // who is close enough to matter
     C.length = 0; const reach = 8 + v.v * 1.6 + v.v * v.v / 6, ax = v.hx, az = v.hz;
+    const vx = v.x, vz = v.z, D0 = reach + k.hl + .6;
     for (let i = -1; i < list.length; i++) {
-      const j = i < 0 ? me : list[i]; if (j === v || !car && i < 0) continue; const dx = j.x - v.x, dz = j.z - v.z, D = reach + k.hl + j.k.hl; if (dx > D || dx < -D || dz > D || dz < -D || Math.abs(j.y - v.y) > 2.6) continue;
+      if (i >= 0) { const D = D0 + PH[i], dx = PX[i] - vx, dz = PZ[i] - vz; if (dx > D || dx < -D || dz > D || dz < -D) continue; }
+      const j = i < 0 ? me : list[i]; if (j === v || !car && i < 0) continue; const dx = j.x - vx, dz = j.z - vz, D = reach + k.hl + j.k.hl; if (dx > D || dx < -D || dz > D || dz < -D || Math.abs(j.y - v.y) > 2.6) continue;
       const f = dx * ax + dz * az, same = j.hx * ax + j.hz * az; if (f < -(j.k.hl + k.hl) - (v.on ? 5 : 1)) continue; j.f = f; j.same = same; C.push(j);
     }
-    const all = C.slice(); // side by side, the one in front goes first
+    all.length = 0; for (const j of C) all.push(j); // side by side, the one in front goes first
+    if (v.on && v.stuck > 4) for (let i = C.length - 1; i >= 0; i--) if (C[i].on ? C[i].stuck > 4 && C[i].id > v.id : C[i].stuck > 3) C.splice(i, 1); // two waiting for each other: the older one goes
     for (let i = C.length - 1; i >= 0; i--) { const j = C[i]; if (j.same > .5) { const d = j.f + j.k.hl - k.hl; if (d < -.05 || d < .05 && j.id > v.id) C.splice(i, 1); } }
     if (hard) { v.kt -= dt; v.v = Math.max(0, v.v - 7 * dt); }
     // speed for bends and for the turn to come
     let lim = vmax; if (!v.on) { for (const q of [0, 5, 12, 20]) { const s = v.s + q; if (s > e.len) break; lim = Math.min(lim, Math.sqrt(e.vm[Math.min(e.n - 1, Math.round(s / e.ds))] ** 2 * k.v * k.v + 4 * q)); } if (v.path) lim = Math.min(lim, Math.sqrt(v.pv * v.pv + 4 * Math.max(0, e.len - v.s - k.hl))); } else lim = Math.min(vmax, v.pv);
     if (v.kx || v.kz) lim = Math.min(lim, 2);
-    const pad = v.stuck > 6 ? .06 : .16 + Math.min(.2, v.v * .025), h = scan(v, v.shift === null ? v.o : v.shift, reach, pad); let gap = h.gap, lv = h.v; const lead = h.j;
+    const pad = v.stuck > 6 ? .06 : .16 + Math.min(.2, v.v * .025), md = Math.abs(v.x - me.x) + Math.abs(v.z - me.z);
+    if (!v.on && e.vm[Math.min(e.n - 1, Math.round((v.s + reach * .5) / e.ds))] > e.v * .8 && e.len - v.s > reach + k.hl) { const w = Math.abs((v.shift === null ? v.o : v.shift) - v.o) + k.r + 3; for (let i = C.length - 1; i >= 0; i--) { const j = C[i], si = Math.abs((j.x - v.x) * az - (j.z - v.z) * ax); if (si > w + j.k.r + j.f * .12) { C[i] = C[C.length - 1]; C.pop(); } } }
+    if (md < 35 || v.hj === undefined || (tickN + v.id) % (md > 130 ? 4 : 2) === 0) { const h = scan(v, v.shift === null ? v.o : v.shift, reach, pad); v.hg = h.gap; v.hv = h.v; v.hj = h.j; } else v.hg = Math.max(0, v.hg - (v.v - v.hv) * dt); // far ones look less often
+    let gap = v.hg, lv = v.hv; const lead = v.hj;
     // junction
     if (!v.on && v.mv) {
       const left = e.len - v.s - k.hl; if (left < Math.max(5, v.v * v.v / 5 + v.v * .4 + 2)) {
-        const c = e.b.c; v.clear = exitClear(v); if (!v.grant) { if (!c.wait.includes(v)) c.wait.push(v); if (v.v < 2) v.wait += dt; if (v.clear && ask(v)) { v.grant = true; v.gone = false; v.held = c; c.hold.push(v); const i = c.wait.indexOf(v); if (i >= 0) c.wait.splice(i, 1); } }
-        else if (v.v < .3 && left > -.5 && (v.idle = (v.idle || 0) + dt) > 4) { release(v); v.idle = 0; v.wait *= .5; }
+        const c = e.b.c, look = (v.id + tickN) % 5 === 0; if (look) v.clear = exitClear(v); if (!v.grant) { if (look && v.v < 1 && left < 3 && Math.abs(v.o - v.oa) > .3) plan(v); if (!c.wait.includes(v)) c.wait.push(v); if (v.v < 2) v.wait += dt; if (look && v.clear && (!lead || v.hg > left - .4 || lead.v > .5 && (lead.on || lead.grant && lead.e === e)) && !((v.rest = (v.rest || 0) - 5 * dt) > 0) && ask(v)) { v.grant = true; v.gone = false; v.held = c; c.hold.push(v); const i = c.wait.indexOf(v); if (i >= 0) c.wait.splice(i, 1); } }
+        else if (v.v < .3 && left > -.3 && (v.idle = (v.idle || 0) + dt) > 2) { release(v); v.idle = 0; v.rest = 2.5; }
         if (!v.grant && left < gap) { gap = Math.max(0, left); lv = 0; if (v.wait > 28) { v.wait = 5; const old = v.mv; release(v); route(v, old); } }
       }
     }
@@ -239,32 +255,48 @@
       } else if ((v.hold = (v.hold || 0) - .5) > 0) to = clamp(v.shift === null ? v.o : v.shift, lo, hi);
       if (Math.abs(to - v.o) > .15 && !beside(v, all, to)) to = clamp(v.o, lo, hi); v.shift = to;
     }
-    advance(v, dt, all); if (v.v < .25 && !hard) v.stuck += dt; else if (v.v > .8) { v.stuck = 0; v.idle = 0; }
+    advance(v, dt, all); if (v.v < .25 && !hard) v.stuck += dt; else if (v.v > .8) { v.stuck = 0; v.idle = 0; v.wedge = 0; }
   }
   function beside(v, all, o) { // is the space next to me free, and nobody faster about to use it
     const s = o - v.o, a = Math.min(0, s), b = Math.max(0, s); for (const j of all) { const dx = j.x - v.x, dz = j.z - v.z, f = dx * v.hx + dz * v.hz, si = dx * v.hz - dz * v.hx, w = v.k.r + j.k.r + .12; if (Math.abs(si) < w && Math.abs(s) < .3) continue; if (si > a - w && si < b + w && !(Math.abs(si) < w && f > 0) && f < v.k.hl + j.k.hl + .3 && f > -(v.k.hl + j.k.hl + .4 + Math.max(0, j.v - v.v) * 1.4)) return false; } return true;
   }
 
+  function worse(v, old, all) { // the vehicle this move would push into, if any
+    const k = v.k; for (const j of all) { if (j === v) continue;
+      const D = k.hl + j.k.hl + 1; if (Math.abs(j.x - v.x) > D || Math.abs(j.z - v.z) > D || Math.abs(j.y - v.y) > 2.6) continue; const now = overlap(v, j); if (now <= .01) continue; const x = v.x, z = v.z, hx = v.hx, hz = v.hz;
+      v.x = old[0]; v.z = old[2]; v.hx = old[3]; v.hz = old[4]; circles(v); const was = overlap(v, j); v.x = x; v.z = z; v.hx = hx; v.hz = hz; circles(v); if (now > was + 1e-4 && now > .05) return j;
+    } return null;
+  }
+  function edgeAway(v, by, dt, all) { // wedged against someone: shuffle sideways, as riders do
+    let d = 1e9, nx = 0, nz = 0; for (let i = 0; i < v.cx.length; i++) for (let j = 0; j < by.cx.length; j++) { const dx = v.cx[i] - by.cx[j], dz = v.cz[i] - by.cz[j], q = dx * dx + dz * dz; if (q < d) { d = q; nx = dx; nz = dz; } }
+    const f = nx * v.hx + nz * v.hz; nx -= v.hx * f * .8; nz -= v.hz * f * .8; const l = Math.hypot(nx, nz); if (l < .05 || Math.hypot(v.kx, v.kz) > 1.7) return; const old = [v.x, v.y, v.z, v.hx, v.hz], a = v.kx, b = v.kz; v.kx += nx / l * .4 * dt; v.kz += nz / l * .4 * dt; pose(v);
+    if (worse(v, old, all) || v.cx.some((x, i) => blocked(x, v.cz[i], v.y, v.k.r))) { v.kx = a; v.kz = b; pose(v); }
+  }
   function advance(v, dt, all) {
-    const e = v.e, s = v.s, o = v.o, on = v.on, dr = v.drift, k = v.k, old = [v.x, v.y, v.z, v.hx, v.hz], kx = v.kx, kz = v.kz; let step = v.v * dt;
+    const e = v.e, s = v.s, o = v.o, on = v.on, dr = v.drift, k = v.k, old = [v.x, v.y, v.z, v.hx, v.hz], kx = v.kx, kz = v.kz, { mv, path, ob, oa, held, gone, grant, pv, mv0 } = v; let step = v.v * dt;
     if (v.kvx || v.kvz || v.kvr) { v.kx += v.kvx * dt; v.kz += v.kvz * dt; v.kr += v.kvr * dt; const q = Math.hypot(v.kvx, v.kvz), f = Math.max(0, q - 7.5 * dt) / (q || 1); v.kvx *= f; v.kvz *= f; v.kvr *= Math.exp(-4 * dt); if (q < .05) v.kvx = v.kvz = v.kvr = 0; } // sliding after a bump
     else if (v.kt <= 0 && (v.kx || v.kz || v.kr)) { const q = Math.hypot(v.kx, v.kz), f = Math.max(0, q - 1.1 * dt) / (q || 1); v.kx *= f; v.kz *= f; v.kr -= clamp(v.kr, -.7 * dt, .7 * dt); if (q < .01) v.kx = v.kz = 0; } // and back into line
+    if (!v.on && (v.kx || v.kz)) { // a knocked vehicle carries on from where it ended up
+      onEdge(e, v.s, v.o, P); const al = clamp(v.kx * P.tx + v.kz * P.tz, -v.s, Math.max(0, e.len - k.hl - v.s)), q = room(e, v.s + al, 0, k.r), si = clamp(v.o + v.kx * P.tz - v.kz * P.tx, q[0], q[1]) - v.o; v.s += al; v.o += si; v.kx -= P.tx * al + P.tz * si; v.kz -= P.tz * al - P.tx * si; if (Math.hypot(v.kx, v.kz) < .02) v.kx = v.kz = 0; if (v.kt > 0 || Math.abs(si) > .02) v.shift = v.o;
+    }
     v.lean *= Math.exp(-3 * dt);
     v.s += step;
     if (!v.on) {
       const r = room(e, v.s, 3 + v.v, k.r), to = v.path && e.len - v.s < 9 + v.v ? v.oa : clamp(v.shift === null ? v.o : v.shift, r[0], r[1]), m = Math.min(k.c === 3 ? .9 : 1.5, .32 * v.v) * dt, d = clamp(to - v.o, -m, m); v.o += d; v.drift += (clamp(step > 1e-4 ? d / step : 0, -.35, .35) - v.drift) * Math.min(1, 6 * dt);
       const i = clamp(Math.round(v.s / e.ds), 0, e.n - 1); if (v.o < e.lo[i] + k.r - .12 || v.o > e.hi[i] - k.r + .12) { const c = clamp(v.o, e.lo[i] + k.r, e.hi[i] - k.r), q = clamp(c - v.o, -.9 * dt, .9 * dt); v.o += q; if (Math.abs(c - v.o) > .15) { v.s = s + step * .15; v.v = Math.min(v.v, 1.5); } }
-      if (v.s >= e.len) { if (!v.mv) { v.done = true; v.s = e.len; } else if (!v.grant) { v.s = e.len; v.v = 0; } else { const over = v.s - e.len; if (Math.abs(v.o - v.oa) > .05) v.path = way(e, v.mv, v.o, v.ob); v.s = over; v.on = true; v.drift = 0; v.shift = null; v.wait = 0; } }
-    } else if (v.s >= v.path.len) { const c = v.held; v.s -= v.path.len; v.mv0 = v.mv; v.e = v.mv.out; v.o = v.ob; v.on = false; v.drift = 0; v.gone = true; v.from = c; const g = v.held; route(v); v.held = g; v.grant = false; }
+      if (v.s >= e.len) { if (!v.mv) { v.done = true; v.s = e.len; } else if (!v.grant) { v.s = e.len; v.v = 0; } else if (Math.abs(v.o - v.oa) > .04) { if (!v.again) { v.again = true; plan(v); } else v.o += clamp(v.oa - v.o, -1.1 * dt, 1.1 * dt); v.s = e.len; v.v = Math.min(v.v, 2); } else { const over = v.s - e.len; v.s = over; v.on = true; v.drift = 0; v.shift = null; v.wait = 0; } }
+    } else if (v.s >= v.path.len) { const c = v.held; v.s -= v.path.len; v.mv0 = v.mv; v.e = v.mv.out; v.o = v.ob; v.on = false; v.drift = 0; v.gone = true; v.again = false; v.from = c; const g = v.held; route(v); v.held = g; v.grant = false; }
     if (v.held && v.gone && !v.on && v.s > k.hl + .6) { const i = v.held.hold.indexOf(v); if (i >= 0) v.held.hold.splice(i, 1); v.held = null; v.gone = false; }
     pose(v);
     // never into another vehicle: undo any move that would make an overlap worse
-    let bad = false; for (const j of all) { const D = k.hl + j.k.hl + 1; if (Math.abs(j.x - v.x) > D || Math.abs(j.z - v.z) > D) continue; const now = overlap(v, j); if (now <= .01) continue; const nx = [v.x, v.z, v.hx, v.hz]; v.x = old[0]; v.z = old[2]; v.hx = old[3]; v.hz = old[4]; circles(v); const was = overlap(v, j); v.x = nx[0]; v.z = nx[1]; v.hx = nx[2]; v.hz = nx[3]; circles(v); if (now > was + 1e-4) { bad = true; if (!j.player && (v.kvx || v.kvz)) { const f = .5 * k.m / (k.m + j.k.m); j.kvx += v.kvx * f; j.kvz += v.kvz * f; j.kt = Math.max(j.kt, 1.5); } break; } }
-    if (!bad && (v.kvx || v.kvz || v.kx || v.kz)) for (let i = 0; i < v.cx.length && !bad; i++) bad = blocked(v.cx[i], v.cz[i], v.y, k.r * .9) && Math.hypot(v.kx, v.kz) > Math.hypot(kx, kz) - .001;
+    let by = worse(v, old, all); if (by && (kx || kz) && !(v.kvx || v.kvz)) { v.kx = kx; v.kz = kz; pose(v); by = worse(v, old, all); } // no room to slide back into line yet
+    v.by = by; if (by && !by.player && (v.kvx || v.kvz)) { const f = .5 * k.m / (k.m + by.k.m); by.kvx += v.kvx * f; by.kvz += v.kvz * f; by.kt = Math.max(by.kt, 1.5); }
+    let bad = !!by; if (!bad && (v.kvx || v.kvz || v.kx || v.kz)) for (let i = 0; i < v.cx.length && !bad; i++) bad = blocked(v.cx[i], v.cz[i], v.y, k.r * .9) && Math.hypot(v.kx, v.kz) > Math.hypot(kx, kz) - .001;
     if (bad) {
       v.kx = kx; v.kz = kz; v.kvx = v.kvz = v.kvr = 0;
       if (v.e === e && v.on === on) { v.s = s; v.o = o; v.drift = dr; v.v = Math.min(v.v, .2) * .5; pose(v); }
-      else v.v = Math.min(v.v, .3);
+      else { Object.assign(v, { e, on, mv, path, ob, oa, held, gone, grant, pv, mv0, s: (on ? path.len : e.len) - .01, o }); v.v = 0; pose(v); }
+      if (by && !by.player && v.kt <= 0) { v.wedge = (v.wedge || 0) + dt; if (v.wedge > .7) { edgeAway(v, by, dt, all); if (by.v < .3 && by.kt <= 0 && !by.on) edgeAway(by, v, dt, list); } }
     }
     const y = Math.atan2(v.hx, v.hz); let d = y - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.yaw += d * Math.min(1, 12 * dt); if (v.was && Math.abs(v.yaw - v.was[3]) > 3.2) v.was[3] += Math.PI * 2 * Math.sign(v.yaw - v.was[3]); v.a = d;
   }
