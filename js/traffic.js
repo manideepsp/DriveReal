@@ -68,8 +68,17 @@
     // a class only uses lanes from which it can carry on
     for (const e of edges) e.alive = CLASS.map((c, k) => e.open >= c.need && (k < 3 || e.rank >= 4));
     for (let ch = true, g = 0; ch && g < 3000; g++) { ch = false; for (const e of edges) for (let k = 0; k < 4; k++) if (e.alive[k] && !e.sink && !e.moves.some(m => m.cls >= k && m.out.alive[k])) { e.alive[k] = false; ch = true; } }
-    for (const e of edges) if (e.alive[0]) for (let i = 0; i < e.n; i += 4) { const k = Math.floor(e.x[i] / SLOT) + ',' + Math.floor(e.z[i] / SLOT), l = slots.get(k), s = { e, i }; if (l) l.push(s); else slots.set(k, [s]); }
+    signals([...V.values()].filter(n => n.c)); for (const e of edges) if (e.alive[0]) for (let i = 0; i < e.n; i += 4) { const k = Math.floor(e.x[i] / SLOT) + ',' + Math.floor(e.z[i] / SLOT), l = slots.get(k), s = { e, i }; if (l) l.push(s); else slots.set(k, [s]); }
   }
+
+  // Junctions with mapped traffic signals. Opposite approaches share a green; the lights run to a fixed cycle.
+  X.time = 0; X.lit = [];
+  function signals(nodes) {
+    const on = new Set(); X.lit = []; for (const q of window.METRO_DATA.signals) { let b = null, d = 32; for (const n of nodes) { const k = Math.hypot(n.x - q[0] / 10, n.z - q[1] / 10); if (k < d) { d = k; b = n.c; } } if (b) on.add(b); }
+    let k = 0; for (const c of on) { const l = edges.filter(e => e.b.c === c && e.alive[0] && e.rank >= 3).sort((a, b) => b.rank - a.rank), ph = []; for (const e of l) { const h = [e.tx[e.n - 1], e.tz[e.n - 1]]; let g = ph.find(q => q.l.length < 3 && h[0] * q.h[0] + h[1] * q.h[1] < -.8); if (!g) ph.push(g = { h, l: [], t: 0 }); g.l.push(e); }
+      if (ph.length < 2) continue; let t = 0; for (const g of ph) { g.at = t; g.G = g.l.some(e => e.rank >= 5) ? 18 : 11; t += g.G + 5; for (const e of g.l) { e.phase = g; X.lit.push(e); } } c.sig = { cyc: t, off: 7 * k++, ph }; } X.stats.signals = k;
+  }
+  const light = X.light = e => { const c = e.b.c.sig, g = e.phase; if (!c || !g) return 2; const t = (X.time + c.off) % c.cyc - g.at; return t < 0 || t >= g.G + 3 ? 0 : t < g.G ? 2 : 1; }; // 0 red, 1 amber, 2 green
 
   // Lays samples every 3 m between the junction ends and finds the clear corridor.
   function sample(e) {
@@ -188,7 +197,7 @@
   }
   let pids = 0; function meet(a, b, gap) { const id = b.id || (b.id = ++pids), m = a.seen || (a.seen = new Map()); let r = m.get(id); if (r === undefined) { if (m.size > 80) m.clear(); r = cross(a, b, 0, gap); m.set(id, r); } return r; } // the same, whole length, remembered
   function ask(v) { // leave to enter the junction
-    const c = v.e.b.c, gap = o => v.k.r + o.k.r + .75;
+    if (light(v.e) !== 2) return false; const c = v.e.b.c, gap = o => v.k.r + o.k.r + .75;
     for (const h of c.hold) if (h !== v && h.path && h.mv && !h.gone && h.e === v.e) { if (h.mv.out !== v.mv.out && (v.oa - h.oa) * (h.mv.turn - v.mv.turn) < 0 && meet(v.path, h.path, v.k.r + h.k.r) && cross(v.path, h.path, h.on ? h.s - h.k.hl : 0, v.k.r + h.k.r)) return false; } // same approach, but one would cut across the other
     else if (h !== v && h.path && (h.gone || meet(v.path, h.path, gap(h)) && (!h.on || cross(v.path, h.path, h.s - h.k.hl - 1.5, gap(h))))) { if (!h.gone) return false; if (h.mv0 && h.mv0.out === v.mv.out && Math.abs(h.o - v.ob) < gap(h)) return false; }
     for (const j of list) if (j !== v && j.v < .8 && j.on && Math.abs(j.y - v.y) < 3) { const b = box(v.path); if (j.x < b[0] - 3 || j.x > b[2] + 3 || j.z < b[1] - 3 || j.z > b[3] + 3) continue; const R = v.k.r + j.k.r + .1; for (let i = 0; i < v.path.x.length; i++) for (let q = 0; q < j.cx.length; q++) if ((j.cx[q] - v.path.x[i]) ** 2 + (j.cz[q] - v.path.z[i]) ** 2 < R * R) return false; } // somebody is standing in the way
@@ -196,7 +205,7 @@
     return true;
   }
   function turns(dt) { // each approach to a junction gets its turn, the one with the most waiting first
-    const done = new Set(); for (const v of list) { const c = v.e.b.c; if (v.on || !c.wait.length || done.has(c)) continue; done.add(c); c.t = (c.t || 0) + dt; const sum = new Map(); for (const w of c.wait) sum.set(w.e, (sum.get(w.e) || 0) + w.wait + .5 + w.e.rank * .3);
+    const done = new Set(); for (const v of list) { const c = v.e.b.c; if (v.on || !c.wait.length || c.sig || done.has(c)) continue; done.add(c); c.t = (c.t || 0) + dt; const sum = new Map(); for (const w of c.wait) sum.set(w.e, (sum.get(w.e) || 0) + w.wait + .5 + w.e.rank * .3);
       if (c.green && sum.has(c.green)) c.gap = 0; else c.gap = (c.gap || 0) + dt; if (!c.green || c.gap > 1.2 || c.t > 15 && sum.size > 1) { let best = null, m = 0; for (const [e, q] of sum) if (q > m && (e !== c.green || sum.size === 1)) { m = q; best = e; } c.green = best; c.t = 0; c.gap = 0; } }
   }
   function exitClear(v) { // do not stop inside a junction
@@ -207,7 +216,7 @@
   function tick() {
     const dt = TICK; tickN++; syncMe(); if ((nearT -= dt) <= 0) { nearT = 1; lookAround(); }
     for (let i = list.length - 1; i >= 0; i--) { const v = list[i], d = Math.hypot(v.x - me.x, v.z - me.z); if (d > FAR || d > 250 && !seen(v.x, v.z) || v.done) drop(i); else if ((v.stuck > 18 || v.on && v.stuck > 10) && d > 25 && !seen(v.x, v.z) || v.stuck > 45 && d > 70) { X.stats.stuck++; drop(i); } }
-    let still = 0; for (const v of list) if (v.v < .3) still++; if (list.length < want) { if (still < list.length * .3 + 4) for (let k = 0; k < 4; k++) spawn(false); } else if (list.length > want * 1.15 + 6) { const i = list.findIndex(v => !seen(v.x, v.z) && Math.hypot(v.x - me.x, v.z - me.z) > 60); if (i >= 0) drop(i); }
+    let still = 0; for (const v of list) if (v.v < .3 && !v.red) still++; if (list.length < want) { if (still < list.length * .3 + 4) for (let k = 0; k < 4; k++) spawn(false); } else if (list.length > want * 1.15 + 6) { const i = list.findIndex(v => !seen(v.x, v.z) && Math.hypot(v.x - me.x, v.z - me.z) > 60); if (i >= 0) drop(i); }
     for (const v of list) { v.was[0] = v.x; v.was[1] = v.y; v.was[2] = v.z; v.was[3] = v.yaw; }
     for (let i = 0; i < list.length; i++) { const v = list[i]; PX[i] = v.x; PZ[i] = v.z; PH[i] = v.k.hl; } // packed, because every vehicle searches it
     if (tickN % 6 === 0) turns(dt * 6); for (const v of list) drive(v, dt);
@@ -223,6 +232,7 @@
       const j = i < 0 ? me : list[i]; if (j === v || !car && i < 0) continue; const dx = j.x - vx, dz = j.z - vz, D = reach + k.hl + j.k.hl; if (dx > D || dx < -D || dz > D || dz < -D || Math.abs(j.y - v.y) > 2.6) continue;
       const f = dx * ax + dz * az, same = j.hx * ax + j.hz * az; if (f < -(j.k.hl + k.hl) - (v.on ? 5 : 1)) continue; j.f = f; j.same = same; C.push(j);
     }
+    if (md0(v) < 260) for (const j of X.crossers) { if (!j.on) continue; const dx = j.x - vx, dz = j.z - vz; if (Math.abs(dx) > D0 || Math.abs(dz) > D0 || Math.abs(v.y) > 1.5) continue; const f = dx * ax + dz * az; if (f < 0) continue; j.f = f; j.same = 0; C.push(j); } // people on a crossing
     all.length = 0; for (const j of C) all.push(j); // side by side, the one in front goes first
     if (v.on && v.stuck > 4) for (let i = C.length - 1; i >= 0; i--) if (C[i].on ? C[i].stuck > 4 && C[i].id > v.id : C[i].stuck > 3) C.splice(i, 1); // two waiting for each other: the older one goes
     for (let i = C.length - 1; i >= 0; i--) { const j = C[i]; if (j.same > .5) { const d = j.f + j.k.hl - k.hl; if (d < -.05 || d < .05 && j.id > v.id) C.splice(i, 1); } }
@@ -236,12 +246,13 @@
     let gap = v.hg, lv = v.hv; const lead = v.hj;
     // junction
     if (!v.on && v.mv) {
-      const left = e.len - v.s - k.hl; if (left < Math.max(5, v.v * v.v / 5 + v.v * .4 + 2)) {
+      const left = e.len - v.s - k.hl, back = e.back && left > e.back - .6 ? e.back : 0; if (left < back + Math.max(5, v.v * v.v / 5 + v.v * .4 + 2)) {
         const c = e.b.c, every = md > 90 ? 12 : 6, look = (v.id + tickN) % every === 0; if (look) v.clear = exitClear(v); if (!v.grant) { if (look && v.v < 1 && left < 3 && Math.abs(v.o - v.oa) > .3 && tickN - (v.planned || -99) > 45) { v.planned = tickN; plan(v); } if (!c.wait.includes(v)) c.wait.push(v); if (v.v < 2) v.wait += dt; if (look && v.clear && (!lead || v.hg > left - .4 || lead.v > .5 && (lead.on || lead.grant && lead.e === e)) && !((v.rest = (v.rest || 0) - every * dt) > 0) && ask(v)) { v.grant = true; v.gone = false; v.held = c; c.hold.push(v); const i = c.wait.indexOf(v); if (i >= 0) c.wait.splice(i, 1); } }
-        else if (v.v < .3 && left > -.3 && (v.idle = (v.idle || 0) + dt) > 2) { release(v); v.idle = 0; v.rest = 2.5; }
-        if (!v.grant && left < gap) { gap = Math.max(0, left); lv = 0; if (v.wait > 28) { v.wait = 5; const old = v.mv; release(v); route(v, old); } }
+        else if (light(e) === 0 && left > .2 && left > v.v * v.v / 7) release(v); else if (v.v < .3 && left > -.3 && (v.idle = (v.idle || 0) + dt) > 2) { release(v); v.idle = 0; v.rest = 2.5; }
+        if (!v.grant && left - back < gap) { gap = Math.max(0, left - back); lv = 0; if (v.wait > 28) { v.wait = 5; const old = v.mv; release(v); route(v, old); } }
       }
     }
+    v.red = !v.on && (!!v.mv && !v.grant && e.len - v.s - k.hl < 12 + (e.back || 0) && light(e) !== 2 || !!lead && !!lead.red && v.hg < 14); if (v.red) v.wait = 0;
     // follow, brake, pull away
     const s0 = k.c === 0 ? .55 : k.c === 3 ? 1.5 : .9, dv = v.v - lv, need = s0 + Math.max(0, v.v * (k.c ? .85 : .6) + v.v * dv / (2 * Math.sqrt(k.a * 3))); let a = k.a * (1 - (v.v / Math.max(.5, lim)) ** 2 * (v.v / Math.max(.5, lim)) ** 2 - (gap < 900 ? (need / Math.max(.15, gap)) ** 2 : 0)); a = clamp(a, -8.5, k.a); if (gap < .25 && lv < .3) a = Math.min(a, -6);
     if (!hard) v.v = Math.max(0, v.v + a * dt); v.brake = a < -.8 || v.v < .15;
@@ -255,8 +266,9 @@
       } else if ((v.hold = (v.hold || 0) - .5) > 0) to = clamp(v.shift === null ? v.o : v.shift, lo, hi);
       if (Math.abs(to - v.o) > .15 && !beside(v, all, to)) to = clamp(v.o, lo, hi); v.shift = to;
     }
-    advance(v, dt, all); if (v.v < .25 && !hard) v.stuck += dt; else if (v.v > .8) { v.stuck = 0; v.idle = 0; v.wedge = 0; }
+    advance(v, dt, all); if (v.v < .25 && !hard) v.stuck = v.red ? Math.min(v.stuck + dt, 2.5) : v.stuck + dt; else if (v.v > .8) { v.stuck = 0; v.idle = 0; v.wedge = 0; }
   }
+  const md0 = v => Math.abs(v.x - me.x) + Math.abs(v.z - me.z);
   function beside(v, all, o) { // is the space next to me free, and nobody faster about to use it
     const s = o - v.o, a = Math.min(0, s), b = Math.max(0, s); for (const j of all) { const dx = j.x - v.x, dz = j.z - v.z, f = dx * v.hx + dz * v.hz, si = dx * v.hz - dz * v.hx, w = v.k.r + j.k.r + .12; if (Math.abs(si) < w && Math.abs(s) < .3) continue; if (si > a - w && si < b + w && !(Math.abs(si) < w && f > 0) && f < v.k.hl + j.k.hl + .3 && f > -(v.k.hl + j.k.hl + .4 + Math.max(0, j.v - v.v) * 1.4)) return false; } return true;
   }
@@ -320,7 +332,7 @@
     }
   };
   X.clear = (x, z, r) => { for (let i = list.length - 1; i >= 0; i--) if (Math.hypot(list[i].x - x, list[i].z - z) < r + list[i].k.hl) drop(i); };
-  X.moved = function (c) { car = c; if (!ready) return; syncMe(); if (Math.hypot(c.x - X.px, c.z - X.pz) > 120 || X.px === undefined) { while (list.length) drop(list.length - 1); X.people.length = 0; fill(); } else X.clear(c.x, c.z, 7); X.px = c.x; X.pz = c.z; };
+  X.moved = function (c) { car = c; if (!ready) return; syncMe(); if (Math.hypot(c.x - X.px, c.z - X.pz) > 120 || X.px === undefined) { while (list.length) drop(list.length - 1); X.people.length = 0; X.crossers.length = 0; fill(); } else X.clear(c.x, c.z, 7); X.px = c.x; X.pz = c.z; };
   function fill() { eye.x = me.x; eye.z = me.z; nearT = 1; lookAround(); for (let i = 0; i < 1500 && list.length < want; i++) spawn(true); lookPeople(); for (let i = 0; i < 400 && X.people.length < wantP; i++) person(true); }
   X.setLevel = n => { X.level = n; if (!car) return; syncMe(); while (list.length && (!n || list.length > CAP[n])) drop(list.length - 1); if (n) fill(); };
   X.names = ['off', 'light', 'heavy'];
@@ -342,8 +354,19 @@
     }
   }
 
+  // people crossing the road at the mapped crossings: they wait for a gap or a red light, then vehicles stop for them
+  X.crossers = []; const PK = { hl: .3, r: .5, at: [0], w: .64, c: 0, m: 80 }; let zt = 0;
+  function crossing(dt) {
+    const l = X.crossers; if ((zt -= dt) <= 0) { zt = 1.2; for (const q of window.Metro.zebra || []) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d > 115 || l.length > 14 || l.filter(p => p.q === q).length > 1 || rnd() < .6) continue; const side = rnd() < .5 ? 1 : -1, o = side * (q.hw + 1.1), a = (rnd() - .5) * 2.2, x = q.x + q.ux * a - q.uz * o, z = q.z + q.uz * a + q.ux * o; if (blocked(x, z, 0, .3) || d < 60 && seen(x, z) && X.time > 5 && rnd() < .7) continue; l.push({ q, o, a, side, x, z, y: 0, on: false, t: 1 + rnd() * 3, v: 0, sp: 1.2 + rnd() * .4, k: PK, cx: [x], cz: [z], hx: q.uz * side, hz: -q.ux * side, id: 0, kt: 1, kvx: 0, kvz: 0, stop: 1, ph: 0, yaw: Math.atan2(q.uz * side, -q.ux * side), h: .92 + rnd() * .14, g: rnd() < .42 ? 1 : 0, top: pick(CLOTH), leg: pick(LEGS) }); } }
+    for (let i = l.length - 1; i >= 0; i--) { const p = l[i], q = p.q; if (Math.hypot(p.x - me.x, p.z - me.z) > 150 || p.old > 60) { l[i] = l[l.length - 1]; l.pop(); continue; } p.old = (p.old || 0) + dt; if ((p.t -= dt) > 0) { p.stop = 1; continue; }
+      if (!p.on) { let ok = true; if (q.e === undefined) { q.e = null; let b = 30; for (const e of X.lit) { const k = e.n - 1, D = Math.hypot(e.x[k] - q.x, e.z[k] - q.z); if (D < b && Math.abs(e.tx[k] * q.ux + e.tz[k] * q.uz) > .8) { b = D; q.e = e; } } } if (q.e && light(q.e)) ok = false; for (let n = -1; n < list.length && ok; n++) { const v = n < 0 ? me : list[n], dx = q.x - v.x, dz = q.z - v.z, f = dx * v.hx + dz * v.hz, s = Math.abs(v.v); if (Math.abs(v.y) < 1.5 && s > .8 && f > -3 && f < 7 + s * 2.6 && Math.abs(dx * v.hz - dz * v.hx) < q.hw + 2) ok = false; } if (!ok) { p.t = .5; p.stop = 1; continue; } p.on = true; }
+      const o = p.o - p.side * p.sp * dt, x = q.x + q.ux * p.a - q.uz * o, z = q.z + q.uz * p.a + q.ux * o; let held = false; for (let n = -1; n < list.length && !held; n++) { const v = n < 0 ? me : list[n]; if (Math.abs(v.x - x) > 7 || Math.abs(v.z - z) > 7) continue; for (let c = 0; c < v.cx.length; c++) if (Math.hypot(v.cx[c] - x, v.cz[c] - z) < v.k.r + .5 && Math.hypot(v.cx[c] - x, v.cz[c] - z) < Math.hypot(v.cx[c] - p.x, v.cz[c] - p.z)) held = true; } if (held) { p.stop = 1; if (Math.abs(me.v) > 1 && Math.hypot(me.x - p.x, me.z - p.z) < 2.4) { p.o += p.side * 4 * dt; } else continue; } else { p.o = o; p.stop = 0; p.ph += p.sp * dt * 4.4; }
+      p.x = p.cx[0] = q.x + q.ux * p.a - q.uz * p.o; p.z = p.cz[0] = q.z + q.uz * p.a + q.ux * p.o; p.on = Math.abs(p.o) < q.hw + .6; if (p.o * p.side < -(q.hw + 1.1)) { l[i] = l[l.length - 1]; l.pop(); } else if (!p.on && p.o * p.side < 0) p.on = true;
+    }
+  }
+
   let acc = 0; X.on = true;
-  X.step = function (dt) { if (!ready || !car || !X.on) return; acc += dt; let n = 0; while (acc >= TICK) { acc -= TICK; if (X.level) tick(); syncMe(); walk(TICK); if (++n > 40000) break; } };
+  X.step = function (dt) { if (!ready || !car || !X.on) return; acc += dt; let n = 0; while (acc >= TICK) { acc -= TICK; X.time += TICK; if (X.level) tick(); syncMe(); walk(TICK); crossing(TICK); if (++n > 40000) break; } };
 
   // ------------------------------------------------------------------ models. Generic shapes, no makes or badges. White parts take the paint colour.
   const PAINT = { bikeA: ['#a51d1a', '#191b1e', '#20242b', '#234f98', '#7f858a'], bikeB: ['#d8d9d6', '#8d2130', '#2a5f86', '#c9a227', '#3c4146'], bikeC: ['#17181b', '#6e1518', '#1d3f7d', '#565c61'], auto: ['#e3ab14', '#e8b522', '#dba012'], hatch: ['#c9ccce', '#f0f0ee', '#a3191c', '#2a5b93', '#6d7478', '#c46a22'], sedan: ['#eceded', '#b9bdc0', '#25282c', '#4a4f54', '#5c1720'], suv: ['#f1f1ef', '#1c1e21', '#6b6f73', '#3b2f2a', '#28394f'], van: ['#eeeeea', '#d9d4c4', '#c9b23a'], bus: ['#b5342b', '#e6e4dc', '#2d7a55', '#2f6aa0', '#d7842a'] };
@@ -369,12 +392,21 @@
     { const q = g.bus, L = 5.2; box(q, 0, 0, .42, 1.35, 1.22, L - .04, WH); box(q, 0, 0, 1.35, 2.3, 1.19, L - .1, G); box(q, 0, 0, 2.3, 2.95, 1.22, L - .04, WH); box(q, 0, 0, 2.95, 3.03, 1.05, L - .3, C('#d9d9d4')); for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) box(q, s * 1.2, -L + .1 + i * 1.44, 1.3, 2.35, .025, .06, WH); wheel(q, s * 1.05, .5, 3.25, .5, .32); wheel(q, s * 1.05, .5, -2.75, .5, .32); box(q, s * .9, L - .02, .62, .84, .2, .04, C('#eef2f2')); box(q, s * 1, -L + .02, .8, 1.1, .12, .04, C('#8c1512')); box(q, s * 1.23, 0, .95, 1.08, .012, L - .3, C('#e9e6da')); } box(q, 0, L - .02, 1.15, 2.32, 1.08, .04, C('#3b4a52')); box(q, 0, L - .01, 2.42, 2.78, .8, .04, C('#15181b')); box(q, 0, L - .01, .42, .56, 1.1, .05, K); box(q, 1.225, 3.95, .5, 2.25, .012, .45, C('#39444a')); box(q, -1.225, 4.2, .5, 2.25, .012, .42, C('#39444a')); }
     for (const k in KIND) mesh[k] = inst(g[k], KIND[k].c === 0 ? 110 : 90);
     const tg = new U.Geo(); for (const s of [-1, 1]) box(tg, s * .38, 0, -.06, .06, .1, .03, WH); tails = new T.InstancedMesh(tg.mesh(mat).geometry, new T.MeshBasicMaterial({ color: '#ff2a16' }), 190); tails.count = 0; tails.frustumCulled = false; X.group.add(tails);
-    for (const w of [0, 1]) { const q = new U.Geo(), low = w ? .55 : .82; blob(q, new T.CylinderGeometry(.17, w ? .22 : .16, 1.42 - low, 8), [0, (1.42 + low) / 2, 0], [1.2, 1, .75], WH); blob(q, new T.IcosahedronGeometry(.115, 1), [0, 1.58, .01], [.95, 1.15, 1], SKIN); blob(q, new T.IcosahedronGeometry(.12, 1), [0, 1.62, -.03], [1, 1.1, 1], C('#15110f')); if (w) blob(q, new T.CylinderGeometry(.05, .03, .35, 5), [0, 1.42, -.13], [1, 1, 1], C('#15110f')); for (const s of [-1, 1]) { beam(q, [s * .22, 1.38, 0], [s * .26, 1.08, .02], .085, .085, WH); beam(q, [s * .26, 1.1, .02], [s * .25, .82, .08], .06, .06, SKIN); } body.push(inst(q, 130)); }
-    const lg = new U.Geo(); beam(lg, [0, 0, 0], [0, -.78, 0], .13, .13, WH); box(lg, 0, .05, -.84, -.77, .05, .12, C('#2b211b')); leg = inst(lg, 260);
+    for (const w of [0, 1]) { const q = new U.Geo(), low = w ? .55 : .82; blob(q, new T.CylinderGeometry(.17, w ? .22 : .16, 1.42 - low, 8), [0, (1.42 + low) / 2, 0], [1.2, 1, .75], WH); blob(q, new T.IcosahedronGeometry(.115, 1), [0, 1.58, .01], [.95, 1.15, 1], SKIN); blob(q, new T.IcosahedronGeometry(.12, 1), [0, 1.62, -.03], [1, 1.1, 1], C('#15110f')); if (w) blob(q, new T.CylinderGeometry(.05, .03, .35, 5), [0, 1.42, -.13], [1, 1, 1], C('#15110f')); for (const s of [-1, 1]) { beam(q, [s * .22, 1.38, 0], [s * .26, 1.08, .02], .085, .085, WH); beam(q, [s * .26, 1.1, .02], [s * .25, .82, .08], .06, .06, SKIN); } body.push(inst(q, 200)); }
+    const lg = new U.Geo(); beam(lg, [0, 0, 0], [0, -.78, 0], .13, .13, WH); box(lg, 0, .05, -.84, -.77, .05, .12, C('#2b211b')); leg = inst(lg, 400);
   }
+  // signal posts: one on the left of each approach, with an arm over the road
+  function stopLines() { // at a signal, wait before the crossing, not on it
+    for (const e of X.lit) { e.back = 0; for (const q of window.Metro.zebra) for (let i = Math.max(0, e.n - 9); i < e.n; i++) { const dx = q.x - e.x[i], dz = q.z - e.z[i], f = dx * e.tx[i] + dz * e.tz[i], s = Math.abs(dx * e.tz[i] - dz * e.tx[i]); if (Math.abs(f) <= e.ds / 2 + .1 && s < e.hw[i] && Math.abs(e.tx[i] * q.ux + e.tz[i] * q.uz) > .75) { const b = e.len - i * e.ds - f + 2.3; if (b < e.len - 14) e.back = Math.max(e.back, b); } } }
+  }
+  let bulbs = null, bt = -1; function posts() { stopLines();
+    const g = new U.Geo(), { beam } = W.landmarkKit, st = U.col('#d9b21f'), bk = U.col('#1b1d1f'), at = []; for (const e of X.lit) { const w = e.hw[e.n - 1]; onEdge(e, e.len, w + 1, P); let o = w + 1; for (let k = 0; k < 6 && U.nearRoad(P.x, P.z, .3, true); k++) { o += .7; onEdge(e, e.len, o, P); } if (P.y > .3) continue; const x = P.x, z = P.z, tx = P.tx, tz = P.tz; beam(g, [x, 0, z], [x, 6, z], .18, .18, st); onEdge(e, e.len, Math.max(1.2, w - 2.6), P); const ax = P.x, az = P.z; beam(g, [x, 5.8, z], [ax, 5.8, az], .12, .12, st); for (const [hx, hz, y] of [[x, z, 2.6], [ax, az, 4.75]]) { beam(g, [hx, y, hz], [hx, y + 1.05, hz], .36, .3, bk); for (let k = 0; k < 3; k++) at.push({ e, k, x: hx - tx * .2, y: y + .2 + k * .32, z: hz - tz * .2 }); } }
+    if (!at.length) return; const m = g.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); m.castShadow = false; X.group.add(m); bulbs = new T.InstancedMesh(new T.IcosahedronGeometry(.13, 1), new T.MeshBasicMaterial({ color: '#ffffff' }), at.length); bulbs.frustumCulled = false; bulbs.at = at; at.forEach((b, i) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix); bulbs.setColorAt(i, tint.set('#222222')); }); X.group.add(bulbs);
+  }
+  const GLOW = ['#19e06a', '#ffb01f', '#ff2b1d'], DARK = ['#0c2a18', '#33270c', '#330f0c']; // from the bottom: green, amber, red
   const quat = new T.Quaternion(), eul = new T.Euler(0, 0, 0, 'YXZ');
   X.draw = function (camera) {
-    if (!ready) return; const e = camera.matrixWorld.elements; eye.x = camera.position.x; eye.z = camera.position.z; const l = Math.hypot(e[8], e[10]); if (l > .2) { eye.fx = -e[8] / l; eye.fz = -e[10] / l; }
+    if (!ready) return; if (bulbs && Math.floor(X.time * 4) !== bt) { bt = Math.floor(X.time * 4); bulbs.at.forEach((b, i) => { bulbs.setColorAt(i, tint.set((light(b.e) === 2 - b.k ? GLOW : DARK)[b.k])); }); bulbs.instanceColor.needsUpdate = true; } const e = camera.matrixWorld.elements; eye.x = camera.position.x; eye.z = camera.position.z; const l = Math.hypot(e[8], e[10]); if (l > .2) { eye.fx = -e[8] / l; eye.fz = -e[10] / l; }
     const n = {}; for (const k in mesh) n[k] = 0; let nt = 0; const t = clamp(acc / TICK, 0, 1), m = dummy.matrix;
     for (const far of [false, true]) { if (far) for (const k in mesh) mesh[k].near = n[k]; for (const v of list) {
       const w = v.was; if ((Math.hypot(v.x - eye.x, v.z - eye.z) > 80) !== far) continue; const x = w[0] + (v.x - w[0]) * t, y = w[1] + (v.y - w[1]) * t, z = w[2] + (v.z - w[2]) * t, yaw = w[3] + (v.yaw - w[3]) * t; if ((x - eye.x) * eye.fx + (z - eye.z) * eye.fz < -45) continue; const q = mesh[v.k.k], i = n[v.k.k]; if (i >= q.instanceMatrix.count) continue; n[v.k.k]++;
@@ -383,11 +415,11 @@
       if (v.brake && nt < 190) { dummy.scale.set(v.k.c ? v.k.w * .98 : .16, 1, 1); dummy.position.set(x - Math.sin(yaw) * (v.k.hl + .0), y + (v.k.c === 3 ? .95 : v.k.c ? .76 : .65), z - Math.cos(yaw) * (v.k.hl + .0)); dummy.updateMatrix(); tails.setMatrixAt(nt++, m); }
     } }
     for (const k in mesh) { const q = mesh[k]; q.count = n[k]; q.visible = n[k] > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor.needsUpdate = true; } tails.count = nt; tails.visible = nt > 0; tails.instanceMatrix.needsUpdate = true;
-    const c = [0, 0]; let k = 0; for (const p of X.people) { if ((p.x - eye.x) * eye.fx + (p.z - eye.z) * eye.fz < -30 || c[p.g] >= 130 || k > 257) continue; eul.set(0, p.yaw, 0); dummy.quaternion.setFromEuler(eul); dummy.position.set(p.x, 0, p.z); dummy.scale.set(p.h, p.h, p.h); dummy.updateMatrix(); body[p.g].setMatrixAt(c[p.g], m); body[p.g].setColorAt(c[p.g]++, tint.set(p.top)); const sw = p.stop > 0 ? 0 : Math.sin(p.ph) * .5; for (const s of [-1, 1]) { eul.set(sw * s, p.yaw, 0); dummy.quaternion.setFromEuler(eul); dummy.position.set(p.x + Math.cos(p.yaw) * .085 * s, .85 * p.h, p.z - Math.sin(p.yaw) * .085 * s); dummy.updateMatrix(); leg.setMatrixAt(k, m); leg.setColorAt(k++, tint.set(p.leg)); } }
+    const c = [0, 0]; let k = 0; for (const p of X.people.concat(X.crossers, window.Metro.people)) { if ((p.x - eye.x) * eye.fx + (p.z - eye.z) * eye.fz < -30 || c[p.g] >= 200 || k > 397) continue; eul.set(0, p.yaw, 0); dummy.quaternion.setFromEuler(eul); dummy.position.set(p.x, p.y || 0, p.z); dummy.scale.set(p.h, p.h, p.h); dummy.updateMatrix(); body[p.g].setMatrixAt(c[p.g], m); body[p.g].setColorAt(c[p.g]++, tint.set(p.top)); const sw = p.stop > 0 ? 0 : Math.sin(p.ph) * .5; for (const s of [-1, 1]) { eul.set(sw * s, p.yaw, 0); dummy.quaternion.setFromEuler(eul); dummy.position.set(p.x + Math.cos(p.yaw) * .085 * s, (p.y || 0) + .85 * p.h, p.z - Math.sin(p.yaw) * .085 * s); dummy.updateMatrix(); leg.setMatrixAt(k, m); leg.setColorAt(k++, tint.set(p.leg)); } }
     leg.near = k; for (const w of [0, 1]) { body[w].count = body[w].near = c[w]; body[w].visible = c[w] > 0; body[w].instanceMatrix.needsUpdate = true; body[w].instanceColor.needsUpdate = true; } leg.count = k; leg.visible = k > 0; leg.instanceMatrix.needsUpdate = true; leg.instanceColor.needsUpdate = true;
   };
 
-  X.init = function (kit) { const t0 = performance.now(); U = kit; X.group = new T.Group(); network(); X.t1 = Math.round(performance.now() - t0); models(); X.edges = edges; ready = true; X.stats.ms = Math.round(performance.now() - t0); X.stats.edges = edges.length; X.stats.open = [0, 1, 2, 3].map(c => edges.filter(e => e.alive[c]).length); };
+  X.init = function (kit) { const t0 = performance.now(); U = kit; X.group = new T.Group(); network(); X.t1 = Math.round(performance.now() - t0); models(); posts(); X.edges = edges; ready = true; X.stats.ms = Math.round(performance.now() - t0); X.stats.edges = edges.length; X.stats.open = [0, 1, 2, 3].map(c => edges.filter(e => e.alive[c]).length); };
   X.overlap = overlap;
   X.limit = function (only) { while (list.length) drop(list.length - 1); X.people.length = 0; ONLY = only; const t0 = performance.now(); network(); X.stats.edges = edges.length; X.stats.open = [0, 1, 2, 3].map(c => edges.filter(e => e.alive[c]).length); X.px = undefined; if (car) X.moved(car); return Math.round(performance.now() - t0); }; // for tests
 })();

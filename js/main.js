@@ -74,7 +74,7 @@
 
   let toastT = 0; function toast(s) { const e = $('toast'); e.textContent = s; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 1800); }
   let lastLm = -1;
-  function goTo(l) { lastLm = window.Landmarks.indexOf(l); const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (bigMap) toggleMap(); }
+  function goTo(l) { lastLm = window.Landmarks.indexOf(l); const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (bigMap) toggleMap(); if (l.metro) { const n = window.Metro.next(l.metro), f = s => s < 1 ? 'now' : s > 1e6 ? '-' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); toast(l.metro.en + ': next train ' + (l.metro.en === 'Raidurg' ? f(n[1]) : 'to Raidurg ' + f(n[0]) + ', to Madhapur side ' + f(n[1]))); } }
 
   // ---------------------------------------------------------------- camera
   let snap = true; const cam = { x: 0, y: 0, z: 0, yaw: 0 }, look = new T.Vector3();
@@ -143,10 +143,10 @@
   }
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, slow = 0, frames = 0;
-  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Traffic.step(dt); }
+  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
-  function draw(dt) { moveCamera(dt); window.Traffic.draw(camera); lod(); aimSun(); renderer.render(scene, camera); hud(dt); }
+  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); window.Traffic.draw(camera); lod(); aimSun(); renderer.render(scene, camera); hud(dt); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     if (!bigMap) advance(dt);
@@ -156,7 +156,7 @@
   }
 
   setTimeout(() => {
-    W.build(); scene.add(W.group, window.Traffic.group);
+    W.build(); scene.add(W.group, window.Traffic.group, window.Metro.group);
     scene.background = bakeSky(1024, 7, '#4d86c2', '#d3d5d0');
     const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(bakeSky(256, 0, '#8ea3b5', '#8a7f68')).texture; scene.environmentIntensity = .95; // reflections use a slightly greyer sky, or every shadow turns blue
     pm.dispose();

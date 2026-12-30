@@ -224,59 +224,6 @@
     }
   });
 
-  // ------------------------------------------------------------------ 4. HITEC City metro station
-  // Cream concourse box straddling the viaduct above the road, half-vault platform roofs, covered stairs to the pavement.
-  L.push({
-    name: 'HITEC City Metro Station', spot: { x: -23, z: -243, face: [-72, -312] },
-    build() {
-      const O = [-81.6, 0, -328], u = unit([-86.6, 0, -107]), v = [-u[2], 0, u[0]], HL = 68, HW = 12.3, at = (a, b, y = 0) => [O[0] + u[0] * a + v[0] * b, y, O[2] + u[2] * a + v[2] * b];
-      const c = new U.Geo(), p = new U.Geo(), roof = new U.Geo(), cream = U.col('#e9dcc0'), shade = U.col('#cdbfa4'), steel = U.col('#8d959a'), sheet = U.col('#aab1b5'), dark = U.col('#2b2d2f'), red = U.col('#a5322c');
-      const B0 = 8.2, B1 = 15.4, P1 = 16.9, Y = [0, 1, 0];
-      for (const s of [-1, 1]) { // long sides: concourse openings, projecting ledge, platform parapet
-        const ax = [u[0] * -s, 0, u[2] * -s], o = at(0, s * HW), holes = [];
-        for (let k = -3; k <= 3; k++) if (k) holes.push([[k * 8.6 - 1.6, B0 + 3], [k * 8.6 + 1.6, B0 + 3], [k * 8.6 + 1.6, B0 + 4.2], [k * 8.6 - 1.6, B0 + 4.2]]); // a few narrow slits
-        plate(c, o, ax, Y, [[-HL, B0], [HL, B0], [HL, P1], [-HL, P1]], holes, .5, cream);
-        quad(c, at(-HL * -s * -1, s * (HW - 1.2), B0), at(HL * -s * -1, s * (HW - 1.2), B0), at(HL * -s * -1, s * (HW - 1.2), B1), at(-HL * -s * -1, s * (HW - 1.2), B1), dark);
-        beam(c, at(-HL, s * (HW + .5), B1 + .1), at(HL, s * (HW + .5), B1 + .1), .9, .35, cream); beam(p, at(-HL, s * (HW + .35), P1 + .1), at(HL, s * (HW + .35), P1 + .1), .5, .22, red);
-        for (let a = -HL; a < HL; a += 4) { beam(p, at(a, s * (HW - .1), P1), at(a, s * (HW - .1), P1 + 1.1), .06, .06, steel); } for (const h of [.4, .75, 1.1]) beam(p, at(-HL, s * (HW - .1), P1 + h), at(HL, s * (HW - .1), P1 + h), .05, .05, steel);
-        // platform slab beside the track, then the raking half-vault above it
-        const e = [at(-HL, s * 3.1, B1 + .9), at(HL, s * 3.1, B1 + .9), at(HL, s * HW, B1 + .9), at(-HL, s * HW, B1 + .9)]; quad(c, ...(s > 0 ? e : e.slice().reverse()), shade);
-        const n = 9, cv = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [s * (HW + 1.6 - t * (HW - .9)), P1 + 4.5 + 3.4 * Math.sin(t * 1.35)]; });
-        for (let i = 0; i < n; i++) { const [b0, y0] = cv[i], [b1, y1] = cv[i + 1], w = [at(-HL + .3, b0, y0), at(HL - .3, b0, y0), at(HL - .3, b1, y1), at(-HL + .3, b1, y1)]; quad(roof, ...(s > 0 ? w.slice().reverse() : w), sheet, .5); quad(roof, ...(s > 0 ? w : w.slice().reverse()), U.col('#4a4b4a'), .5); }
-        for (let a = -HL + .3; a <= HL - .3 + .1; a += (2 * HL - .6) / 11) { for (let i = 0; i < n; i++) beam(p, at(a, cv[i][0], cv[i][1] - .25), at(a, cv[i + 1][0], cv[i + 1][1] - .25), .25, .4, steel); beam(p, at(a, s * 11.6, B1 + .9), at(a, s * 11.6, P1 + 2.5), .4, .4, steel); beam(p, at(a, s * 11.6, P1 + 2.5), at(a, cv[2][0], cv[2][1] - .3), .28, .28, steel); beam(p, at(a, s * 11.6, P1 + 2.5), at(a, cv[6][0], cv[6][1] - .3), .28, .28, steel); }
-      }
-      for (const s of [-1, 1]) { // end walls either side of the viaduct, with the station name
-        const ax = [v[0] * s, 0, v[2] * s], o = at(s * HL, 0), wall = m => [[m * 2.9, B0], [m * HW, B0], [m * HW, P1], [m * 2.9, P1]], hole = m => [[m * 3.4, B0 + 1.4], [m * 6.5, B0 + 1.4], [m * 6.5, B0 + 3.9], [m * 3.4, B0 + 3.9]], h2 = m => [[m * 7, B0 + 1.4], [m * 11.9, B0 + 1.4], [m * 11.9, B0 + 3.9], [m * 7, B0 + 3.9]];
-        const flip = cross(ax, Y); const A = (flip[0] * u[0] * s + flip[2] * u[2] * s > 0) === (s > 0) ? ax : ax.map(q => -q);
-        plate(c, o, A, Y, wall(-1), [hole(-1), h2(-1)], .5, cream);
-        const sq = []; for (let k = 0; k < 6; k++) if (k !== 3) sq.push([[4 + k * 1.3, B0 + 2.4], [4.7 + k * 1.3, B0 + 2.4], [4.7 + k * 1.3, B0 + 3.1], [4 + k * 1.3, B0 + 3.1]]); plate(c, o, A, Y, wall(1), sq, .5, cream);
-        quad(c, ...[[-HW, B0], [HW, B0], [HW, B1], [-HW, B1]].map(q => { const w = add(add(o, A, q[0]), u, -s * 1.4); return [w[0], q[1], w[2]]; }), U.col('#6b5d4c')); quad(c, ...[[HW, B0], [-HW, B0], [-HW, B1], [HW, B1]].map(q => { const w = add(add(o, A, q[0]), u, -s * 1.4); return [w[0], q[1], w[2]]; }), U.col('#6b5d4c'));
-        plate(c, add(o, u, s * .3), A, Y, [[-2.95, B0 - .1], [2.95, B0 - .1], [2.95, 14], [-2.95, 14]], [], 1.2, cream); // solid pilaster under the viaduct
-        for (const w of [-1, 1]) { for (const h of [.4, .75, 1.1]) beam(p, at(s * (HL - .1), w * 3, P1 + h), at(s * (HL - .1), w * HW, P1 + h), .05, .05, steel); for (let b = 3; b <= HW; b += 1.55) beam(p, at(s * (HL - .1), w * b, P1), at(s * (HL - .1), w * b, P1 + 1.1), .06, .06, steel); }
-        // name in four scripts, with the round emblem above
-        const n = [u[0] * s, 0, u[2] * s], R = [n[2], 0, -n[0]], t = add(add(o, A, -7.5), u, s * .3), ink = { color: '#2a2c30' }, put = (text, dx, y, h, f) => sign(text, t[0] + R[0] * dx, B0 + y, t[2] + R[2] * dx, n[0], n[2], h, f ? { ...ink, font: f } : ink);
-        put('హైటెక్ సిటీ', -1.6, 5.72, .66, '"Nirmala UI", Gautami, sans-serif'); put('हाईटेक सिटी', -1.6, 5.02, .62, '"Nirmala UI", Mangal, sans-serif'); put('HITEC City', 1.6, 5.68, .7); put('ہائی ٹیک سٹی', 1.6, 5, .6);
-        const PT = (dx, y, k = .04) => [t[0] + R[0] * dx + n[0] * k, B0 + y, t[2] + R[2] * dx + n[2] * k]; beam(p, PT(0, 4.7), PT(0, 6.05), .06, .05, U.col('#2a2c30'));
-        const blue = U.col('#2f4f86'), turn = Math.atan2(n[0], n[2]), logo = (geo, k, col) => blob(p, geo, PT(0, 7.15, k), [1, 1, 1], col, [0, turn, 0]); logo(new T.CircleGeometry(.62, 24), .02, U.col('#e6e8ea')); logo(new T.TorusGeometry(.56, .09, 6, 24), .05, blue); for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * Math.PI * 2 / 3; beam(p, PT(0, 7.15, .06), PT(Math.cos(a) * .55, 7.15 + Math.sin(a) * .55, .06), .12, .05, blue); }
-      }
-      const under = [at(-HL, -HW, B0), at(HL, -HW, B0), at(HL, HW, B0), at(-HL, HW, B0)]; quad(c, ...under, U.col('#4a443b')); // dark underside
-      for (let a = -HL + 4; a < HL; a += 11) { beam(c, at(a, -HW + .3, B0 - .25), at(a, HW - .3, B0 - .25), 1, .5, U.col('#5d564a')); for (const m of [-1, 1]) beam(c, at(a, m * (HW - .3), B0 - .3), at(a, 0, B0 - 1.1), 1, .7, U.col('#5d564a')); } // ribs deepen towards the middle
-      for (let a = -HL + 9; a < HL; a += 16.6) for (const da of [0, 3, -3, 6, -6]) { const w = at(a + da, 0); if (U.pier(c, w[0], w[2], B0 - .7, 1.2, 1.1, u[0], u[2]) || U.medianPier(c, w[0], w[2], B0 - .7, 1.1, .8, 9)) break; }
-      // covered stairs: the nearest strip of pavement on each side that is clear of every carriageway
-      for (const s of [-1, 1]) {
-        let f = null; for (let b = 14; b < 34 && !f; b += 1) for (const a of [30, 10, -10, -30, 44, -44]) { let ok = true; for (let k = 0; k <= 24 && ok; k += 3) for (const e of [-1.7, 1.7]) { const w = at(a + k * -1, s * b + e); if (U.nearRoad(w[0], w[2], .4, true)) ok = false; } if (ok) { f = [a, s * b]; break; } }
-        if (!f) continue; const [a, b] = f, y0 = B0 + .6; p.box(at(a + 2, b)[0], at(a + 2, b)[2], y0 - .5, y0, 2.4, 1.9, u[0], u[2], shade); beam(c, at(a + 2, s * HW, y0 - .3), at(a + 2, b - s * 1.8, y0 - .3), 3, .5, cream);
-        for (const e of [-1, 1]) { beam(p, at(a + 2 + e * 1.4, s * HW, y0 + 1), at(a + 2 + e * 1.4, b, y0 + 1), .08, .9, steel); }
-        for (let k = 0; k < 24; k++) { const y = y0 * (1 - k / 24), w = at(a - k * .95, b); c.box(w[0], w[2], Math.max(0, y - .7), y, .48, 1.7, u[0], u[2], shade); }
-        for (const e of [-1.75, 1.75]) { beam(p, at(a, b + e, y0 + 1), at(a - 22.8, b + e, 1), .08, .08, steel); beam(p, at(a, b + e, y0 + .5), at(a - 22.8, b + e, .5), .06, .06, steel); for (let k = 0; k <= 24; k += 3) { const y = y0 * (1 - k / 24); beam(p, at(a - k * .95, b + e, y), at(a - k * .95, b + e, y + (k % 6 ? 1 : 3.2)), .1, .1, steel); } }
-        for (let k = 0; k < 4; k++) { const yy = y0 * (1 - k / 4) + 3, x0 = a + 1.4 - k * 6; for (let i = 0; i < 6; i++) { const q = j => [x0 - j * 1.25, yy + .9 * Math.sin(j / 6 * Math.PI) - j * .18], [m, ym] = q(i), [m1, y1] = q(i + 1), w = [at(m, b - 2.3, ym), at(m1, b - 2.3, y1), at(m1, b + 2.3, y1), at(m, b + 2.3, ym)]; quad(roof, ...w, sheet, .5); quad(roof, ...w.slice().reverse(), sheet, .5); } }
-        for (const k of [0, -10, -20]) { const w = at(a + k, b); U.keep(w[0], w[2], 8); }
-        const q = [at(a + 4.4, b - 1.9), at(a + 4.4, b + 1.9), at(a - 23, b + 1.9), at(a - 23, b - 1.9)]; q.forEach((w, i) => { const e = q[(i + 1) % 4]; U.solid(w[0], w[2], e[0], e[2], 0, 9, 'wall'); }); for (const e of [-1.5, 1.5]) for (const k of [3.4, .6]) beam(c, at(a + k, b + e, 0), at(a + k, b + e, y0), .5, .5, cream);
-      }
-      W.group.add(c.mesh(M.concrete), p.mesh(M.paint), roof.mesh(M.sheet));
-    }
-  });
-
   // ------------------------------------------------------------------ 5. Inorbit Mall
   L.push({
     name: 'Inorbit Mall', spot: { x: 171, z: 1415.3, face: [228, 1376] },

@@ -226,11 +226,52 @@ Finished on 30 December 2026. Traffic, pedestrians and collisions are in `js/tra
 
 A last check that refuses any move into a wall, pier or building was added after that drive and after the fps table. With it, `walls.js` made 236006 vehicle checks at the same eight places: 0 in a wall, pier or building, 7 overlaps deeper than 8 cm (deepest 0.93 m), longest wait 57 s. The four places picked for a repeat fps run (HITEC City start, Inorbit Mall, Cognine lane, T-Works) gave 88, 106, 113, 107 fps. The full 10-minute drive and all 27 places were not repeated after this change.
 
-### Next, before stage 3: metro stations and trains
-Requested by the user on 30 December 2026, to follow stage 2 and the GitHub push. Not started.
-- Stage 1 parts: Madhapur, Durgam Cheruvu and Raidurg stations to the standard of HITEC City; stairs, escalators, lifts and entrances on both sides at all four; footpaths, kerbs, dividers, crossings and signals around them, with guesses listed; trains both ways on a fixed timetable with timed stops and a turnback at Raidurg; the new stations in the landmark list.
-- Stage 2 parts: traffic obeys the new signals and dividers; pedestrians use footpaths, crossings and entrances; passengers wait and board.
-- Checks: no pillar or stair in a driving lane, existing tests pass, fps before and after.
+### Metro stations and trains
+Requested by the user on 30 December 2026, built on 31 December. In `js/metro.js`; signals and crossings in `js/traffic.js`; map data in `data/metro.js`. Sources and guesses: `reference/metro/SOURCES.md`. Key **N** goes round the four stations and shows the next trains.
+- [x] Madhapur, Durgam Cheruvu and Raidurg stations, to the standard of HITEC City
+- [x] Stairs, lifts and entrances on both sides at all four, joined to the concourse; escalators everywhere except one side of Durgam Cheruvu, where there is no room
+- [x] Dividers along the metro road, footpaths with kerbs and guard rails near the stations, 32 painted crossings, signals at the 6 mapped junctions that could be matched
+- [x] Trains both ways on a fixed timetable, with smooth braking, timed stops, opening doors and a turnback at Raidurg
+- [x] Traffic stops at red lights and before crossings; people cross, use the stairs, wait on the platforms, board and get off
+
+**Checks** (`tools/tests/metro.js`): every station gets a train each way every 180 s, trains never come closer than the distance between the two tracks, no driving lane is blocked, and no main road closed to cars. One 750 m stretch is now too narrow for buses. In 180 s at the Cyber Towers junction 1 of 190 vehicles entered on red (3 runs gave 0 to 2), and no vehicle touched anyone crossing. All 12 driving tests and the traffic tests ran without errors on the final code. The fps table was measured before a last small trim of the dividers.
+
+Average fps with heavy traffic, resolution locked at 100%. The two columns come from different runs, so differences also reflect how warm and busy the laptop was.
+
+| Place | Before the metro | With the metro |
+|---|---|---|
+| HITEC City start | 81 | 117 |
+| Mindspace flyover | 98 | 148 |
+| Ayyappa Society | 104 | 149 |
+| Durgam Cheruvu bridge road | 95 | 154 |
+| Facade street 1 | 90 | 155 |
+| Facade street 2 | 92 | 128 |
+| Facade street 3 | 82 | 161 |
+| Facade street 4 | 93 | 148 |
+| Cyber Towers | 103 | 145 |
+| Cyber Gateway | 94 | 163 |
+| Cable bridge | 100 | 158 |
+| Madhapur station | - | 146 |
+| Durgam Cheruvu station | - | 116 |
+| Raidurg station | - | 130 |
+| Metro station | 101 | 90 |
+| Inorbit Mall | 69 | 109 |
+| Shilparamam | 128 | 144 |
+| IKEA | 105 | 124 |
+| Mindspace Social | 88 | 125 |
+| Mercedes-Benz | 106 | 125 |
+| Cafe Niloufer | 124 | 160 |
+| ITC Kohenur | 127 | 160 |
+| My Home Bhooja | 138 | 144 |
+| Cognine lane | 79 | 138 |
+| Sree Lakshmi hostel | 111 | 127 |
+| T-Hub | 85 | 105 |
+| Mindspace gate | 114 | 110 |
+| T-Works | 65 | 121 |
+| Knowledge City | 110 | 121 |
+| Red building | 97 | 118 |
+
+**10-minute automatic drive** with the metro running and heavy traffic: 4.34 km, no errors, nothing in a wall, longest wait 36 s, 69 stuck vehicles taken away of 3,565 created, 2 overlaps deeper than 8 cm in once-a-second checks. Memory after clean-up: 477.3 MB after half a minute, 480.4 MB at the end. Half-minute fps averages: 115 to 162.
 
 ## Stage 3: Night
 - [ ] 3.1. Day / night switch with a night sky

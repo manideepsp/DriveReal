@@ -492,7 +492,7 @@
       ribbon(conc, p, n, 2.3, r.h, .2, CONC);
       for (let i = 1; i < p.length; i++) {
         const a = p[i - 1], b = p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, na = n[i - 1], nb = n[i];
-        for (const s of [-1, 1]) {
+        for (const s of [-1, 1]) { if (L < 1 || window.Metro.open((a[0] + b[0]) / 2 - uz * 2.3 * s, (a[1] + b[1]) / 2 + ux * 2.3 * s, -uz * s, ux * s)) continue;
           const x0 = a[0] + na[0] * 2.3 * s, z0 = a[1] + na[1] * 2.3 * s, x1 = b[0] + nb[0] * 2.3 * s, z1 = b[1] + nb[1] * 2.3 * s;
           conc.wall(x0, z0, x1, z1, Y - 1.8, Y + 1, Y - 1.8, Y + 1, -uz * s, ux * s, 0, L * .2, 0, .5, CONC); conc.wall(x0, z0, x1, z1, Y, Y + 1, Y, Y + 1, uz * s, -ux * s, 0, L * .2, 0, .2, CONC);
         }
@@ -720,7 +720,7 @@
     W.initLandmarks(kit, M); window.Facades.init(kit);
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
-    for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
+    for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
     W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
