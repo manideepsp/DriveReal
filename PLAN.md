@@ -170,13 +170,67 @@ The six older landmarks and the red building on Kavuri Hills Road each passed a 
 **Stage 1 ends with item 5 of the current work order** (user's decision, 30 December 2026). Boxes still open above are leftovers, not finished work.
 
 ## Stage 2: Street life
-Parked bikes, parked autos, stalls, awnings and overhead wires are already in the game; these items build on them.
-- [ ] 2.1. Moving traffic that keeps left, follows lanes and avoids the player: cars and buses
-- [ ] 2.2. Moving autos
-- [ ] 2.3. Moving motorbikes and scooters with riders
-- [ ] 2.4. Junction behaviour, queues and collisions with the player
-- [ ] 2.5. More varied stalls and parked bikes
-- [ ] 2.6. More varied overhead wires and poles
+Finished on 30 December 2026. Traffic, pedestrians and collisions are in `js/traffic.js`; stalls, parked bikes, poles and wires in `js/street.js`. Built on HITEC City Road first (commit `5087de2`), then citywide.
+- [x] 2.1. Moving traffic that keeps left, follows lanes and avoids the player: cars, vans and buses
+- [x] 2.2. Moving autos
+- [x] 2.3. Moving motorbikes and scooters with riders
+- [x] 2.4. Junction behaviour, queues and collisions with the player
+- [x] 2.5. More varied stalls and parked bikes, with customers; people walk on the pavements
+- [x] 2.6. More varied overhead wires and poles
+
+**Traffic key:** T switches traffic off, light (up to 55 vehicles) and heavy (up to 175, the default). Vehicles exist only within about 300 m of the player. About half are two-wheelers and a fifth autos. All designs are generic, with no brand names.
+
+**How it works:** every road direction is checked every 3 m for walls, piers and flyover ramps, and vehicles only use the clear part. Approaches to a junction take turns; there are no visible signals. A vehicle that has stood still for a long time is taken away when it is out of view or far off, so a jam cannot last.
+
+**Known limits**
+- Traffic stays off lanes the map leaves blocked or too narrow, such as Durgam Cheruvu Road where the cable bridge ramp crosses it low down, one side of Shilpa Layout Flyover, and many narrow back streets. It also stays off service roads.
+- Bodies may touch by up to about 5 cm in a tight queue.
+- Pedestrians step out of the car's way and are never hit. They do not cross the road.
+- The driving test on the Kothaguda-Kondapur Flyover stops against the parapet part of the way along. It did the same in stage 1.
+
+**Speed** on the GTX 1650, average fps, heavy traffic, resolution locked at 100%, browser and editor open. Stage 1 was measured again just after stage 2, one at a time. Single readings move by 20 to 50% between runs as the laptop heats up and other programs work; two earlier runs of unfinished stage 2 versions had places under 60, as did stage 1 itself.
+
+| Place | Stage 1, no traffic | Stage 2, heavy traffic |
+|---|---|---|
+| HITEC City start | 74 | 81 |
+| Mindspace flyover | 131 | 98 |
+| Ayyappa Society | 129 | 104 |
+| Durgam Cheruvu bridge road | 83 | 95 |
+| Facade street 1 | 51 | 90 |
+| Facade street 2 | 98 | 92 |
+| Facade street 3 | 112 | 82 |
+| Facade street 4 | 112 | 93 |
+| Cyber Towers | 114 | 103 |
+| Cyber Gateway | 123 | 94 |
+| Cable bridge | 118 | 100 |
+| Metro station | 115 | 101 |
+| Inorbit Mall | 104 | 69 |
+| Shilparamam | 122 | 128 |
+| IKEA | 104 | 105 |
+| Mindspace Social | 111 | 88 |
+| Mercedes-Benz | 109 | 106 |
+| Cafe Niloufer | 67 | 124 |
+| ITC Kohenur | 79 | 127 |
+| My Home Bhooja | 115 | 138 |
+| Cognine lane | 106 | 79 |
+| Sree Lakshmi hostel | 98 | 111 |
+| T-Hub | 101 | 85 |
+| Mindspace gate | 99 | 114 |
+| T-Works | 50 | 65 |
+| Knowledge City | 91 | 110 |
+| Red building | 106 | 97 |
+
+**Tests** are in `tools/tests/`: `run.ps1 -js <file>` runs `driving.js` (the 12 driving tests), `traffic.js` (bumps, R, the T key, a parked player, random driving in traffic), `fps.js` (the 27 places) and `soak.js` (the 10-minute drive).
+
+**10-minute automatic drive** in heavy traffic: 3.92 km at eight places, no errors. The longest wait was 51 s; 51 stuck vehicles were taken away out of view or far off, of 3,281 created. Memory after clean-up: 449.8 MB after half a minute, 452.1 MB at the end. Half-minute fps averages: 74 to 131. Once-a-second checks saw one overlap deeper than 8 cm and one contact with a wall, pier or ramp.
+
+A last check that refuses any move into a wall, pier or building was added after that drive and after the fps table. With it, `walls.js` made 236006 vehicle checks at the same eight places: 0 in a wall, pier or building, 7 overlaps deeper than 8 cm (deepest 0.93 m), longest wait 57 s. The four places picked for a repeat fps run (HITEC City start, Inorbit Mall, Cognine lane, T-Works) gave 88, 106, 113, 107 fps. The full 10-minute drive and all 27 places were not repeated after this change.
+
+### Proposed, not started: metro stations and trains
+Passed on by another Claude session on 30 December 2026 as the user's request. **To be confirmed by the user before any work.**
+- Stage 1 parts: Madhapur, Durgam Cheruvu and Raidurg stations to the standard of HITEC City; stairs, escalators, lifts and entrances on both sides at all four; footpaths, kerbs, dividers, crossings and signals around them, with guesses listed; trains both ways on a fixed timetable with timed stops and a turnback at Raidurg; the new stations in the landmark list.
+- Stage 2 parts: traffic obeys the new signals and dividers; pedestrians use footpaths, crossings and entrances; passengers wait and board.
+- Checks: no pillar or stair in a driving lane, existing tests pass, fps before and after.
 
 ## Stage 3: Night
 - [ ] 3.1. Day / night switch with a night sky

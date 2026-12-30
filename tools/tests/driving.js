@@ -54,4 +54,4 @@ const S={
  pylon(){onBridge('Durgam Cheruvu Bridge',.7)}, shops(){const r=World.roads.find(r=>r.name==='Ayyappa Society Main Road'&&r.pts.length>3);const p=r.pts[r.pts.length>>1];at(p[0],p[1])}, bonnet(){at(-355,-520);Game.car.toRoad(-355,-520,5);Game.setView(1)}, over(){}, map(){}, under(){onBridge('Mindspace Junction Flyover',.5)}
 };
 
-Traffic.setLevel(0);for(const n of ['lanes','block','hits','fuzz','logic','jump','clear','metroRoad','para','flyA','piersIn','keys']){out={};const T0=performance.now();try{S[n]()}catch(e){out.exc=e.stack}out.ms=Math.round(performance.now()-T0);if(out.stats)delete out.stats;all[n]=out}return Object.keys(all).map(n=>n+': '+JSON.stringify(all[n]).slice(0,1500)).join('\n')})()
+Traffic.setLevel(0);for(const n of ['logic','lanes','block','hits','fuzz','jump','clear','metroRoad','para','flyA','piersIn','keys']){out={};if(n==='logic')Game.car.toRoad(-355,-480,5);const T0=performance.now();try{S[n]()}catch(e){out.exc=e.stack}out.ms=Math.round(performance.now()-T0);if(out.stats)delete out.stats;all[n]=out}return Object.keys(all).map(n=>n+': '+JSON.stringify(all[n]).slice(0,1500)).join('\n')})()

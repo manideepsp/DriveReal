@@ -638,14 +638,16 @@
   W.buildingAhead = function (x, z, yaw) { for (let d = 2; d < 120; d += 1.5) { const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d; for (const b of bldGrid.at(px, pz)) if (!b.skip && inPoly(b.o, px, pz)) return b; } return null; };
 
   // Instances split into tiles so off-screen ones are culled. from and to: only drawn when the tile is that far from the camera, in metres.
-  W.lods = [];
-  W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); l.m.visible = d >= l.from && d < l.to && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } }; // block: a bigger tile that stands in for this one once all of it is far
+  W.lods = []; let shown = null;
+  W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); if (l.to <= 400 && l.cast) l.m.castShadow = d < 55; l.m.visible = d >= l.from && d < l.to && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } if (shown) shown.children = W.lods.filter(l => l.own && l.m.visible).map(l => l.m); }; // only what is visible stays in the scene, so hidden tiles cost nothing per frame // block: a bigger tile that stands in for this one once all of it is far
+  const own = new Map(); // one copy of a material for tinted and one for plain instances: sharing it makes the renderer look its shader up again at every switch
+  function copyOf(mat, tint) { let c = own.get(mat); if (!c) own.set(mat, c = {}); const k = tint ? 't' : 'p'; if (!c[k]) { c[k] = mat.clone(); if (Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile')) c[k].onBeforeCompile = mat.onBeforeCompile; } return c[k]; }
   function scatter(geo, mat, items, tint, { tile = 500, from = 0, to = 0, shadow = true, block = 0 } = {}) {
-    const t = new Map(), o = new T.Object3D(), c = new T.Color();
+    mat = copyOf(mat, tint); const t = new Map(), o = new T.Object3D(), c = new T.Color();
     for (const i of items) { const k = Math.floor(i.x / tile) + ',' + Math.floor(i.z / tile); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
     for (const [k, l] of t) {
       const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = shadow; m.receiveShadow = true;
-      if (to) { const [i, j] = k.split(',').map(Number); W.lods.push({ m, x: (i + .5) * tile, z: (j + .5) * tile, half: tile / 2, from, to, block: block && [(Math.floor(i * tile / block) + .5) * block, (Math.floor(j * tile / block) + .5) * block, block / 2] }); }
+      if (to) { const [i, j] = k.split(',').map(Number); W.lods.push({ m, x: (i + .5) * tile, z: (j + .5) * tile, half: tile / 2, from, to, cast: shadow, block: block && [(Math.floor(i * tile / block) + .5) * block, (Math.floor(j * tile / block) + .5) * block, block / 2] }); }
       l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.c ? c.set(i.c) : c.setHSL(.23 + i.k * .08, .34 + i.k * .14, .2 + i.k * .12)); });
       m.computeBoundingSphere(); W.group.add(m);
     }
@@ -722,7 +724,7 @@
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
     W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
-    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; // nothing in the city moves, so its thousands of positions are worked out once
+    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
   };
   W.util = { cross, inPoly, roadGrid };

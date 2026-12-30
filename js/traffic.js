@@ -22,14 +22,14 @@
 
   let U, edges = [], slots = new Map(), ready = false; const SLOT = 60;
   // ------------------------------------------------------------------ what blocks a road
-  function blocked(x, z, y, pad) {
+  function blocked(x, z, y, pad, solidOnly) {
     for (const s of W.solidAt(x, z)) { if (s.kind === 'water' || s.top <= y + .15 || s.base >= y + 3.2) continue; if (W.nearest(s, x, z).d - (s.r || 0) < pad) return true; }
     for (const b of U.bldGrid.at(x, z)) {
       if (b.skip || b.type === 'roof' || b.type === 'train_station' || b.h <= y + .2) continue;
       if (b.rad === undefined) { b.rad = 0; for (const p of b.o) b.rad = Math.max(b.rad, Math.hypot(p[0] - b.cx, p[1] - b.cz)); }
       if ((b.cx - x) ** 2 + (b.cz - z) ** 2 < b.rad * b.rad && U.inPoly(b.o, x, z)) return true;
     }
-    for (const s of U.roadGrid.at(x, z)) if (s.r.bridge) { const n = W.nearest(s, x, z), h = s.ah + (s.bh - s.ah) * n.t; if (n.d < s.hw + (y > .3 ? 0 : .3 + pad) && h - y > (y > .3 ? 1.3 : .5) && h - 1.2 - y < 3.3) return true; } // flyover ramps
+    if (solidOnly) return false; for (const s of U.roadGrid.at(x, z)) if (s.r.bridge) { const n = W.nearest(s, x, z), h = s.ah + (s.bh - s.ah) * n.t; if (n.d < s.hw + (y > .3 ? 0 : .3 + pad) && h - y > (y > .3 ? 1.3 : .5) && h - 1.2 - y < 3.3) return true; } // flyover ramps
     return false;
   }
   X.blocked = blocked;
@@ -237,13 +237,13 @@
     // junction
     if (!v.on && v.mv) {
       const left = e.len - v.s - k.hl; if (left < Math.max(5, v.v * v.v / 5 + v.v * .4 + 2)) {
-        const c = e.b.c, look = (v.id + tickN) % 5 === 0; if (look) v.clear = exitClear(v); if (!v.grant) { if (look && v.v < 1 && left < 3 && Math.abs(v.o - v.oa) > .3) plan(v); if (!c.wait.includes(v)) c.wait.push(v); if (v.v < 2) v.wait += dt; if (look && v.clear && (!lead || v.hg > left - .4 || lead.v > .5 && (lead.on || lead.grant && lead.e === e)) && !((v.rest = (v.rest || 0) - 5 * dt) > 0) && ask(v)) { v.grant = true; v.gone = false; v.held = c; c.hold.push(v); const i = c.wait.indexOf(v); if (i >= 0) c.wait.splice(i, 1); } }
+        const c = e.b.c, every = md > 90 ? 12 : 6, look = (v.id + tickN) % every === 0; if (look) v.clear = exitClear(v); if (!v.grant) { if (look && v.v < 1 && left < 3 && Math.abs(v.o - v.oa) > .3 && tickN - (v.planned || -99) > 45) { v.planned = tickN; plan(v); } if (!c.wait.includes(v)) c.wait.push(v); if (v.v < 2) v.wait += dt; if (look && v.clear && (!lead || v.hg > left - .4 || lead.v > .5 && (lead.on || lead.grant && lead.e === e)) && !((v.rest = (v.rest || 0) - every * dt) > 0) && ask(v)) { v.grant = true; v.gone = false; v.held = c; c.hold.push(v); const i = c.wait.indexOf(v); if (i >= 0) c.wait.splice(i, 1); } }
         else if (v.v < .3 && left > -.3 && (v.idle = (v.idle || 0) + dt) > 2) { release(v); v.idle = 0; v.rest = 2.5; }
         if (!v.grant && left < gap) { gap = Math.max(0, left); lv = 0; if (v.wait > 28) { v.wait = 5; const old = v.mv; release(v); route(v, old); } }
       }
     }
     // follow, brake, pull away
-    const s0 = k.c === 0 ? .55 : k.c === 3 ? 1.5 : .9, dv = v.v - lv, need = s0 + Math.max(0, v.v * (k.c ? .85 : .6) + v.v * dv / (2 * Math.sqrt(k.a * 3))); let a = k.a * (1 - Math.pow(v.v / Math.max(.5, lim), 4) - (gap < 900 ? (need / Math.max(.15, gap)) ** 2 : 0)); a = clamp(a, -8.5, k.a); if (gap < .25 && lv < .3) a = Math.min(a, -6);
+    const s0 = k.c === 0 ? .55 : k.c === 3 ? 1.5 : .9, dv = v.v - lv, need = s0 + Math.max(0, v.v * (k.c ? .85 : .6) + v.v * dv / (2 * Math.sqrt(k.a * 3))); let a = k.a * (1 - (v.v / Math.max(.5, lim)) ** 2 * (v.v / Math.max(.5, lim)) ** 2 - (gap < 900 ? (need / Math.max(.15, gap)) ** 2 : 0)); a = clamp(a, -8.5, k.a); if (gap < .25 && lv < .3) a = Math.min(a, -6);
     if (!hard) v.v = Math.max(0, v.v + a * dt); v.brake = a < -.8 || v.v < .15;
     // look for a way past something slower
     if ((v.think -= dt) <= 0 && !v.on && !hard) {
@@ -277,7 +277,7 @@
     if (v.kvx || v.kvz || v.kvr) { v.kx += v.kvx * dt; v.kz += v.kvz * dt; v.kr += v.kvr * dt; const q = Math.hypot(v.kvx, v.kvz), f = Math.max(0, q - 7.5 * dt) / (q || 1); v.kvx *= f; v.kvz *= f; v.kvr *= Math.exp(-4 * dt); if (q < .05) v.kvx = v.kvz = v.kvr = 0; } // sliding after a bump
     else if (v.kt <= 0 && (v.kx || v.kz || v.kr)) { const q = Math.hypot(v.kx, v.kz), f = Math.max(0, q - 1.1 * dt) / (q || 1); v.kx *= f; v.kz *= f; v.kr -= clamp(v.kr, -.7 * dt, .7 * dt); if (q < .01) v.kx = v.kz = 0; } // and back into line
     if (!v.on && (v.kx || v.kz)) { // a knocked vehicle carries on from where it ended up
-      onEdge(e, v.s, v.o, P); const al = clamp(v.kx * P.tx + v.kz * P.tz, -v.s, Math.max(0, e.len - k.hl - v.s)), q = room(e, v.s + al, 0, k.r), si = clamp(v.o + v.kx * P.tz - v.kz * P.tx, q[0], q[1]) - v.o; v.s += al; v.o += si; v.kx -= P.tx * al + P.tz * si; v.kz -= P.tz * al - P.tx * si; if (Math.hypot(v.kx, v.kz) < .02) v.kx = v.kz = 0; if (v.kt > 0 || Math.abs(si) > .02) v.shift = v.o;
+      onEdge(e, v.s, v.o, P); const al = clamp(v.kx * P.tx + v.kz * P.tz, -v.s, Math.max(0, e.len - k.hl - v.s)), q = room(e, v.s + al, 0, k.r), si = clamp(v.o + v.kx * P.tz - v.kz * P.tx, Math.min(q[0], v.o), Math.max(q[1], v.o)) - v.o; v.s += al; v.o += si; v.kx -= P.tx * al + P.tz * si; v.kz -= P.tz * al - P.tx * si; if (Math.hypot(v.kx, v.kz) < .02) v.kx = v.kz = 0; if (v.kt > 0 || Math.abs(si) > .02) v.shift = v.o;
     }
     v.lean *= Math.exp(-3 * dt);
     v.s += step;
@@ -289,9 +289,10 @@
     if (v.held && v.gone && !v.on && v.s > k.hl + .6) { const i = v.held.hold.indexOf(v); if (i >= 0) v.held.hold.splice(i, 1); v.held = null; v.gone = false; }
     pose(v);
     // never into another vehicle: undo any move that would make an overlap worse
-    let by = worse(v, old, all); if (by && (kx || kz) && !(v.kvx || v.kvz)) { v.kx = kx; v.kz = kz; pose(v); by = worse(v, old, all); } // no room to slide back into line yet
+    let by = worse(v, old, all); if (by && v.on && (kx || kz) && !(v.kvx || v.kvz)) { v.kx = kx; v.kz = kz; pose(v); by = worse(v, old, all); } // no room to slide back into line yet
     v.by = by; if (by && !by.player && (v.kvx || v.kvz)) { const f = .5 * k.m / (k.m + by.k.m); by.kvx += v.kvx * f; by.kvz += v.kvz * f; by.kt = Math.max(by.kt, 1.5); }
     let bad = !!by; if (!bad && (v.kvx || v.kvz || v.kx || v.kz)) for (let i = 0; i < v.cx.length && !bad; i++) bad = blocked(v.cx[i], v.cz[i], v.y, k.r * .9) && Math.hypot(v.kx, v.kz) > Math.hypot(kx, kz) - .001;
+    if (!bad && (v.x !== old[0] || v.z !== old[2])) for (let i = 0; i < v.cx.length && !bad; i++) { const a = k.at[i]; bad = blocked(v.cx[i], v.cz[i], v.y, .02, true) && !blocked(old[0] + old[3] * a, old[2] + old[4] * a, old[1], .02, true); } // whatever the reason, never into a wall, pier or building
     if (bad) {
       v.kx = kx; v.kz = kz; v.kvx = v.kvz = v.kvr = 0;
       if (v.e === e && v.on === on) { v.s = s; v.o = o; v.drift = dr; v.v = Math.min(v.v, .2) * .5; pose(v); }
@@ -351,7 +352,7 @@
   function models() {
     const { quad, beam, blob } = W.landmarkKit, C = U.col, WH = [1, 1, 1], K = C('#17181a'), G = C('#2c373d'), SKIN = C('#8a5a3c'), mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .12, envMapIntensity: .9 });
     mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz, step( 0.99, min( color.r, min( color.g, color.b ) ) ) );\n#endif'); };
-    const inst = (g, n) => { const m = new T.InstancedMesh(g.mesh(mat).geometry, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, tint); X.group.add(m); return m; };
+    const inst = (g, n) => { const m = new T.InstancedMesh(g.mesh(mat).geometry, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, tint); m.near = 0; m.onBeforeShadow = () => { m.all = m.count; m.count = m.near; }; m.onAfterShadow = () => { m.count = m.all; }; X.group.add(m); return m; }; // near: how many are close enough for a shadow
     const wheel = (g, x, y, z, r, w) => { blob(g, new T.CylinderGeometry(r, r, w, 12), [x, y, z], [1, 1, 1], K, [0, 0, Math.PI / 2]); blob(g, new T.CylinderGeometry(r * .58, r * .58, w + .02, 8), [x, y, z], [1, 1, 1], C('#8d9296'), [0, 0, Math.PI / 2]); };
     const profile = (g, pts, w, col, y = 0) => { const s = new T.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); s.closePath(); const e = new T.ExtrudeGeometry(s, { depth: w - .1, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 1 }); e.translate(0, y, -(w - .1) / 2); e.rotateY(-Math.PI / 2); blob(g, e, [0, 0, 0], [1, 1, 1], col); };
     const box = (g, x, z, y0, y1, hx, hz, c) => g.box(x, z, y0, y1, hx, hz, 1, 0, c);
@@ -375,15 +376,15 @@
   X.draw = function (camera) {
     if (!ready) return; const e = camera.matrixWorld.elements; eye.x = camera.position.x; eye.z = camera.position.z; const l = Math.hypot(e[8], e[10]); if (l > .2) { eye.fx = -e[8] / l; eye.fz = -e[10] / l; }
     const n = {}; for (const k in mesh) n[k] = 0; let nt = 0; const t = clamp(acc / TICK, 0, 1), m = dummy.matrix;
-    for (const v of list) {
-      const w = v.was, x = w[0] + (v.x - w[0]) * t, y = w[1] + (v.y - w[1]) * t, z = w[2] + (v.z - w[2]) * t, yaw = w[3] + (v.yaw - w[3]) * t; if ((x - eye.x) * eye.fx + (z - eye.z) * eye.fz < -45) continue; const q = mesh[v.k.k], i = n[v.k.k]; if (i >= q.instanceMatrix.count) continue; n[v.k.k]++;
+    for (const far of [false, true]) { if (far) for (const k in mesh) mesh[k].near = n[k]; for (const v of list) {
+      const w = v.was; if ((Math.hypot(v.x - eye.x, v.z - eye.z) > 80) !== far) continue; const x = w[0] + (v.x - w[0]) * t, y = w[1] + (v.y - w[1]) * t, z = w[2] + (v.z - w[2]) * t, yaw = w[3] + (v.yaw - w[3]) * t; if ((x - eye.x) * eye.fx + (z - eye.z) * eye.fz < -45) continue; const q = mesh[v.k.k], i = n[v.k.k]; if (i >= q.instanceMatrix.count) continue; n[v.k.k]++;
       let slope = 0; if (y > .05 || v.y > .05) { const s = v.on ? onPath(v.path, v.s + 1.5, Q).y - onPath(v.path, v.s - 1.5, P).y : onEdge(v.e, v.s + 1.5, 0, Q).y - onEdge(v.e, v.s - 1.5, 0, P).y; slope = -Math.atan(clamp(s / 3, -.2, .2)); }
       eul.set(slope, yaw, v.lean + (v.k.c ? 0 : clamp(-(v.a || 0) * v.v * .9, -.3, .3))); quat.setFromEuler(eul); dummy.position.set(x, y, z); dummy.quaternion.copy(quat); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); q.setMatrixAt(i, m); q.setColorAt(i, tint.set(v.tint));
       if (v.brake && nt < 190) { dummy.scale.set(v.k.c ? v.k.w * .98 : .16, 1, 1); dummy.position.set(x - Math.sin(yaw) * (v.k.hl + .0), y + (v.k.c === 3 ? .95 : v.k.c ? .76 : .65), z - Math.cos(yaw) * (v.k.hl + .0)); dummy.updateMatrix(); tails.setMatrixAt(nt++, m); }
-    }
+    } }
     for (const k in mesh) { const q = mesh[k]; q.count = n[k]; q.visible = n[k] > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor.needsUpdate = true; } tails.count = nt; tails.visible = nt > 0; tails.instanceMatrix.needsUpdate = true;
     const c = [0, 0]; let k = 0; for (const p of X.people) { if ((p.x - eye.x) * eye.fx + (p.z - eye.z) * eye.fz < -30 || c[p.g] >= 130 || k > 257) continue; eul.set(0, p.yaw, 0); dummy.quaternion.setFromEuler(eul); dummy.position.set(p.x, 0, p.z); dummy.scale.set(p.h, p.h, p.h); dummy.updateMatrix(); body[p.g].setMatrixAt(c[p.g], m); body[p.g].setColorAt(c[p.g]++, tint.set(p.top)); const sw = p.stop > 0 ? 0 : Math.sin(p.ph) * .5; for (const s of [-1, 1]) { eul.set(sw * s, p.yaw, 0); dummy.quaternion.setFromEuler(eul); dummy.position.set(p.x + Math.cos(p.yaw) * .085 * s, .85 * p.h, p.z - Math.sin(p.yaw) * .085 * s); dummy.updateMatrix(); leg.setMatrixAt(k, m); leg.setColorAt(k++, tint.set(p.leg)); } }
-    for (const w of [0, 1]) { body[w].count = c[w]; body[w].visible = c[w] > 0; body[w].instanceMatrix.needsUpdate = true; body[w].instanceColor.needsUpdate = true; } leg.count = k; leg.visible = k > 0; leg.instanceMatrix.needsUpdate = true; leg.instanceColor.needsUpdate = true;
+    leg.near = k; for (const w of [0, 1]) { body[w].count = body[w].near = c[w]; body[w].visible = c[w] > 0; body[w].instanceMatrix.needsUpdate = true; body[w].instanceColor.needsUpdate = true; } leg.count = k; leg.visible = k > 0; leg.instanceMatrix.needsUpdate = true; leg.instanceColor.needsUpdate = true;
   };
 
   X.init = function (kit) { const t0 = performance.now(); U = kit; X.group = new T.Group(); network(); X.t1 = Math.round(performance.now() - t0); models(); X.edges = edges; ready = true; X.stats.ms = Math.round(performance.now() - t0); X.stats.edges = edges.length; X.stats.open = [0, 1, 2, 3].map(c => edges.filter(e => e.alive[c]).length); };
