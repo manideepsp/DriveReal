@@ -29,6 +29,17 @@ Branch: `realistic`. An item is ticked only after its checks pass.
 - Each building counts once. Facade style is generated, so it never makes a building matched.
 - The rules are not loosened to raise the figure.
 
+## Current work order (user's decisions, 30 December 2026)
+
+Do these in order and commit after each one. **Do not start stage 2 until the user says so.**
+
+- [ ] 1. Qualcomm: replace it with a plain unnamed building marked "guessed". Keep the old model in the repo but out of the game.
+- [ ] 2. Cognine lane. Use the free photos that show the lane. Model Cognine's building and Sree Lakshmi Heaven's Woman's Hostel (near Metro Pillar C-1728) with their real names in plain lettering. Add generic eateries, stalls, parked bikes and wires. List what is guessed. Add a key that jumps to the lane.
+- [ ] 3. Processor load: profile it and fix the biggest costs. Target 60 fps at all test places with the browser and editor open. Report before and after.
+- [ ] 4. Facades: tell the user whether the new styles are on all generic buildings. If not, show 4 street-level screenshots and **stop for approval**.
+- [ ] 5. After that approval, model 4 more landmarks with usable photos, chosen from T-Hub, The Westin, Cognizant, Hard Rock Cafe and the Mindspace gate. Then stage 1 is finished.
+
+Progress so far: seven landmarks committed in `1a5a97a`; all 12 driving tests ran without errors on that version. The facade styles cover only the 434 buildings within 700 m of the start point.
 ## Stage 1: Buildings
 
 ### A. Data match
