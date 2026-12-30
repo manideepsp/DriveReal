@@ -576,7 +576,7 @@
   const ROOF = ['#b4afa5', '#a39d92', '#c4beb2', '#9d8f83'].map(col);
   const tanks = [], awnings = []; // awnings: shop walls that face a busy street
   function meshBuildings(M, conc) {
-    const TILE = 320, tiles = new Map();
+    const TILE = 640, tiles = new Map();
     const geo = (b, mat) => { const k = Math.floor(b.cx / TILE) + ',' + Math.floor(b.cz / TILE) + ',' + mat; let g = tiles.get(k); if (!g) { tiles.set(k, g = new Geo()); g.mat = mat; } return g; };
     let n = 0;
     for (const b of buildings) {
@@ -616,7 +616,7 @@
     window.Facades.finish();
     for (const g of tiles.values()) W.group.add(g.mesh(M[g.mat]));
     const cg = new T.CylinderGeometry(.62, .68, 1.5, 10); cg.translate(0, .75, 0); // rooftop water tanks
-    scatter(cg, new T.MeshStandardMaterial({ color: '#1d1e20', roughness: .6 }), tanks.map(t => ({ x: t[0], y: t[1], z: t[2], s: 1, r: 0 })));
+    scatter(cg, new T.MeshStandardMaterial({ color: '#1d1e20', roughness: .6 }), tanks.map(t => ({ x: t[0], y: t[1], z: t[2], s: 1, r: 0 })), false, { tile: 400, to: 900 });
     W.stats.buildings = n; W.stats.skipped = buildings.length - n; W.stats.estimated = buildings.filter(b => !b.skip && W.match(b) === 'guessed').length;
   }
 
@@ -637,12 +637,15 @@
   };
   W.buildingAhead = function (x, z, yaw) { for (let d = 2; d < 120; d += 1.5) { const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d; for (const b of bldGrid.at(px, pz)) if (!b.skip && inPoly(b.o, px, pz)) return b; } return null; };
 
-  // Instances split into tiles so off-screen ones are culled.
-  function scatter(geo, mat, items, tint) {
+  // Instances split into tiles so off-screen ones are culled. from and to: only drawn when the tile is that far from the camera, in metres.
+  W.lods = [];
+  W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); l.m.visible = d >= l.from && d < l.to && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } }; // block: a bigger tile that stands in for this one once all of it is far
+  function scatter(geo, mat, items, tint, { tile = 500, from = 0, to = 0, shadow = true, block = 0 } = {}) {
     const t = new Map(), o = new T.Object3D(), c = new T.Color();
-    for (const i of items) { const k = Math.floor(i.x / 500) + ',' + Math.floor(i.z / 500); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
-    for (const l of t.values()) {
-      const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = m.receiveShadow = true;
+    for (const i of items) { const k = Math.floor(i.x / tile) + ',' + Math.floor(i.z / tile); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
+    for (const [k, l] of t) {
+      const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = shadow; m.receiveShadow = true;
+      if (to) { const [i, j] = k.split(',').map(Number); W.lods.push({ m, x: (i + .5) * tile, z: (j + .5) * tile, half: tile / 2, from, to, block: block && [(Math.floor(i * tile / block) + .5) * block, (Math.floor(j * tile / block) + .5) * block, block / 2] }); }
       l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.c ? c.set(i.c) : c.setHSL(.23 + i.k * .08, .34 + i.k * .14, .2 + i.k * .12)); });
       m.computeBoundingSphere(); W.group.add(m);
     }
@@ -676,7 +679,7 @@
     }
     // tree = trunk + a few lumpy crowns, coloured per vertex
     const g = new Geo(), bark = col('#6b5640');
-    const add = (geo, f) => { geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position, m = geo.attributes.normal; for (let i = 0; i < p.count; i++) g.v(p.getX(i), p.getY(i), p.getZ(i), m.getX(i), m.getY(i), m.getZ(i), 0, 0, f(p.getY(i))); };
+    const add = (geo, f, q = g) => { geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position, m = geo.attributes.normal; for (let i = 0; i < p.count; i++) q.v(p.getX(i), p.getY(i), p.getZ(i), m.getX(i), m.getY(i), m.getZ(i), 0, 0, f(p.getY(i))); };
     const tr = new T.CylinderGeometry(.13, .22, 2.8, 6); tr.translate(0, 1.4, 0); add(tr, () => mul(bark, 2.2));
     for (const [x, y, z, r] of [[0, 4.3, 0, 1.9], [1.1, 3.6, .5, 1.3], [-.9, 3.7, -.8, 1.35]]) {
       const ic = new T.IcosahedronGeometry(r, r > 1.5 ? 1 : 0), p = ic.attributes.position;
@@ -684,9 +687,11 @@
       ic.translate(x, y, z); add(ic, h => { const k = clamp((h - 2) / 4, .35, 1.1); return [k, k, k]; });
     }
     const tm = g.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
-    scatter(tm.geometry, tm.material, trees, true);
+    const TREES = 220; scatter(tm.geometry, tm.material, trees, true, { tile: 200, to: TREES });
+    const fg = new Geo(); { const t3 = new T.CylinderGeometry(.13, .22, 2.8, 3); t3.translate(0, 1.4, 0); add(t3, () => mul(bark, 2.2), fg); const ic = new T.IcosahedronGeometry(2.35, 0); ic.scale(1, .85, 1); ic.translate(.05, 4.1, -.05); add(ic, h => { const k = clamp((h - 2) / 4, .35, 1.1); return [k, k, k]; }, fg); }
+    const fm = fg.mesh(tm.material); const far = { from: TREES, to: 2600, shadow: false }; scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 200, block: 600 }); scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 600 }); // one lump per tree in the distance
     const lg = new Geo(), steel = col('#8b9094'); lg.box(0, 0, 0, 9, .08, .08, 1, 0, steel); lg.box(-1.1, 0, 8.9, 9.02, 1.2, .05, 1, 0, steel); lg.box(-2.2, 0, 8.8, 8.95, .4, .14, 1, 0, col('#e8e6da'));
-    const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps);
+    const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps, false, { tile: 250, to: 700 });
     W.stats.trees = trees.length; W.stats.lamps = lamps.length;
   }
 
@@ -717,7 +722,7 @@
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
     W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
-    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
   };
   W.util = { cross, inPoly, roadGrid };

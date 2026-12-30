@@ -32,7 +32,7 @@
     // shops, eateries, offices and clinics on the building they are mapped in
     const used = new Map(), BG = { food: ['#b3261e', '#e0a21b', '#7a2e1d', '#d8541c'], shop: ['#1f5fa8', '#c02a55', '#1c7a4a', '#f3f1ea'], bank: ['#173f7a', '#f3f1ea'], health: ['#1c7a4a', '#f3f1ea'], office: ['#24282e', '#f3f1ea', '#33506e'], hotel: ['#5a2d3f', '#24282e'], civic: ['#f0ead8', '#2f5a3b'] };
     for (const [s, kind, X, Z] of window.PLACES || []) {
-      const x = X / 10, z = Z / 10, unit = width(s, 30) / 30 * 1.25; let hit = null; if (U.bldGrid.at(x, z).some(b => b.gone && U.inPoly(b.o, x, z))) continue; // its building was demolished
+      const x = X / 10, z = Z / 10, unit = width(s, 30) / 30 * 1.25; let hit = null; if (U.bldGrid.at(x, z).some(b => b.gone && U.inPoly(b.o, x, z))) continue; // its building was demolished, or shows its shops itself
       for (const b of U.bldGrid.at(x, z)) {
         if (b.skip || b.custom || b.name === s || b.type === 'roof' || b.type === 'train_station' || b.h < 3) continue; const inside = U.inPoly(b.o, x, z);
         for (const e of edges(b)) { if (e.L < 2.6) continue; const n = Object.assign({}, U.nearest({ ax: e.a[0], az: e.a[1], bx: e.c[0], bz: e.c[1] }, x, z)); if (!inside && n.d > 9) continue; const f = facing(e), score = (inside ? 0 : 30) + n.d - f * 2.5; if (!hit || score < hit.score) hit = { b, e, t: n.t * e.L, score, i: b.o.indexOf(e.a) }; }
@@ -123,9 +123,10 @@
         }
       }
     }
-    for (const k of kinds) U.scatter(k.geo, mat, k.at); U.scatter(bike, mat, bikes, true); U.scatter(auto, mat, autos, true);
-    const pole = prop(q => { box(q, 0, 0, 0, 8.6, .11, .11, '#a9a69e'); box(q, 0, 0, 8.15, 8.27, .95, .05, '#6e6a64'); for (const x of [-.75, 0, .75]) cyl(q, x, 8.33, 0, .05, .14, '#7b3f2c', 6); box(q, .2, 0, 5.9, 6.5, .1, .14, '#55595c'); }); U.scatter(pole, mat, poles);
-    const wm = new T.LineBasicMaterial({ color: '#1b1b1d' }); let nw = 0; for (const l of wires.values()) { const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(l, 3)); W.group.add(new T.LineSegments(w, wm)); nw += l.length / 6; }
+    const extra = W.extra || { bikes: [], stalls: [], autos: [] }; bikes.push(...extra.bikes); autos.push(...extra.autos); for (const e of extra.stalls) kinds[e.k].at.push(e); // placed by hand in js/landmarks/
+    for (const k of kinds) U.scatter(k.geo, mat, k.at, false, { tile: 200, to: 380 }); U.scatter(bike, mat, bikes, true, { tile: 130, to: 240 }); U.scatter(auto, mat, autos, true, { tile: 200, to: 350 }); // small things are dropped once they are only a few pixels tall
+    const pole = prop(q => { box(q, 0, 0, 0, 8.6, .11, .11, '#a9a69e'); box(q, 0, 0, 8.15, 8.27, .95, .05, '#6e6a64'); for (const x of [-.75, 0, .75]) cyl(q, x, 8.33, 0, .05, .14, '#7b3f2c', 6); box(q, .2, 0, 5.9, 6.5, .1, .14, '#55595c'); }); U.scatter(pole, mat, poles, false, { tile: 250, to: 600 });
+    const wm = new T.LineBasicMaterial({ color: '#1b1b1d' }); let nw = 0; for (const [k, l] of wires) { const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(l, 3)); const m = new T.LineSegments(w, wm), [i, j] = k.split(',').map(Number); W.group.add(m); W.lods.push({ m, x: (i + .5) * 400, z: (j + .5) * 400, half: 200, from: 0, to: 450 }); nw += l.length / 6; }
     // striped awnings over the shopfronts
     const tiles = new Map(), CL = [['#b3322a', '#f0e9da'], ['#2b6a9e', '#f0e9da'], ['#2b7a4b', '#efe7cf'], ['#c98a1e', '#f3ead2'], ['#4a4f55', '#d8d6cf']]; let na = 0;
     for (const w of U.awnings) {

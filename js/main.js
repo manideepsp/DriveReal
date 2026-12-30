@@ -64,6 +64,7 @@
     if (e.code === 'KeyB') toggleMatch();
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
+    const own = window.Landmarks.filter(l => l.key === e.code); if (own.length) goTo(own[(own.indexOf(window.Landmarks[lastLm]) + 1) % own.length]); // places with their own key take turns
     if (e.code === 'KeyL') goTo(window.Landmarks[(lastLm + (e.shiftKey ? window.Landmarks.length - 1 : 1)) % window.Landmarks.length]); // next one, Shift for the one before
     if (e.code === 'KeyM' || (e.code === 'Escape' && bigMap)) toggleMap();
   });
@@ -123,12 +124,12 @@
       for (const [k, t] of [['photo', 'Photo-matched'], ['data', 'Data-matched'], ['low', 'Low confidence, not matched'], ['guessed', 'Guessed height']]) { const r = document.createElement('div'), i = document.createElement('i'); i.style.background = W.matchColours[k]; r.append(i, t + ': ' + n[k].toLocaleString('en') + ' (' + (100 * n[k] / n.total).toFixed(1) + '%)'); box.append(r); }
       const r = document.createElement('div'); r.append('Matched in total: ' + (100 * (n.photo + n.data) / n.total).toFixed(1) + '% of ' + n.total.toLocaleString('en')); r.className = 'sum'; box.append(r);
     }
-    skin.visible = !skin.visible; window.Facades.hidden = skin.visible; $('match').hidden = !skin.visible; hudT = 0;
+    skin.visible = !skin.visible; window.Facades.hidden = skin.visible; seen.x = 1e9; $('match').hidden = !skin.visible; hudT = 0;
   }
   let hudT = 0, fpsN = 0, fpsT = 0;
   function hud(dt) {
     setText('kmh', String(Math.round(Math.abs(car.speed) * 3.6))); drawMini();
-    if ((hudT -= dt) > 0) return; hudT = .15; window.Facades.lod(camera.position.x, camera.position.z);
+    if ((hudT -= dt) > 0) return; hudT = .15;
     setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
     if (skin && skin.visible) { const b = W.buildingAhead(car.x, car.z, car.yaw); setText('ahead', b ? 'Ahead: ' + (b.name || 'unnamed building') + ', ' + (b.custom ? 'modelled by hand' : (b.src === 1 ? '' : 'about ') + b.h.toFixed(b.src === 1 ? 1 : 0) + ' m') + '. Height data: ' + W.SOURCES[b.src] : 'No building ahead'); }
@@ -141,13 +142,15 @@
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, slow = 0, frames = 0;
   function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } }
-  function draw(dt) { moveCamera(dt); aimSun(); renderer.render(scene, camera); hud(dt); }
+  const seen = { x: 1e9, z: 1e9 };
+  function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
+  function draw(dt) { moveCamera(dt); lod(); aimSun(); renderer.render(scene, camera); hud(dt); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     if (!bigMap) advance(dt);
     draw(dt); countFps(t);
-    // Sustained drop below about 50 fps: lower the render resolution a step.
-    if (raw < .5 && ++frames > 60) { slow = slow ? slow * .98 + raw * .02 : raw; if (frames > 70 && slow > .02 && ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } }
+    // Sustained drop below about 57 fps: lower the render resolution a step.
+    if (raw < .5 && ++frames > 60) { slow = slow ? slow * .98 + raw * .02 : raw; if (frames > 70 && slow > .0175 && ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } }
   }
 
   setTimeout(() => {

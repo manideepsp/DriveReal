@@ -216,7 +216,7 @@
     for (const d of details.values()) { const mid = new T.Group(), near = new T.Group(); inst(box, mb, d.mid.box, mid, true); inst(box, mg, d.mid.gbox, mid, true); inst(tank, mt, d.mid.tank, mid, true); inst(rail, mr, d.mid.rail, mid, false); inst(box, mb, d.near.box, near, true); W.group.add(mid, near); F.tiles.push({ x: d.x, z: d.z, mid, near }); }
     F.stats.styles = F.kinds.map(n => n + ' ' + STY[n].filter((s, i) => F.stats[n + i]).length + '/' + STY[n].length).join(', '); W.stats.facades = F.stats; walls = details = null; F.ms.finish = performance.now() - t0;
   };
-  // near detail (sunshades, AC units, washing) and mid detail (balconies, parapets, tanks) switch on by distance to the tile
+  // near detail (sunshades, AC units, washing) and mid detail (balconies, parapets, tanks) switch on by distance to the tile; small things only cast shadows close by
   F.hidden = false;
-  F.lod = function (x, z) { for (const t of F.tiles) { const d = Math.hypot(Math.max(0, Math.abs(t.x - x) - TILE / 2), Math.max(0, Math.abs(t.z - z) - TILE / 2)); t.near.visible = !F.hidden && d < NEAR; t.mid.visible = !F.hidden && d < MID; } };
+  F.lod = function (x, z) { for (const t of F.tiles) { const d = Math.hypot(Math.max(0, Math.abs(t.x - x) - TILE / 2), Math.max(0, Math.abs(t.z - z) - TILE / 2)); t.near.visible = !F.hidden && d < NEAR; t.mid.visible = !F.hidden && d < MID; for (const m of t.near.children) m.castShadow = d < 60; } };
 })();
