@@ -204,7 +204,7 @@
     const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.globalCompositeOperation = 'lighter';
     const dots = {}; for (const [x, , z, r, R, G, B, k] of L) { const key = [r, R, G, B, k].join(); let d = dots[key]; if (!d) { d = dots[key] = document.createElement('canvas'); d.width = d.height = 64; const q = d.getContext('2d'), a = q.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const t = i / 8, v = Math.pow(1 - t * t, 1.3) * .66 * Math.sqrt(k); a.addColorStop(t, `rgb(${255 * Math.sqrt(R) * v},${255 * Math.sqrt(G) * v},${255 * Math.sqrt(B) * v})`); } q.fillStyle = a; q.beginPath(); q.arc(32, 32, 32, 0, 7); q.fill(); } g.drawImage(d, (x - r - b.x0) / w * N, (z - r - b.z0) / h * N, r * 2 / w * N, r * 2 / h * N); }
     const t = new T.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = T.LinearFilter; U.nMap.value = t; U.nBox.value.set(b.x0, b.z0, 1 / w, 1 / h);
-    const lit = L.filter(l => l[1] > 0); fixed = points(lit.length); for (const l of lit) put(fixed, l[0], l[1], l[2], l[4] * l[7], l[5] * l[7], l[6] * l[7], l[1] > 7 ? 3.2 : 1.6); done(fixed); X.lampCount = lit.length;
+    const lit = L.filter(l => l[1] > 0); fixed = points(lit.length); for (const l of lit) put(fixed, l[0], l[1], l[2], l[4] * l[7], l[5] * l[7], l[6] * l[7], l[1] > 7 ? 3.2 : 1.6); done(fixed); X.lampCount = lit.length; X.lampAt = fixed.geometry.attributes;
   }
 
   // ------------------------------------------------------------------ skies
@@ -242,7 +242,7 @@
 
   // ------------------------------------------------------------------ vehicle lights, refreshed every frame
   const m = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ'), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1);
-  X.begin = () => { moving.n = 0; pools.count = 0; };
+  X.begin = () => { moving.n = 0; pools.count = 0; X.beams.length = 0; }; X.beams = []; // headlights near enough to show in the air (effects.js)
   X.glow = (x, y, z, r, g, b, s) => put(moving, x, y, z, r, g, b, s);
   // x, y, z: middle of the vehicle on the road; hl: half length; L: where its lamps are; left, right: indicator lit
   X.vehicle = function (x, y, z, yaw, slope, hl, L, brake, d, left, right) {
@@ -252,14 +252,16 @@
     if (face > -.1) { const q = (.08 + .92 * Math.max(0, face) ** 3) * k; for (const s of two ? [-1, 1] : [0]) at(H[0] * s, H[1], H[2], 1.1 * q, 1.02 * q, .85 * q, two ? 1.5 : 1.25); }
     if (face < .15) { const q = (brake ? 1.2 : .45) * k; for (const s of two ? [-1, 1] : [0]) at(T2[0] * s, T2[1], T2[2], q, .06 * q, .03 * q, brake ? 1.1 : .7); }
     if (d < 150 && pools.count < pools.instanceMatrix.count) { eu.set(slope, yaw, 0); qt.setFromEuler(eu); const a = hl + 5.6; v3.set(x + sx * a, y + .07 - Math.sin(slope) * a, z + cz * a); one.set(two ? 1 : .75, 1, 1); m.compose(v3, qt, one); pools.setMatrixAt(pools.count++, m); }
-  };  X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
+    if (d < 80) X.beams.push([d, x + sx * H[2], y + H[1], z + cz * H[2], sx, cz, two ? 1 : .6]);
+  };
+  X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
   X.draw = function (camera, car, dt) {
     U.nTime.value = (U.nTime.value + dt) % 1000; gu.power.value = X.night * (window.Effects.level ? 2.3 : 1); gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nBrk.value = X.night > 0 ? car.braking ? 1 : .16 : 0; U.nDir.value.set(fx, fz, 0, 0);
   };
   X.eye = { x: 0, z: 0 };
 
   X.init = function (r, s, light) {
-    renderer = r; scene = s; sun = light; lamps(); moving = points(900); X.group = new T.Group(); const g = new T.PlaneGeometry(4.6, 11, 1, 1); g.rotateX(-Math.PI / 2);
+    renderer = r; scene = s; sun = X.sun = light; lamps(); moving = points(900); X.group = new T.Group(); const g = new T.PlaneGeometry(4.6, 11, 1, 1); g.rotateX(-Math.PI / 2);
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), im = q.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const f = y / 127, u = (x - 31.5) / 32, w = .5 + f * .6, v = Math.exp(-(u * u) / (w * w * .42)) * Math.pow(1 - f, 1.5) * Math.min(1, f * 9) * (1 - Math.pow(Math.abs(u), 4)), i = (y * 64 + x) * 4; im.data[i] = 255 * v; im.data[i + 1] = 238 * v; im.data[i + 2] = 205 * v; im.data[i + 3] = 255; } q.putImageData(im, 0, 0);
     const tx = new T.CanvasTexture(c); tx.flipY = false; tx.colorSpace = T.SRGBColorSpace; const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, (g.attributes.position.getZ(i) + 5.5) / 11);
     pools = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: tx, color: '#8a8478', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 180); pools.count = 0; pools.frustumCulled = false; pools.renderOrder = 160; X.group.add(fixed, moving, pools); scene.add(X.group); X.apply();

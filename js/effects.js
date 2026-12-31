@@ -2,14 +2,14 @@
 // The scene is drawn in true brightness into a picture off screen; bloom comes from its bright parts, and one last pass puts everything on screen.
 (function () {
   'use strict';
-  const T = THREE, A = window.Air, LEVELS = 5, X = window.Effects = { names: ['low', 'medium', 'high'], level: window.MOBILE ? 0 : 2, chosen: -1 };
+  const T = THREE, A = window.Air, LEVELS = 5, BEAMS = 7, LAMPS = 20, X = window.Effects = { names: ['low', 'medium', 'high'], level: window.MOBILE ? 0 : 2, chosen: -1 };
   // from: how bright something must be to glow. cool / warm: tint of the dark and bright parts.
   const LOOK = {
     day: { from: 1.7, glow: .05, cool: [.985, 1, 1.02], warm: [1.02, 1.005, .975], sat: 1.1, con: 1.05, edge: .16 },
     evening: { from: 1.3, glow: .1, cool: [.97, .985, 1.05], warm: [1.03, 1, .96], sat: 1.08, con: 1.05, edge: .22 },
     night: { from: 1.35, glow: .15, cool: [.95, 1, 1.07], warm: [1.02, 1, .97], sat: 1.06, con: 1.03, edge: .26 }
   };
-  let renderer, scene, rt, mips = [], quad, stage, flat, first, down, up, last, seen = null, can = true;
+  let renderer, scene, rt, mips = [], quad, stage, flat, first, down, up, last, air, soft, fog = [], seen = null, can = true;
   const V = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', size = new T.Vector2(), pass = (uniforms, f, o) => new T.ShaderMaterial(Object.assign({ uniforms, vertexShader: V, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false }, o));
 
   X.init = function (r, s) {
@@ -20,17 +20,34 @@
     first = pass(Object.assign(tex(), { from: { value: 1 } }), 'uniform sampler2D t; uniform vec2 px; uniform float from; varying vec2 u; vec4 g(vec2 o){ vec3 c = min(texture2D(t, u + o * px).rgb, vec3(24.)); if (!(c.r + c.g + c.b >= 0.)) c = vec3(0.); float m = max(c.r, max(c.g, c.b)); c *= smoothstep(from * .7, from * 1.6, m); return vec4(c, 1.) / (1. + m); } void main(){ vec4 s = g(vec2(-1.)) + g(vec2(1.)) + g(vec2(-1., 1.)) + g(vec2(1., -1.)); gl_FragColor = vec4(s.rgb / s.a, 1.); }');
     down = pass(tex(), 'uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ gl_FragColor = vec4(texture2D(t, u).rgb * .5 + (texture2D(t, u + px).rgb + texture2D(t, u - px).rgb + texture2D(t, u + vec2(px.x, -px.y)).rgb + texture2D(t, u + vec2(-px.x, px.y)).rgb) * .125, 1.); }');
     up = pass(tex(), 'uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ vec2 a = px, b = vec2(px.x, -px.y); vec3 c = texture2D(t, u).rgb * 4. + (texture2D(t, u + vec2(a.x, 0.)).rgb + texture2D(t, u - vec2(a.x, 0.)).rgb + texture2D(t, u + vec2(0., a.y)).rgb + texture2D(t, u - vec2(0., a.y)).rgb) * 2. + texture2D(t, u + a).rgb + texture2D(t, u - a).rgb + texture2D(t, u + b).rgb + texture2D(t, u - b).rgb; gl_FragColor = vec4(c / 16., 1.); }', { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, transparent: true });
-    last = pass({ t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, cool: { value: new T.Vector3() }, warm: { value: new T.Vector3() }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, was: { value: new T.Matrix4() }, move: { value: new T.Vector3() }, eyeY: { value: 1 }, amount: { value: 0 }, car: { value: new T.Vector4() } }, `
-      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 cool, warm, move; uniform mat4 inv, was; uniform vec4 car; varying vec2 u;
+    // Light in the air: walks along the line of sight and adds up what the sun, the street lamps and the headlights send into the dust or rain there. a: distance of what is seen, for smoothing without crossing edges.
+    const arr = (n = BEAMS) => { const a = []; for (let i = 0; i < n; i++) a.push(new T.Vector4()); return a; }, AT = 'vec3 at(vec2 q){ vec4 p = inv * vec4(vec3(q, texture2D(tD, q).r) * 2. - 1., 1.); vec3 r = p.xyz / p.w; if (r.y < 0. && eyeY > 0.) r *= min(1., eyeY / -r.y); return r; } // from the camera; the ground is not in the depth picture, so it is worked out\n';
+    air = pass({ tD: { value: null }, inv: { value: new T.Matrix4() }, eye: { value: new T.Vector3() }, eyeY: { value: 1 }, base: { value: 0 }, sm: { value: null }, smM: { value: new T.Matrix4() }, sun: { value: new T.Vector3() }, sunC: { value: new T.Vector3() }, lampC: { value: 0 }, beamC: { value: 0 }, nMap: A.u.nMap, nBox: A.u.nBox, hp: { value: arr() }, hd: { value: arr() }, lp: { value: arr(LAMPS) }, lc: { value: arr(LAMPS) }, coneC: { value: 0 } }, `
+      #include <packing>
+      uniform sampler2D tD, sm, nMap; uniform mat4 inv, smM; uniform vec3 eye, sun, sunC; uniform float eyeY, base, lampC, beamC; uniform float coneC; uniform vec4 lp[${LAMPS}], lc[${LAMPS}]; uniform vec4 nBox, hp[${BEAMS}], hd[${BEAMS}]; varying vec2 u;
+      ${AT}
+      void main(){ vec3 r = at(u); float L = length(r), far = min(L, 110.), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t0 = 0., s = 0.; vec3 d = r / max(L, .01), sum = vec3(0.);
+        for (int i = 0; i < STEPS; i++) { float t1 = far * pow(float(i + 1) / float(STEPS), 1.5), dt = t1 - t0, t = t0 + dt * j; t0 = t1; vec3 w = eye + d * t; float h = w.y - base, thick = exp(-max(h, 0.) * .05) * dt;
+          if (sunC.r > 0.) { vec3 q = (smM * vec4(w, 1.)).xyz; vec2 e = abs(q.xy - .5); s += thick * (max(e.x, e.y) > .495 || q.z > 1. ? 1. : step(q.z - .0008, unpackRGBAToDepth(textureLod(sm, q.xy, 0.)))); }
+          if (lampC > 0. && h > -1.) { vec3 l = texture2D(nMap, (w.xz - nBox.xy) * nBox.zw).rgb; sum += l * l * lampC * dt * exp(-max(h, 0.) * .28); } // faint haze over lit streets
+          if (beamC > 0.) for (int b = 0; b < ${BEAMS}; b++) { if (hp[b].w <= 0.) continue; vec3 p = w - hp[b].xyz; float f = dot(p.xz, hd[b].xy); if (f < 0. || f > 45.) continue; float a = (p.x * hd[b].y - p.z * hd[b].x) / (f + 1.5), v = (p.y + f * .012) / (f + 1.5), to = max(0., -dot(d.xz, hd[b].xy)); sum += vec3(1., .93, .8) * hp[b].w * beamC * dt * exp(-a * a * 12. - v * v * 110.) * smoothstep(0., .8, f) * (1. - f / 45.) / (1. + f * f * .012) * (.5 + 2. * to * to * to * to); } }
+        // cones under the nearest lamps, summed exactly along the line of sight, so they need no steps and have no grain
+        if (coneC > 0.) for (int i = 0; i < ${LAMPS}; i++) { if (lc[i].w <= 0.) continue; vec3 v = lp[i].xyz - eye; float b = dot(v, d), q = clamp(b, 0., L); vec3 c = d * q - v; float g = length(c); if (g > lp[i].w) continue; float a = sqrt(max(dot(v, v) - b * b, .06)), down = -c.y / max(g, .05), fall = 1. - g / lp[i].w; sum += lc[i].rgb * lc[i].w * coneC * (atan((L - b) / a) + atan(b / a)) / a * smoothstep(.28, .8, down + .5 * exp(-g * g * 6.)) * fall * fall; }
+        if (sunC.r > 0.) { float c = dot(d, sun), ph = .036 / pow(1.3 - 1.095 * c, 1.5); s += min(max(L - far, 0.), 700.) * (L > 3000. ? .1 : .3) * exp(-max(eye.y - base + d.y * 200., 0.) * .012); sum += sunC * ph * s; }
+        gl_FragColor = vec4(min(max(sum, 0.), 8.), min(L, 4000.)); }`, { defines: { STEPS: 18 } });
+    soft = pass(tex(), 'uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ vec4 c = texture2D(t, u); vec3 s = vec3(0.); float n = 0.; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec4 q = texture2D(t, u + vec2(x, y) * px); float w = exp(-abs(q.a - c.a) / (.3 + c.a * .06)) * (1.15 - .13 * float(x * x + y * y)); s += q.rgb * w; n += w; } gl_FragColor = vec4(s / n, c.a); }');
+    last = pass({ tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, cool: { value: new T.Vector3() }, warm: { value: new T.Vector3() }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, was: { value: new T.Matrix4() }, move: { value: new T.Vector3() }, eyeY: { value: 1 }, amount: { value: 0 }, car: { value: new T.Vector4() } }, `
+      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 cool, warm, move; uniform mat4 inv, was; uniform vec4 car; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol;
+      ${AT}
       float h(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
     #ifdef BLUR
-      vec3 at(vec2 q){ vec4 p = inv * vec4(vec3(q, texture2D(tD, q).r) * 2. - 1., 1.); vec3 r = p.xyz / p.w; if (r.y < 0. && eyeY > 0.) r *= min(1., eyeY / -r.y); return r; } // from the camera; the ground is not in the depth picture, so it is worked out
       float mine(vec3 r){ vec3 d = r - car.xyz; float s = sin(car.w), c = cos(car.w); vec2 q = abs(vec2(d.x * c - d.z * s, d.x * s + d.z * c)); return q.x < 1.15 && q.y < 2.45 && d.y > .04 && d.y < 1.9 ? 1. : 0.; } // the player's own car stays sharp
     #endif
       void main(){ vec3 c = texture2D(t, u).rgb;
     #ifdef BLUR
         vec3 r = at(u); if (amount > 0. && mine(r) < .5) { vec4 q = was * vec4(r + move, 1.); if (q.w > .05) { vec2 v = (u - (q.xy / q.w * .5 + .5)) * amount; float l = length(v); v *= min(1., .03 / max(l, 1e-5)); if (l > .0006) { float n = 1., j = h(gl_FragCoord.xy) - .5; for (int i = 0; i < 8; i++) { vec2 p = clamp(u + v * ((float(i) + .5 + j) / 8. - .5), 0., 1.); float w = 1. - mine(at(p)); c += texture2D(t, p).rgb * w; n += w; } c /= n; } } }
     #endif
+        if (vol > 0.) { float L = length(at(u)), n = 1e-7; vec3 a = vec3(0.); vec2 g = u * vpx - .5, i0 = floor(g), fr = g - i0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1); vec4 q = textureLod(tV, (i0 + o + .5) / vpx, 0.); float w = mix(1. - fr.x, fr.x, o.x) * mix(1. - fr.y, fr.y, o.y) * exp(-abs(q.a - min(L, 4000.)) / (.3 + L * .06)) + 1e-4; a += q.rgb * w; n += w; } c += a / n; } // light in the air, brought up to full size without crossing edges
         c += texture2D(tB, u).rgb * glow; vec2 e = u - .5; c *= 1. - edge * smoothstep(.12, .62, dot(e, e) * 1.25);
         gl_FragColor = vec4(max(c, 0.), 1.);
         #include <tonemapping_fragment>
@@ -43,10 +60,10 @@
   function fit() {
     renderer.getDrawingBufferSize(size); const w = size.x, h = size.y; if (rt && rt.width === w && rt.height === h) return; free();
     rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: window.MOBILE ? 2 : 4 }); rt.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType);
-    for (let i = 0; i < LEVELS; i++) mips.push(new T.WebGLRenderTarget(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1), { type: T.HalfFloatType, depthBuffer: false }));
+    for (let i = 0; i < LEVELS; i++) mips.push(new T.WebGLRenderTarget(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1), { type: T.HalfFloatType, depthBuffer: false })); const q = X.level > 1 ? 3 : 4; for (let i = 0; i < 2; i++) fog.push(new T.WebGLRenderTarget(Math.ceil(w / q), Math.ceil(h / q), { type: T.HalfFloatType, depthBuffer: false }));
   }
-  function free() { if (!rt) return; rt.depthTexture.dispose(); rt.dispose(); for (const m of mips) m.dispose(); rt = null; mips = []; seen = null; }
-  X.set = function (l) { X.level = can ? l : 0; window.Rain.mirror = X.level > 0; window.Rain.size = X.level > 1 ? .5 : .32; const b = X.level === 2; if (!!last.defines.BLUR !== b) { if (b) last.defines.BLUR = 1; else delete last.defines.BLUR; last.needsUpdate = true; } if (!X.level) free(); };
+  function free() { if (!rt) return; rt.depthTexture.dispose(); rt.dispose(); for (const m of mips.concat(fog)) m.dispose(); rt = null; mips = []; fog = []; seen = null; }
+  X.set = function (l) { X.level = can ? l : 0; window.Rain.mirror = X.level > 0; window.Rain.size = X.level > 1 ? .5 : .32; const b = X.level === 2; if (!!last.defines.BLUR !== b) { if (b) last.defines.BLUR = 1; else delete last.defines.BLUR; last.needsUpdate = true; } const st = X.level === 2 ? 18 : 10; if (air.defines.STEPS !== st) { air.defines.STEPS = st; air.needsUpdate = true; free(); } if (!X.level) free(); };
   X.lower = function () { if (X.chosen >= 0 || X.level === 0) return false; X.set(X.level - 1); return true; }; // only when the player has not picked a level
   X.choose = function (q) { X.chosen = q; X.set(q < 0 ? window.MOBILE ? 0 : 2 : q); }; // -1: automatic
   function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
@@ -58,6 +75,22 @@
     X.warmed = { programs: renderer.info.programs.length - before, ms: Math.round(t1 - t0), textures: done.size, textureMs: Math.round(performance.now() - t1) };
   };
 
+  // How much light the air holds. sun: per metre in sunlight; lamp and beam: per metre in the light of a lamp
+  const AIR = { day: { sun: .0016, lamp: 0, beam: 0 }, evening: { sun: .008, lamp: .0008, beam: .02, cone: .03 }, night: { sun: 0, lamp: .0012, beam: .024, cone: .048 } }; X.air = AIR; X.volume = true;
+  let pick = [], pt = 0; // the nearest lamps, looked up every few frames; those at the edge of the choice fade, so none pops in
+  function nearLamps(p) {
+    const a = A.lampAt, P = a.position.array, C = a.color.array, v = air.uniforms, D = i => Math.hypot(P[i * 3] - p.x, P[i * 3 + 1] - p.y, P[i * 3 + 2] - p.z);
+    if (--pt <= 0) { pt = 8; const l = []; for (let i = 0; i < A.lampCount; i++) if (Math.abs(P[i * 3] - p.x) < 100 && Math.abs(P[i * 3 + 2] - p.z) < 100) l.push([D(i), i]); l.sort((x, y) => x[0] - y[0]); pick = l.slice(0, LAMPS).map(x => x[1]); pick.edge = l.length > LAMPS ? Math.min(100, l[LAMPS][0]) : 100; }
+    for (let k = 0; k < LAMPS; k++) { const i = pick[k], q = v.lc.value[k]; if (i === undefined) { q.w = 0; continue; } const big = a.size.array[i] > 2; v.lp.value[k].set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], big ? 10 : 5); q.set(C[i * 3], C[i * 3 + 1], C[i * 3 + 2], (big ? 1 : .4) * Math.min(1, Math.max(0, (pick.edge - D(i)) / (pick.edge * .3)))); }
+  }
+  function volume(p, car, n) {
+    const k = AIR[A.time], v = air.uniforms, wet = !!A.wet, sm = A.sun.shadow.map, sun = !wet && k.sun > 0 && sm ? k.sun : 0, dark = A.night > 0; n.vol.value = X.volume && (sun || dark) ? 1 : 0; if (!n.vol.value) return;
+    v.tD.value = rt.depthTexture; v.inv.value.copy(n.inv.value); v.eye.value.copy(p); v.eyeY.value = p.y; v.base.value = car.y; v.sm.value = sm && sm.texture; v.smM.value.copy(A.sun.shadow.matrix); v.sun.value.copy(A.sun.position).sub(A.sun.target.position).normalize(); const c = A.sun.color, s = sun * A.sun.intensity; v.sunC.value.set(c.r * s, c.g * s, c.b * s);
+    const m = wet ? 1.6 : 1; v.lampC.value = dark ? (k.lamp || .0004) * m : 0; v.beamC.value = dark ? (k.beam || .008) * m : 0; v.coneC.value = dark ? (k.cone || .006) * m : 0; if (dark) nearLamps(p); const c0 = A.u.nCar.value, d0 = A.u.nDir.value; v.hp.value[0].set(c0.x, c0.y, c0.z, c0.w); v.hd.value[0].set(d0.x, d0.y, 0, 0); const near = A.beams.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < BEAMS; i++) { const b = dark && window.Traffic.level ? near[i - 1] : null; if (b) { v.hp.value[i].set(b[1], b[2], b[3], b[6] * Math.min(1, (80 - b[0]) / 20)); v.hd.value[i].set(b[4], b[5], 0, 0); } else v.hp.value[i].w = 0; }
+    run(air, null, fog[0]); run(soft, fog[0], fog[1]); n.tV.value = fog[1].texture; n.vpx.value.set(fog[1].width, fog[1].height);
+  }
+
   const now = new T.Matrix4(), turn = new T.Matrix4();
   X.draw = function (camera, car, dt) {
     if (!X.level) { renderer.render(scene, camera); X.calls = renderer.info.render.calls; return; }
@@ -65,8 +98,9 @@
     const k = LOOK[A.time], n = last.uniforms, clear = renderer.autoClear; renderer.autoClear = false; first.uniforms.from.value = A.wet && A.time === 'day' ? 1.3 : k.from;
     run(first, rt, mips[0]); for (let i = 1; i < LEVELS; i++) run(down, mips[i - 1], mips[i]); for (let i = LEVELS - 1; i > 0; i--) run(up, mips[i], mips[i - 1]);
     n.t.value = rt.texture; n.tB.value = mips[0].texture; n.glow.value = k.glow; n.cool.value.set(...k.cool); n.warm.value.set(...k.warm); n.sat.value = k.sat * (A.wet ? .94 : 1); n.con.value = k.con; n.edge.value = k.edge; n.seed.value = (n.seed.value + 5.588) % 64;
+    { const p = camera.position; turn.copy(camera.matrixWorldInverse).setPosition(0, 0, 0); now.multiplyMatrices(camera.projectionMatrix, turn); n.tD.value = rt.depthTexture; n.inv.value.copy(now).invert(); n.eyeY.value = p.y; volume(p, car, n); }
     if (X.level === 2) { // where each point was on screen a moment ago, for a shutter open 1/80 s
-      const p = camera.position; turn.copy(camera.matrixWorldInverse).setPosition(0, 0, 0); now.multiplyMatrices(camera.projectionMatrix, turn); n.tD.value = rt.depthTexture; n.inv.value.copy(now).invert(); n.eyeY.value = p.y; n.car.value.set(car.x - p.x, car.y - p.y, car.z - p.z, car.yaw);
+      const p = camera.position; n.car.value.set(car.x - p.x, car.y - p.y, car.z - p.z, car.yaw);
       const far = !seen || seen.p.distanceTo(p) > 6; n.amount.value = far || dt <= 0 ? 0 : Math.min(1.5, .0125 / dt); if (!far) { n.was.value.copy(seen.m); n.move.value.subVectors(p, seen.p); } seen = seen || { m: new T.Matrix4(), p: new T.Vector3() }; seen.m.copy(now); seen.p.copy(p); X.blur = n.amount.value;
     }
     run(last, null, null); renderer.autoClear = clear;
