@@ -1,0 +1,13 @@
+// Pictures of the water: lake bank by day, evening and rain, a puddle from near by, raindrops on the camera. The sheet ends up in window.PIC and on screen.
+(async () => { const g = Game, o = []; Traffic.setLevel(0); Air.setTime('day'); Air.setWet(0); Effects.choose(window.WATER_LEVEL === undefined ? 2 : WATER_LEVEL);
+  const c = document.createElement('canvas'); c.width = 1920; c.height = 1620; const s = c.getContext('2d'); let n = 0;
+  const free = (p, q) => { const old = g.camera.lookAt, cam = g.camera; cam.lookAt = function () { cam.position.set(...p); old.call(cam, new THREE.Vector3(...q)); }; const l = Rain.lens; Rain.lens = 0; for (let i = 0; i < 8; i++) { Air.u.nTime.value += .05; g.draw(.05); } cam.lookAt = old; Rain.lens = l; };
+  const snap = t => { s.drawImage(g.renderer.domElement, (n % 2) * 960, (n / 2 | 0) * 540, 960, 540); s.fillStyle = '#fff'; s.font = '22px sans-serif'; s.fillText(t, (n % 2) * 960 + 14, (n / 2 | 0) * 540 + 30); n++; };
+  g.car.place(-278, -1137, -2, -2); free([-277, 2.2, -1136], [-284, 0, -1143]); snap('lake, bank, day'); free([-281, 5, -1140], [-292, 0, -1151]); snap('lake, from above');
+  Air.setTime('evening'); free([-277, 2.2, -1136], [-284, 0, -1143]); snap('lake, evening');
+  Air.setTime('day'); Air.setWet(1); free([-277, 2.2, -1136], [-284, 0, -1143]); snap('lake, rain');
+  let best = null; for (const r of World.roads) if (r.rank >= 3 && !r.bridge && !r.tunnel && r.name) for (const p of r.pts) if (Particles.puddle(p[0], p[1]) && Particles.puddle(p[0] + 1.5, p[1]) && Particles.puddle(p[0] - 1.5, p[1]) && Particles.puddle(p[0], p[1] + 1.5) && !World.util.roadGrid.at(p[0], p[1]).some(s => s.r.bridge) && !World.buildings.some(b => Math.hypot(b.cx - p[0], b.cz - p[1]) < 45)) { const d = Math.hypot(p[0] + 355, p[1] + 480); if (!best || d < best[0]) best = [d, p[0], p[1]]; }
+  g.car.place(best[1] + 9, best[2] + 9, 1, 0); free([best[1] + 2.5, 2.2, best[2] + 3.5], [best[1], 0, best[2]]); snap('puddle');
+  SC.hitec(); g.setView(0); g.snap(); for (let i = 0; i < 40; i++) { g.advance(.05); } for (let i = 0; i < 6; i++) g.draw(.05); snap('drops on the camera');
+  window.PIC = c.toDataURL('image/jpeg', .9); const im = document.createElement('img'); im.src = PIC; im.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:99;background:#000'; document.body.append(im); await new Promise(r => setTimeout(r, 400));
+  return 'gl error ' + g.renderer.getContext().getError() + ', puddle at ' + best.map(Math.round); })()

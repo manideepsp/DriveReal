@@ -1,7 +1,7 @@
 // Rain: falling drops, splashes, umbrellas, and the mirror picture the puddles show.
 (function () {
   'use strict';
-  const T = THREE, A = window.Air, X = window.Rain = { mirror: !window.MOBILE, group: new T.Group() }, U = A.u, fract = v => v - Math.floor(v);
+  const T = THREE, A = window.Air, X = window.Rain = { mirror: !window.MOBILE, lens: 1, cover: 0, group: new T.Group() }, U = A.u, fract = v => v - Math.floor(v);
   const u = { t: U.nTime, cam: { value: new T.Vector3() }, go: { value: new T.Vector3() }, tone: { value: A.tone }, cover: { value: 0 }, ground: { value: 0 }, scale: { value: 500 } };
   let drops, splash, umb, rt, mcam, renderer, scene, cover = 0, ct = 0, turn = 0;
 
@@ -24,7 +24,7 @@
   X.step = function (dt, car) {
     if (!A.wet) return;
     if ((ct -= dt) <= 0) { ct = .2; const c = u.cam.value; let up = false; for (const s of window.World.util.roadGrid.at(c.x, c.z)) if (s.r.bridge) { const n = window.World.nearest(s, c.x, c.z), h = s.ah + (s.bh - s.ah) * n.t; if (n.d < s.hw && h > c.y + 1) up = true; } for (const S of window.Metro.stations) { const l = S.loc(c.x, c.z); if (Math.abs(l[0]) < S.HL && Math.abs(l[1]) < 9) up = true; } X.sheltered = up; }
-    cover += ((X.sheltered ? 1 : 0) - cover) * Math.min(1, dt * 4); u.cover.value = cover;
+    cover += ((X.sheltered ? 1 : 0) - cover) * Math.min(1, dt * 4); X.cover = u.cover.value = cover;
   };
   const o = new T.Object3D(), k = new T.Color();
   X.draw = function (camera, car) { // once a frame, before the scene is drawn

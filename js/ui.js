@@ -36,6 +36,7 @@
   const SET = [
     { id: 'time', name: 'Time of day', of: [['day', 'Day'], ['evening', 'Evening'], ['night', 'Night']], get: () => Air.time, set: v => Air.setTime(v) },
     { id: 'rain', name: 'Weather', of: [[0, 'Clear'], [1, 'Rain']], get: () => Air.wet, set: v => Air.setWet(v) },
+    { id: 'lens', name: 'Raindrops on the camera', of: [[0, 'Off'], [1, 'On']], get: () => Rain.lens, set: v => { Rain.lens = v; } },
     { id: 'traffic', name: 'Traffic', of: [[0, 'Off'], [1, 'Light'], [2, 'Heavy']], get: () => Traffic.level, set: v => Traffic.setLevel(v) },
     { id: 'quality', name: 'Picture quality', of: [[-1, 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']], get: () => Effects.chosen, set: v => Game.setQuality(v) },
     { id: 'limit', name: 'Frame rate limit', of: [[60, '60'], [0, 'None']], get: () => Game.limit, set: v => { Game.limit = v; } },

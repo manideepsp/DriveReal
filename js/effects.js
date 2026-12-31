@@ -50,11 +50,17 @@
     // The eye: average brightness of the picture (r, as a logarithm) and the exposure that follows from it (g), in one pixel that moves slowly to its new value
     eye = pass({ t: { value: null }, tO: { value: null }, k: { value: 1 }, key: { value: .2 }, give: { value: new T.Vector2(1, 1) }, sh: { value: 0 } }, 'uniform sampler2D t, tO; uniform float k, key, sh; uniform vec2 give; varying vec2 u; void main(){ float s = 0., n = 0.; for (int y = 0; y < 12; y++) for (int x = 0; x < 16; x++) { vec2 p = (vec2(x, y) + .5 + .4 * vec2(sin(sh + float(y)), cos(sh + float(x)))) / vec2(16., 12.); float w = 1.2 - length(p - vec2(.5, .45)); s += log(clamp(dot(texture2D(t, p).rgb, vec3(.2126, .7152, .0722)), .004, 4.)) * w; n += w; } s /= n; float o = texture2D(tO, vec2(.5)).r; if (k < 1.) s = mix(o, s, k); gl_FragColor = vec4(s, clamp(pow(key / exp(s), .4), give.x, give.y), 0., 1.); }');
     { const o = { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }; if (!r.extensions.has('EXT_color_buffer_float')) o.type = T.HalfFloatType; seenLight = [new T.WebGLRenderTarget(1, 1, o), new T.WebGLRenderTarget(1, 1, o)]; }
-    last = pass({ tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, tE: { value: null }, white: { value: new T.Vector3() }, dark: { value: new T.Vector3() }, light: { value: new T.Vector3() }, expo: { value: 1 }, leaf: { value: 0 }, grain: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, eyeY: { value: 1 }, amount: { value: 0 }, tM: { value: null }, tN: { value: null }, res: { value: new T.Vector2() }, tpx: { value: new T.Vector2() } }, `
-      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 white, dark, light; uniform float expo, leaf, grain; uniform sampler2D tE; uniform mat4 inv; uniform vec2 res, tpx; uniform sampler2D tM, tN; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol;
+    last = pass({ drops: { value: 0 }, time: A.u.nTime, tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, tE: { value: null }, white: { value: new T.Vector3() }, dark: { value: new T.Vector3() }, light: { value: new T.Vector3() }, expo: { value: 1 }, leaf: { value: 0 }, grain: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, eyeY: { value: 1 }, amount: { value: 0 }, tM: { value: null }, tN: { value: null }, res: { value: new T.Vector2() }, tpx: { value: new T.Vector2() } }, `
+      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 white, dark, light; uniform float expo, leaf, grain; uniform sampler2D tE; uniform mat4 inv; uniform vec2 res, tpx; uniform sampler2D tM, tN; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol, drops, time;
       ${AT}
+      // raindrops on the camera: each shows the view behind it upside down, as a small ball of water does. xy: how far to look aside, z: shine at the rim
+      vec4 hs(vec3 p){ vec4 q = fract(vec4(p.xyx, p.z) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
+      vec3 lens(float n, float seed, float share){ vec2 g = vec2(u.x * res.x / res.y, u.y) * n, i = floor(g); float a = hs(vec3(i, seed)).x, tt = time * (.1 + .12 * a) + a * 9., l = fract(tt); vec4 r = hs(vec3(i, seed + 3. + floor(tt))); if (r.x > share * drops) return vec3(0.);
+        vec2 d = g - i - .5 - (r.yz - .5) * .46; d.y += l * l * .2 * r.w; d.x += sin(d.y * 9. + a * 6.) * .012; d.y *= .84; float R = (.09 + .15 * r.w) * smoothstep(0., .03, l) * (1. - l * l * l); vec2 q = d / max(R, 1e-3); float e = length(q), m = 1. - smoothstep(.78, 1., e); return vec3(-q * (.35 + .65 * e * e) * m * vec2(res.y / res.x, 1.) * R / n * 3.4, m * (q.y * .22 * e - .3 * smoothstep(.6, 1., e))); }
       float h(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
-      void main(){ vec3 c = texture2D(t, u).rgb;
+      void main(){ vec3 ln = drops > 0. ? lens(6., 1., .34) + lens(13., 5., .3) + lens(27., 9., .22) : vec3(0.); vec2 seenAt = clamp(u + ln.xy, 0., 1.);
+      #define u seenAt
+        vec3 c = texture2D(t, u).rgb;
     #ifdef BLUR
         // sm: speeds and distance at this point; tN: the largest speed near here. Lengths are in pixels, half of the smear lies on each side
         if (amount > 0.) { float j = h(gl_FragCoord.xy) - .5; vec2 vn = texture2D(tN, u + (h(gl_FragCoord.yx + 7.) - .5) * tpx * .6).xy; if (length(vn * res) > 1.2) { vec4 X = texture2D(tM, u); float lx = max(length(X.xy * res) * .5, .4), n = 1. / lx; c *= n;
@@ -62,7 +68,7 @@
             float w = front * clamp(1. - d / ly, 0., 1.) + back * clamp(1. - d / lx, 0., 1.) + (1. - smoothstep(.95 * lx, 1.05 * lx, d)) * (1. - smoothstep(.95 * ly, 1.05 * ly, d)) * 2.; c += texture2D(t, p).rgb * w; n += w; } c /= n; } }
     #endif
         if (vol > 0.) { float L = length(at(u)), n = 1e-7; vec3 a = vec3(0.); vec2 g = u * vpx - .5, i0 = floor(g), fr = g - i0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1); vec4 q = textureLod(tV, (i0 + o + .5) / vpx, 0.); float w = mix(1. - fr.x, fr.x, o.x) * mix(1. - fr.y, fr.y, o.y) * exp(-abs(q.a - min(L, 4000.)) / (.3 + L * .06)) + 1e-4; a += q.rgb * w; n += w; } c += a / n; } // light in the air, brought up to full size without crossing edges
-        c += texture2D(tB, u).rgb * glow; vec2 e = u - .5; c *= 1. - edge * smoothstep(.12, .62, dot(e, e) * 1.25);
+        c += texture2D(tB, u).rgb * glow; vec2 e = u - .5; c *= (1. - edge * smoothstep(.12, .62, dot(e, e) * 1.25)) * (1. + ln.z);
         vec3 v = c * white; float leafy = clamp((v.g - max(v.r, v.b)) / max(v.g, .001), 0., 1.) * leaf; v = vec3(v.r + v.g * leafy * .34, v.g * (1. - leafy * .2), v.b + v.g * leafy * .1);
         gl_FragColor = vec4(max(v, 0.) * expo * texture2D(tE, vec2(.5)).g, 1.);
         #include <tonemapping_fragment>
@@ -134,6 +140,6 @@
       const p = camera.position;
       const far = !seen || seen.p.distanceTo(p) > 6; n.amount.value = far || dt <= 0 ? 0 : Math.min(1.5, .0125 / dt); if (n.amount.value > 0) speeds(p, car, dt, n); seen = seen || { m: new T.Matrix4(), p: new T.Vector3(), c: new T.Vector3() }; seen.m.copy(now); seen.p.copy(p); seen.c.copy(car); X.blur = n.amount.value;
     }
-    run(last, null, null); renderer.autoClear = clear;
+    n.drops.value = A.wet ? window.Rain.lens * (1 - window.Rain.cover) : 0; n.res.value.set(rt.width, rt.height); run(last, null, null); renderer.autoClear = clear;
   };
 })();

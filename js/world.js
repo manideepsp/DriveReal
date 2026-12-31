@@ -514,16 +514,24 @@
 
   // ------------------------------------------------------------------ parks, lakes
   const parks = [], keepOut = []; // keepOut: discs where nothing is planted
+  function shoreMap(E) { // a picture from above that holds the distance to the nearest bank, up to 16 m: the water shader makes the depth from it
+    if (!E.length) return; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const s of E) { x0 = Math.min(x0, s.ax, s.bx); x1 = Math.max(x1, s.ax, s.bx); z0 = Math.min(z0, s.az, s.bz); z1 = Math.max(z1, s.az, s.bz); }
+    const N = window.MOBILE ? 1024 : 2048, R = 16, size = Math.max(x1 - x0, z1 - z0) + 2, q = size / N, a = new Uint8Array(N * N).fill(255);
+    for (const s of E) { const n = Math.ceil(Math.hypot(s.bx - s.ax, s.bz - s.az) / 24) || 1, dx = (s.bx - s.ax) / n, dz = (s.bz - s.az) / n, l2 = dx * dx + dz * dz || 1;
+      for (let k = 0; k < n; k++) { const ax = s.ax + dx * k, az = s.az + dz * k, i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - R - x0) / q)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, ax + dx) + R - x0) / q)), j0 = Math.max(0, Math.floor((Math.min(az, az + dz) - R - z0) / q)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, az + dz) + R - z0) / q));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = x0 + (i + .5) * q - ax, pz = z0 + (j + .5) * q - az, t = clamp((px * dx + pz * dz) / l2, 0, 1), d = Math.hypot(px - dx * t, pz - dz * t) / R * 255; if (d < a[j * N + i]) a[j * N + i] = d; } } }
+    const t = new T.DataTexture(a, N, N, T.RedFormat); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; window.Air.u.nShore.value = t; window.Air.u.nShoreBox.value.set(x0, z0, 1 / size, R);
+  }
   function meshAreas(M) {
-    const land = new Geo(), water = new Geo();
+    const land = new Geo(), water = new Geo(), banks = [];
     const C = { grass: col('#7f9a55'), wood: col('#5f7d43'), scrub: col('#8b8f58'), pitch: col('#b08a5a'), water: col('#3d5a5c') };
     for (const [kind, name, ring, ...holes] of D.areas) {
       const o = toRing(ring, true), hs = holes.map(h => toRing(h, false)); if (o.length < 3) continue;
       fill(kind === 'water' ? water : land, o, hs, 0, .05, C[kind]);
       parks.push({ kind, name, o });
-      if (kind === 'water') for (const q of [o, ...hs]) q.forEach((a, i) => { const b = q[(i + 1) % q.length]; solid(a[0], a[1], b[0], b[1], -1, 1.5, 'water'); });
+      if (kind === 'water') for (const q of [o, ...hs]) q.forEach((a, i) => { const b = q[(i + 1) % q.length]; banks.push(solid(a[0], a[1], b[0], b[1], -1, 1.5, 'water')); });
     }
-    W.group.add(land.mesh(M.area, 110), water.mesh(M.water, 112));
+    W.group.add(land.mesh(M.area, 110), water.mesh(M.water, 112)); shoreMap(banks);
     // ground, tinted by low-frequency noise so the texture repeat is not obvious
     const g = new T.PlaneGeometry(9000, 9000, 150, 150); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, uv = g.attributes.uv, cs = []; const a = col('#c2b08a'), b = col('#a3a275');

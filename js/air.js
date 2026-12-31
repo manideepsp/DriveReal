@@ -4,7 +4,7 @@
   'use strict';
   const T = THREE, X = window.Air = { tick: 0, time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
-  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 } };
+  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 }, nShore: { value: white }, nShoreBox: { value: new T.Vector4(0, 0, 1, 16) } };
 
   // ------------------------------------------------------------------ what every lit material learns
   const C = T.ShaderChunk; if (window.LITE) C.common = '#define L_NOISE\n#define L_SHADOW\n#define L_ENV\n' + C.common;
@@ -14,6 +14,9 @@
 #ifdef STANDARD
   varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk, nMirY;
   uniform sampler2D nNoise;
+#ifdef AIR_WATER
+  uniform sampler2D nShore; uniform vec4 nShoreBox;
+#endif
   float ah(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float ae(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); } // exact: puddles must match particles.js
 #ifdef L_NOISE
@@ -22,6 +25,10 @@
   float an(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); }
 #endif
   vec2 rings(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float r = ah(i), t = fract(nTime * 1.3 + r); vec2 o = vec2(ah(i + 3.7), ah(i + 8.3)) * .5 - .25; f -= o; float d = length(f), w = sin((d - t * .42) * 44.) * smoothstep(.07, .0, abs(d - t * .42)) * (1. - t); return d > .001 ? f / d * w : vec2(0.); } // raindrop rings spreading on water
+#ifdef AIR_WATER
+  float bed(vec2 p){ float d = texture2D(nShore, (p - nShoreBox.xy) * nShoreBox.z).r * nShoreBox.w; return .06 + 2.8 * (1. - exp(-d * .13)) + (an(p * .5) - .5) * .5 * smoothstep(.5, 5., d); } // depth of the lake
+  float web(vec2 p){ vec2 q = p + vec2(an(p * .7 + nTime * .23), an(p * .7 + 9. - nTime * .19)) * 1.5; float a = 1. - abs(an(q * 1.3 + nTime * .17) * 2. - 1.), b = 1. - abs(an(q * 1.9 + 17. - nTime * .21) * 2. - 1.); a *= b; return a * a * a; } // light gathered by the waves, in moving lines
+#endif
   // a room seen through a lit pane: p is the place on the pane, d the view direction in room lengths with z going in, r a number of its own
   vec3 room(vec2 p, vec3 d, float r, float office, vec3 lc){
     d = mix(d, vec3(.001), vec3(lessThan(abs(d), vec3(.001)))); vec3 t = (step(0., d) - vec3(p, 0.)) / d; float m = min(t.x, min(t.y, t.z)); vec3 h = vec3(p, 0.) + d * m, wall = mix(vec3(.92, .84, .7), mix(vec3(.6, .74, .7), vec3(.78, .66, .62), step(.5, fract(r * 17.))), step(.45, fract(r * 7.3))) * (1. - .25 * office), c; float lamp = 0.;
@@ -74,9 +81,18 @@
   { const n = 256, a = new Uint8Array(n * n * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 255; const q = U.nNoise = { value: new T.DataTexture(a, n, n) }; q.value.wrapS = q.value.wrapT = T.RepeatWrapping; q.value.magFilter = T.LinearFilter; q.value.minFilter = T.LinearMipmapLinearFilter; q.value.generateMipmaps = true; q.value.needsUpdate = true; }
   C.emissivemap_fragment += `
 #ifdef STANDARD
-  vec3 nN = inverseTransformDirection(normal, viewMatrix); float pud = 0.; vec2 rip = vec2(0.);
+  vec3 nN = inverseTransformDirection(normal, viewMatrix); float pud = 0.; vec2 rip = vec2(0.), bent = vec2(0.); vec3 murk = vec3(1.);
+  #ifdef AIR_GROUND
+  if (nWet > 0.) { // puddles: the ground is seen through the water, bent by its surface and by every ring on it. Drawn deeper than real puddles, or nobody would notice
+    float pf = ae(vNW.xz * .085) * .62 + ae(vNW.xz * .37 + 5.) * .38, far = 1. / (1. + length(vViewPosition) * .07); pud = smoothstep(.53, .6, pf) * AIR_GROUND; rip = (rings(vNW.xz * 1.7) + rings(vNW.xz * 2.6 + 4.3)) * .16 * far;
+    float dp = smoothstep(.53, .72, pf) * .2 * AIR_GROUND; vec3 rf = refract(normalize(vNW - cameraPosition), normalize(vec3(rip.x * 3., 1., rip.y * 3.)), .75); bent = rf.xz / max(-rf.y, .3) * dp; murk = exp(-vec3(4.2, 4.6, 5.6) * dp) * (1. + 2.4 * (rip.x + rip.y) * pud);
+    #ifdef USE_MAP
+    { vec2 ax = dFdx(vNW.xz), ay = dFdy(vNW.xz), ux = dFdx(vMapUv), uy = dFdy(vMapUv); float dt = ax.x * ay.y - ax.y * ay.x; if (abs(dt) > 1e-12 && pud > 0.) { vec2 k = vec2(bent.x * ay.y - bent.y * ay.x, bent.y * ax.x - bent.x * ax.y) / dt; diffuseColor.rgb *= clamp(textureGrad(map, vMapUv + ux * k.x + uy * k.y, ux, uy).rgb / max(sampledDiffuseColor.rgb, vec3(.02)), .3, 3.); } }
+    #endif
+  }
+  #endif
   #ifdef AIR_SURF
-  { vec2 w = vNW.xz; float big = an(w * .043 + 3.), mid = an(w * .29 + 11.);
+  { vec2 w = vNW.xz + bent; float big = an(w * .043 + 3.), mid = an(w * .29 + 11.);
   #if AIR_SURF == 1 // asphalt: slow change of tone, tarred repairs with a seam, stains
     float fine = an(w * 2.1), wear = an(vec2(w.x * .9 + w.y * .4, w.y * .9 - w.x * .4) * .8); vec2 pq = mat2(.94, .34, -.34, .94) * w * vec2(.13, .21), pi = floor(pq), pf = fract(pq); float ph = ah(pi + 2.3);
     vec2 pe = min(pf - ah(pi + 4.) * .3, .92 - ah(pi + 7.) * .3 - pf); float edge = min(pe.x / .13, pe.y / .21), patch_ = step(.88, ph) * smoothstep(0., .03, edge), seam = step(.88, ph) * smoothstep(-.06, 0., edge) * (1. - smoothstep(.0, .09, edge));
@@ -89,7 +105,14 @@
     diffuseColor.rgb *= (.88 + .24 * an(vec2(al * .16, vNW.y * .2) + big)) * mix(vec3(1.), vec3(.5, .46, .39), gr); roughnessFactor = min(1., roughnessFactor + gr * .2);
   #elif AIR_SURF == 5 // lake: small waves in two sets, calmer patches between them
     vec2 wv = vec2(0.); float amp = (.35 + .9 * big) * .09 / (1. + length(vViewPosition) * .006); for (int i = 0; i < 4; i++) { float fi = float(i), an0 = .6 + fi * 1.9; vec2 dr = vec2(cos(an0), sin(an0)); float fq = .55 + fi * .83; wv += dr * cos(dot(w, dr) * fq + nTime * (.9 + fi * .35) + 5. * an(w * .12 + fi * 4.)) * amp; } wv += (vec2(an(w * 2.3 + nTime * .5), an(w * 2.3 + 9. - nTime * .4)) - .5) * amp * 1.6;
-    normal = normalize((viewMatrix * vec4(wv.x, 1., wv.y, 0.)).xyz); diffuseColor.rgb *= .75 + .4 * mid;
+    if (nWet > 0.) wv += (rings(w * 1.7) + rings(w * 2.6 + 4.3)) * .2 / (1. + length(vViewPosition) * .07);
+    // the line of sight bends at the surface and runs on to the bed; the longer its way through the water, the more of the bed is lost in green
+    vec3 wn = normalize(vec3(wv.x, 1., wv.y)), vd = normalize(vNW - cameraPosition), up_ = reflect(vd, wn); if (up_.y < .04) { up_.y = .04; wn = normalize(normalize(up_) - vd); } // no wave mirrors what lies below the horizon
+    normal = normalize((viewMatrix * vec4(wn, 0.)).xyz); diffuseColor.rgb *= .75 + .4 * mid; vec3 rf = refract(vd, wn, .75); rf.y = min(rf.y, -.25); vec2 bp = w; float dp = bed(w); for (int i = 0; i < 2; i++) { bp = w - rf.xz / rf.y * dp; dp = bed(bp); }
+    vec3 clear = exp(-vec3(.6, .46, .72) * dp * (1. - 1. / rf.y)); if (clear.g > .02) {
+      float st = an(bp * 2.7), weed = smoothstep(.55, .7, an(bp * .33 + 4.) * .7 + an(bp * 1.9) * .3) * smoothstep(.25, .9, dp); vec3 sand = mix(vec3(.3, .235, .145), vec3(.42, .35, .23), an(bp * .8 + 2.)) * (.75 + .5 * an(bp * 7.)); sand = mix(sand, vec3(.2, .19, .165) * (.6 + st), smoothstep(.66, .74, st)); sand = mix(sand, vec3(.055, .1, .03) * (.6 + .8 * an(bp * 5.)), weed);
+      sand *= 1. + web(bp) * 2.4 * smoothstep(.1, .7, dp) * (1. - nNight) * (1. - nWet) / (1. + length(vViewPosition) * .02); diffuseColor.rgb = mix(diffuseColor.rgb, sand, clear); }
+    diffuseColor.rgb *= 1. - .9 * pow(1. - clamp(-dot(vd, wn), 0., 1.), 5.);
   #else
     diffuseColor.rgb *= .84 + .2 * big + .16 * mid - .12 * smoothstep(.62, .85, an(w * 1.7) * .6 + mid * .4);
   #endif
@@ -97,9 +120,8 @@
   #endif
   if (nWet > 0.) { float up = smoothstep(.5, .95, nN.y);
   #ifdef AIR_GROUND
-    pud = smoothstep(.53, .6, ae(vNW.xz * .085) * .62 + ae(vNW.xz * .37 + 5.) * .38) * AIR_GROUND; float far = 1. / (1. + length(vViewPosition) * .07);
-    rip = (rings(vNW.xz * 1.7) + rings(vNW.xz * 2.6 + 4.3)) * .16 * far; vec3 level = normalize((viewMatrix * vec4(rip.x, 1., rip.y, 0.)).xyz); normal = normalize(mix(normal, level, max(pud, .5)));
-    roughnessFactor = mix(clamp(roughnessFactor * .42, .2, .5), .03, pud); diffuseColor.rgb *= mix(.6, .36, pud);
+    vec3 level = normalize((viewMatrix * vec4(rip.x, 1., rip.y, 0.)).xyz); normal = normalize(mix(normal, level, max(pud, .5)));
+    roughnessFactor = mix(clamp(roughnessFactor * .42, .2, .5), .03, pud); diffuseColor.rgb *= mix(vec3(.6), .62 * murk, pud);
   #else
     diffuseColor.rgb *= 1. - .22 * nWet;
   #ifndef AIR_LEAF
