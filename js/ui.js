@@ -2,13 +2,13 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement, KEY = 'hitec-drive';
-  const X = window.UI = { stack: ['title'], ready: false, saving: true }; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* private window */ }
+  const X = window.UI = { stack: ['title'], ready: false, saving: true }; const P = window.Platform, saved = P.load(KEY) || {};
   const turned = matchMedia('(orientation: portrait)');
   Object.defineProperties(X, { playing: { get: () => X.ready && !X.stack.length && !X.blocked }, title: { get: () => X.stack[0] === 'title' }, blocked: { get: () => window.MOBILE && turned.matches } });
 
   function show(focus = true) {
     const top = X.stack[X.stack.length - 1]; for (const s of $$('.screen')) s.hidden = !X.ready || s.id !== top;
-    document.body.classList.toggle('play', X.ready && !X.stack.length); if (X.stack.length) { window.TouchPad.drop(); for (const k in Game.inp) Game.inp[k] = false; }
+    document.body.classList.toggle('play', X.ready && !X.stack.length); if (X.saving) P.awake(X.ready && !X.stack.length); if (X.stack.length) { window.TouchPad.drop(); for (const k in Game.inp) Game.inp[k] = false; }
     if (top === 'settings') marks(); if (top === 'map') Game.drawMap();
     if (focus && top) { const b = $(top).querySelector('.first, .body button, button'); if (b) b.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
   }
@@ -20,16 +20,16 @@
   X.skip = () => { X.saving = false; X.stack = []; show(); Game.snap(); }; // for the tests: straight to driving, and nothing is remembered
 
   // ---------------------------------------------------------------- full screen; a browser allows it only from a tap or key press
-  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen); let leaving = false, line = Promise.resolve();
+  const isFull = P.isFull, canFull = P.canFull; let leaving = false, line = Promise.resolve();
   const full = (on, any) => (line = line.then(() => change(on, any))); // one after another, so a quick Drive and Exit ends as asked
   async function change(on, any) {
     if (!any && !window.MOBILE) return;
-    try { if (on && !isFull() && canFull) await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); if (!on && isFull()) { leaving = true; await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } } catch (_) { /* refused: play in the window */ }
-    if (on && window.MOBILE) try { await screen.orientation.lock('landscape'); } catch (_) { /* iPhones and computers do not allow it */ }
+    try { if (!on && isFull()) leaving = true; await P.full(on); } catch (_) { /* refused: play in the window */ }
+    if (on && window.MOBILE) await P.landscape();
   }
   X.full = full;
-  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { if (!isFull() && window.MOBILE && !leaving) X.pause(); leaving = false; if (!$('settings').hidden) marks(); });
-  turned.addEventListener('change', () => { if (X.blocked) X.pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && X.saving) X.pause(); });
+  P.onFull(() => { if (!isFull() && window.MOBILE && !leaving) X.pause(); leaving = false; if (!$('settings').hidden) marks(); });
+  turned.addEventListener('change', () => { if (X.blocked) X.pause(); }); P.onHide(hidden => { if (hidden && X.saving) X.pause(); });
 
   // ---------------------------------------------------------------- settings
   const FULL = canFull && !window.MOBILE;
@@ -45,7 +45,7 @@
     { id: 'fps', name: 'Show frame rate', of: [[0, 'Off'], [1, 'On']], get: () => +document.body.classList.contains('fps'), set: v => document.body.classList.toggle('fps', !!v) },
     { id: 'full', name: 'Full screen', skip: !FULL, of: [[0, 'Off'], [1, 'On']], get: () => +isFull(), set: v => full(!!v, true), forget: true }
   ];
-  X.save = () => { if (!X.saving) return; for (const s of SET) if (!s.forget) saved[s.id] = s.get(); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) { /* private window */ } };
+  X.save = () => { if (!X.saving) return; for (const s of SET) if (!s.forget) saved[s.id] = s.get(); P.save(KEY, saved); };
   function marks() { for (const s of SET) for (const b of $$('#set-' + s.id + ' button')) b.setAttribute('aria-pressed', String(s.get()) === b.dataset.v); }
   X.init = function () { // the city is built: fill the menus and put the saved settings back
     const box = $('setrows'); for (const s of SET) { if (s.skip || s.touch && !window.MOBILE) continue; const r = document.createElement('div'), g = document.createElement('div'); r.className = 'row'; r.append(s.name, g); g.className = 'seg'; g.id = 'set-' + s.id; g.setAttribute('role', 'group'); g.setAttribute('aria-label', s.name); for (const [v, t] of s.of) { const b = document.createElement('button'); b.textContent = t; b.dataset.v = v; b.onclick = () => { s.set(v); X.save(); marks(); }; g.append(b); } box.append(r); }
@@ -60,7 +60,7 @@
   // ---------------------------------------------------------------- buttons and keys
   const DO = { play: X.play, pause: X.pause, back: X.back, exit: X.exit, camera: () => Game.press('KeyC'), road: () => { Game.press('KeyR'); X.play(); }, turn: () => full(true) };
   document.addEventListener('click', e => { const b = e.target.closest('[data-do], [data-open]'); if (!b) return; if (b.dataset.open) X.open(b.dataset.open); else DO[b.dataset.do](); });
-  if (window.MOBILE && screen.orientation && screen.orientation.lock && canFull) $('turn').hidden = false;
+  if (window.MOBILE && P.canTurn && canFull) $('turn').hidden = false;
   addEventListener('keydown', e => {
     if (!X.ready || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!X.stack.length) { if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') X.open('pause'); else if (e.code === 'KeyH') X.open('controls'); else if (e.code === 'KeyM') X.open('map'); else if (e.code === 'KeyF') full(!isFull(), true); return; }

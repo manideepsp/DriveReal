@@ -1,0 +1,89 @@
+// The lie of the land. Driving, traffic and collisions are worked out on a flat map; the graphics card then lifts everything it draws by the height of the ground at that spot.
+// Two heights are kept for each spot: the ground, and the deck of a flyover above it. Things higher than about 4.5 m follow the deck, so piers and pylons stretch from the one to the other by themselves.
+// All heights are drawn relative to the ground under the camera, so the camera, the mirror in the puddles and the shaders go on working near height 0.
+(function () {
+  'use strict';
+  const T = THREE, U = {}, X = window.Hills = { on: true, base: 0, stats: {}, u: U }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const flat = new T.DataTexture(new Float32Array(2), 1, 1, T.RGFormat, T.FloatType); flat.needsUpdate = true;
+  U.nHill = { value: flat }; U.nHillBox = { value: new T.Vector4(0, 0, 0, 0) }; U.nHillAt = { value: new T.Vector4(0, 0, 0, 0) }; // box: corner, cells a metre. at: height under the camera, 1 when lifting
+
+  // ------------------------------------------------------------------ every material learns to stand on the ground
+  const smooth = Device.smooth && !/[?&]fetch=1/.test(location.search); // one reading of the height map for each point instead of four
+  X.GLSL = `
+#ifndef HILLS
+#define HILLS
+  uniform highp sampler2D nHill; uniform vec4 nHillBox, nHillAt;
+  float hill(vec3 w){ vec2 n = vec2(textureSize(nHill, 0)), g = clamp((w.xz - nHillBox.xy) * nHillBox.z, vec2(0.), max(n - 1.001, 0.)); ${smooth ? 'vec2 h = textureLod(nHill, (g + .5) / n, 0.).rg;' : 'ivec2 i = ivec2(g); vec2 f = g - vec2(i); ivec2 j = min(i + 1, ivec2(n) - 1); vec2 h = mix(mix(texelFetch(nHill, i, 0).rg, texelFetch(nHill, ivec2(j.x, i.y), 0).rg, f.x), mix(texelFetch(nHill, ivec2(i.x, j.y), 0).rg, texelFetch(nHill, j, 0).rg, f.x), f.y);'} return (mix(h.x, h.y, smoothstep(3.5, 5.5, w.y)) - nHillAt.x) * nHillAt.y; }
+#endif
+`;
+  const C = T.ShaderChunk, plain = C.project_vertex; T.ShaderLib.backgroundCube.vertexShader = T.ShaderLib.backgroundCube.vertexShader.replace('#include <project_vertex>', plain); T.ShaderLib.background.vertexShader = T.ShaderLib.background.vertexShader.replace('#include <project_vertex>', plain);
+  C.logdepthbuf_pars_vertex += X.GLSL;
+  C.project_vertex = plain.replace('mvPosition = modelViewMatrix * mvPosition;', 'float lift = hill((modelMatrix * mvPosition).xyz);\nmvPosition = modelViewMatrix * mvPosition; mvPosition.xyz += viewMatrix[1].xyz * lift;') + `
+#ifdef AIR_PUSH // the layers of the ground lie on one another: each is drawn as if a little further away than the one on top of it
+  { vec4 back = projectionMatrix * vec4(mvPosition.xyz * (1. + AIR_PUSH * .01), 1.); gl_Position.z = back.z / back.w * gl_Position.w; }
+#endif
+`;
+  C.worldpos_vertex = C.worldpos_vertex.replace(/#endif\s*$/, '\tworldPosition.y += lift;\n#endif');
+  C.beginnormal_vertex += `
+#ifdef AIR_PUSH // the light falls on a slope
+  { vec3 q = (modelMatrix * vec4(position, 1.)).xyz; q.y = 0.; float e = 6.; objectNormal = normalize(objectNormal + vec3(hill(q - vec3(e, 0., 0.)) - hill(q + vec3(e, 0., 0.)), 0., hill(q - vec3(0., 0., e)) - hill(q + vec3(0., 0., e))) / (2. * e)); }
+#endif
+`;
+  const know = s => { s.uniforms.nHill = U.nHill; s.uniforms.nHillBox = U.nHillBox; s.uniforms.nHillAt = U.nHillAt; }; T.Material.prototype.onBeforeCompile = know;
+
+  // Culling: the spheres round the objects are lifted as well
+  const old = T.Frustum.prototype.intersectsSphere, ball = new T.Sphere(); T.Frustum.prototype.intersectsSphere = function (s) { if (!U.nHillAt.value.y || s.radius > 2500) return old.call(this, s); ball.center.copy(s.center); const r = Math.min(s.radius, 300); ball.center.y += X.h(s.center.x, s.center.z, s.center.y) - X.base; ball.radius = s.radius + 1 + r * .16; return old.call(this, ball); };
+
+  // ------------------------------------------------------------------ heights
+  let nx = 0, nz = 0, q = 6, x0 = 0, z0 = 0, G = null, K = null; // G: ground, K: deck
+  const read = (A, x, z) => { if (!A) return 0; const u = clamp((x - x0) / q, 0, nx - 1.001), v = clamp((z - z0) / q, 0, nz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * nx + i; return (A[o] * (1 - a) + A[o + 1] * a) * (1 - b) + (A[o + nx] * (1 - a) + A[o + nx + 1] * a) * b; };
+  const step = y => { const t = clamp((y - 3.5) / 2, 0, 1); return t * t * (3 - 2 * t); };
+  X.h = (x, z, y = 0) => { const k = step(y), g = read(G, x, z); return k ? g + (read(K, x, z) - g) * k : g; };
+  X.up = (x, z, y = 0) => X.h(x, z, y) - X.base; // how far a thing is drawn above its place on the flat map
+  X.slope = (x, z, y, fx, fz) => (X.h(x + fx * 4, z + fz * 4, y) - X.h(x - fx * 4, z - fz * 4, y)) / 8;
+  X.stand = h => { X.base = h; U.nHillAt.value.x = h; };
+  X.lift = v => { U.nHillAt.value.y = v && X.on && G ? 1 : 0; };
+
+  X.init = function (parks, roads, mobile) {
+    const D = window.GROUND; if (!D) return; const t0 = performance.now(), bin = atob(D.data), n = D.nx * D.nz, h = new Float32Array(n); for (let i = 0; i < n; i++) { let v = bin.charCodeAt(i * 2) | bin.charCodeAt(i * 2 + 1) << 8; if (v > 32767) v -= 65536; h[i] = v / 100; }
+    // near roads the slopes are eased, as road builders do; rock faces elsewhere stay
+    const near = new Float32Array(n), Q = D.q, W0 = D.nx, H0 = D.nz; for (const r of roads) if (r.rank >= 1 && !r.tunnel) for (let k = 1; k < r.pts.length; k++) { const a = r.pts[k - 1], b = r.pts[k], m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12) || 1; for (let s = 0; s <= m; s++) { const u = Math.round((a[0] + (b[0] - a[0]) * s / m - D.x0) / Q), v = Math.round((a[1] + (b[1] - a[1]) * s / m - D.z0) / Q); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const x = u + i, z = v + j; if (x > 0 && z > 0 && x < W0 - 1 && z < H0 - 1) near[z * W0 + x] = Math.max(near[z * W0 + x], i * i + j * j > 5 ? .5 : 1); } } }
+    for (let p = 0; p < 260; p++) for (let z = 1; z < H0 - 1; z++) for (let x = 1 + (z + p & 1); x < W0 - 1; x += 2) { const o = z * W0 + x, w = near[o]; const l = h[o - 1], r = h[o + 1], u = h[o - W0], d = h[o + W0], s = Math.max(Math.abs(l - h[o]), Math.abs(r - h[o]), Math.abs(u - h[o]), Math.abs(d - h[o])) / Q, lim = w ? .065 : .32; if (s > lim) h[o] += ((l + r + u + d) / 4 - h[o]) * (w || .5) * .9; }
+    // finer grid
+    q = mobile ? 10 : 6; x0 = D.x0; z0 = D.z0; nx = Math.floor((W0 - 1) * Q / q); nz = Math.floor((H0 - 1) * Q / q); G = new Float32Array(nx * nz); const cub = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const u = i * q / Q, v = j * q / Q, a = Math.min(W0 - 2, u | 0), b = Math.min(H0 - 2, v | 0), e = k => { const z = clamp(b + k, 0, H0 - 1) * W0, X_ = m => h[z + clamp(a + m, 0, W0 - 1)]; return cub(X_(-1), X_(0), X_(1), X_(2), u - a); }; G[j * nx + i] = cub(e(-1), e(0), e(1), e(2), v - b); }
+    // lakes are level, and their banks rise from them
+    X.lakes = []; for (const w of parks) if (w.kind === 'water') { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of w.o) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); } const big = Math.min(b - a, d - c), R = clamp(big * .3, 10, 46), i0 = Math.max(0, Math.floor((a - R - x0) / q)), i1 = Math.min(nx - 1, Math.ceil((b + R - x0) / q)), j0 = Math.max(0, Math.floor((c - R - z0) / q)), j1 = Math.min(nz - 1, Math.ceil((d + R - z0) / q)); if (i1 < i0 || j1 < j0) continue;
+      const S = []; for (const p of w.o) S.push(read(G, p[0], p[1])); S.sort((m, k) => m - k); const L = S[Math.floor(S.length * (big > 200 ? .12 : .3))]; X.lakes.push({ o: w.o, y: L, name: w.name, big, x0: a, x1: b, z0: c, z1: d });
+      const E = w.o.map((p, k) => { const e = w.o[(k + 1) % w.o.length]; return { ax: p[0], az: p[1], bx: e[0], bz: e[1] }; }); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + i * q, z = z0 + j * q; let m = 0; if (!X.inPoly(w.o, x, z)) { m = 1e9; for (const s of E) m = Math.min(m, X.nearest(s, x, z).d); } const t = clamp((m - q * 1.5) / (R - q * 1.5), 0, 1), k = t * t * (3 - 2 * t), o = j * nx + i; G[o] = L + (G[o] - L) * k; } }
+    // decks: where a flyover is up in the air it runs evenly from one end to the other instead of following the ground
+    K = G.slice(); const V = new Map(), key = p => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10), br = roads.filter(r => r.bridge && r.h);
+    for (const r of br) r.pts.forEach((p, i) => { const k = key(p); let v = V.get(k); if (!v) V.set(k, v = { x: p[0], z: p[1], g: read(G, p[0], p[1]), a: [], fix: r.h[i] < 5.5 }); v.y = v.g; if (i) { const u = V.get(key(r.pts[i - 1])), l = Math.max(.5, Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1])); if (u !== v) { u.a.push([v, 1 / l]); v.a.push([u, 1 / l]); } } });
+    const all = [...V.values()].filter(v => !v.fix && v.a.length); for (let p = 0; p < 6000; p++) { let m = 0; for (const v of p & 1 ? all : all.slice().reverse()) { let s = 0, w = 0; for (const [u, k] of v.a) { s += u.y * k; w += k; } const y = Math.max(s / w, v.g - 1.2), d = (y - v.y) * 1.85; v.y = Math.max(v.y + d, v.g - 1.2); m = Math.max(m, Math.abs(d)); } if (m < 2e-4) break; }
+    const best = new Float32Array(nx * nz).fill(1e9); for (const r of br) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], ya = V.get(key(a)).y, yb = V.get(key(b)).y, R = r.hw + q * 1.6, s = { ax: a[0], az: a[1], bx: b[0], bz: b[1] }; for (let j = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R - z0) / q)); j <= Math.min(nz - 1, Math.ceil((Math.max(a[1], b[1]) + R - z0) / q)); j++) for (let k = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R - x0) / q)); k <= Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + R - x0) / q)); k++) { const w = X.nearest(s, x0 + k * q, z0 + j * q), o = j * nx + k; if (w.d < R && w.d < best[o]) { best[o] = w.d; K[o] = ya + (yb - ya) * w.t; } } }
+    const a = new Float32Array(nx * nz * 2); let lo = 1e9, hi = -1e9; for (let i = 0; i < nx * nz; i++) { a[i * 2] = G[i]; a[i * 2 + 1] = K[i]; lo = Math.min(lo, G[i]); hi = Math.max(hi, G[i]); } const t = new T.DataTexture(a, nx, nz, T.RGFormat, T.FloatType); if (smooth) t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; U.nHill.value = t; U.nHillBox.value.set(x0, z0, 1 / q, 0); X.lift(1); Object.assign(X.stats, { lo, hi, ms: Math.round(performance.now() - t0) });
+  };
+  X.lakeAt = (x, z) => { let b = null, m = 1e9; for (const l of X.lakes || []) { const d = Math.hypot(Math.max(l.x0 - x, 0, x - l.x1), Math.max(l.z0 - z, 0, z - l.z1)); if (d < m || d === m && l.big > b.big) { m = d; b = l; } } return b; };
+
+  // Long triangles are cut up, so that the ground bends where the land does. Works on the plain lists of a Geo.
+  X.dice = function (g, max = 13) {
+    const out = { p: [], n: [], u: [], c: [] }, M2 = max * max, S = []; const push = v => { out.p.push(v[0], v[1], v[2]); out.n.push(v[3], v[4], v[5]); out.u.push(v[6], v[7]); out.c.push(v[8], v[9], v[10]); }, d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+    const P = g.p, far2 = (a, b) => { const x = P[a] - P[b], z = P[a + 2] - P[b + 2]; return x * x + z * z > M2; }, N = P.length / 3; for (let i = 0; i < N; i += 3) { const o = i * 3; if (!far2(o, o + 3) && !far2(o + 3, o + 6) && !far2(o + 6, o)) { for (let k = 0; k < 9; k++) { out.p.push(P[o + k]); out.n.push(g.n[o + k]); out.c.push(g.c[o + k]); } for (let k = i * 2; k < i * 2 + 6; k++) out.u.push(g.u[k]); continue; } const V = [0, 1, 2].map(k => { const j = i + k; return [g.p[j * 3], g.p[j * 3 + 1], g.p[j * 3 + 2], g.n[j * 3], g.n[j * 3 + 1], g.n[j * 3 + 2], g.u[j * 2], g.u[j * 2 + 1], g.c[j * 3], g.c[j * 3 + 1], g.c[j * 3 + 2]]; }); S.push(V);
+      while (S.length) { const [a, b, c] = S.pop(), x = d2(a, b), y = d2(b, c), z = d2(c, a), m = Math.max(x, y, z); if (m <= M2) { push(a); push(b); push(c); } else if (m === x) { const k = mid(a, b); S.push([a, k, c], [k, b, c]); } else if (m === y) { const k = mid(b, c); S.push([a, b, k], [a, k, c]); } else { const k = mid(c, a); S.push([a, b, k], [k, b, c]); } } }
+    Object.assign(g, out); return g;
+  };
+
+  // Houses stand level: their walls and roofs are moved so that lifting them afterwards brings every storey to one height. Only the foot of a wall follows the slope.
+  X.level = function (root, buildings, skip) {
+    const t0 = performance.now(), c = 2, w = Math.ceil((nx - 1) * q / c), hgt = Math.ceil((nz - 1) * q / c), id = new Uint16Array(w * hgt), H = [0]; if (!G) return; let moved = 0;
+    for (const b of buildings) { if (b.skip || b.type === 'train_station' || H.length > 65000) continue; let s = 0; for (const p of b.o) s += read(G, p[0], p[1]); b.ground = s / b.o.length; const k = H.push(b.ground) - 1; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const p of b.o) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); b0 = Math.min(b0, p[1]); b1 = Math.max(b1, p[1]); }
+      const P = 3, i0 = Math.max(0, Math.floor((a0 - P - x0) / c)), i1 = Math.min(w - 1, Math.ceil((a1 + P - x0) / c)), j0 = Math.max(0, Math.floor((b0 - P - z0) / c)), j1 = Math.min(hgt - 1, Math.ceil((b1 + P - z0) / c)); const E = b.o.map((p, m) => { const e = b.o[(m + 1) % b.o.length]; return { ax: p[0], az: p[1], bx: e[0], bz: e[1] }; });
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + .5) * c, z = z0 + (j + .5) * c, o = j * w + i; if (X.inPoly(b.o, x, z)) id[o] = k; else if (!id[o] && E.some(s => X.nearest(s, x, z).d < P)) id[o] = k; } }
+    const at = (x, z) => { const i = Math.floor((x - x0) / c), j = Math.floor((z - z0) / c); return i < 0 || j < 0 || i >= w || j >= hgt ? 0 : id[j * w + i]; };
+    root.traverse(m => { if (!m.isMesh && !m.isLineSegments || skip.has(m)) return; m.updateWorldMatrix(true, false); const e = m.matrixWorld.elements, turned = Math.abs(e[0] - 1) + Math.abs(e[5] - 1) + Math.abs(e[10] - 1) + Math.abs(e[4]) > 1e-3;
+      if (m.isInstancedMesh) { const a = m.instanceMatrix.array; for (let i = 12; i < a.length; i += 16) { const x = a[i] + e[12], y = a[i + 1] + e[13], z = a[i + 2] + e[14]; if (y < .3) continue; const k = at(x, z); if (k) { a[i + 1] += H[k] - X.h(x, z, y); moved++; } } m.instanceMatrix.needsUpdate = true; m.boundingSphere = null; m.computeBoundingSphere(); return; }
+      if (turned || m.geometry.attributes.position.count < 7) { const x = e[12], y = e[13], z = e[14], k = y > .3 && at(x, z); if (k) { m.position.y += H[k] - X.h(x, z, y); moved++; } return; } // signs and other small things move as a whole
+      const p = m.geometry.attributes.position, n = m.geometry.attributes.normal; if (!p.isBufferAttribute || !(p.array instanceof Float32Array)) return; const a = p.array; for (let i = 0; i < a.length; i += 3) { const x = a[i] + e[12], y = a[i + 1] + e[13], z = a[i + 2] + e[14], k = at(x, z); if (!k) continue; if (y > .3) a[i + 1] += H[k] - X.h(x, z, y); else if (y < .06 && n && Math.abs(n.array[i + 1]) < .3) a[i + 1] -= .5; else continue; moved++; } p.needsUpdate = true; m.geometry.boundingSphere = null; m.geometry.computeBoundingSphere(); });
+    X.stats.levelMs = Math.round(performance.now() - t0); X.stats.moved = moved;
+  };
+})();

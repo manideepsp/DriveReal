@@ -57,7 +57,7 @@
       if (!inp.up && !inp.down) a -= Math.sign(v) * Math.min(av / dt, .9);
       a -= Math.sign(v) * Math.min(av / dt, .12 + .0016 * v * v + (rough ? 3.2 * av / (av + 6) : 0));
       if (inp.hand) a -= Math.sign(v) * Math.min(av / dt, 6.5);
-      a -= Math.sin(this.slope) * 9.8 * (av > .3 || inp.up || inp.down ? 1 : 0);
+      this.hill = window.Hills.slope(this.x, this.z, this.y, fx, fz); a -= (Math.sin(this.slope) + clamp(this.hill, -.14, .14)) * 9.8 * (av > .3 || inp.up || inp.down ? 1 : 0);
       this.vx += fx * a * dt; this.vz += fz * a * dt;
 
       const yawRate = v * Math.tan(this.steer) / BASE * (inp.hand && av > 5 ? 1.45 : 1);

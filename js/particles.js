@@ -13,7 +13,7 @@
     for (const [k, n, o] of [['p0', 3, 0], ['v0', 3, 3], ['q', 4, 6], ['e', 2, 10]]) g.setAttribute(k, new T.InterleavedBufferAttribute(buf, n, o)); g.instanceCount = X.N;
     const table = (n, f) => `float ${n}(int k){ return ${V.map((v, i) => i < V.length - 1 ? `k == ${i} ? ${f(v).toFixed(3)} : ` : f(v).toFixed(3)).join('')}; }\n`;
     mesh = X.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `
-      attribute vec3 p0, v0; attribute vec4 q; attribute vec2 e; uniform float t; uniform vec3 tone; varying vec2 c; varying float a, up, seed; varying vec3 col; flat varying int kind;
+      ${window.Hills.GLSL} attribute vec3 p0, v0; attribute vec4 q; attribute vec2 e; uniform float t; uniform vec3 tone; varying vec2 c; varying float a, up, seed; varying vec3 col; flat varying int kind;
       ${A.LIGHT}${table('drag', v => v[0])}${table('pull', v => v[1])}${table('grow', v => v[2])}${table('dense', v => v[3])}
       vec3 paint(int k){ return ${V.map((v, i) => (i < V.length - 1 ? `k == ${i} ? ` : '') + `vec3(${v[5].map(n => n.toFixed(2))})` + (i < V.length - 1 ? ' : ' : '')).join('')}; }
       void main(){ float s = t - q.x, n = s / q.y; kind = int(q.w + .5); if (n < 0. || n >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -22,7 +22,7 @@
         if (kind == 1 || kind == 5) { vec3 d = normalize(sp + 1e-4), side = normalize(cross(d, cameraPosition - w)); o = d * c.y * (z + length(sp) * .012) + side * c.x * z * .45; if (w.y < e.y) a = 0.; else a = 1. - n * n; }
         else if (kind == 7) { float b = seed * 40. + s * (2. + seed * 2.), y = seed * 90. + s * 1.7; w.y = max(e.y + .03, p0.y - s * .95); if (w.y > e.y + .04) w.xz += vec2(sin(s * 2.1 + seed * 30.), cos(s * 1.7 + seed * 50.)) * .35; else { b = 0.; y = seed * 6.; } vec3 ax = vec3(cos(y), 0., sin(y)), ay = vec3(-sin(y) * cos(b), sin(b), cos(y) * cos(b)); o = (ax * c.x * .55 + ay * c.y) * z; a = smoothstep(0., .06, n) * (1. - smoothstep(.85, 1., n)); }
         else { float b = seed * 6.28 + s * (seed - .5) * 1.4; vec2 m = mat2(cos(b), sin(b), -sin(b), cos(b)) * c; o = (rt * m.x + hi * m.y) * z; a = smoothstep(0., .12, n) * pow(1. - n, 1.4) * smoothstep(.8, 3., distance(cameraPosition, w)); }
-        w += o; up = (w.y - e.y) / max(z * .6, .05); a *= dense(kind); col = paint(kind); if (kind != 5) col *= tone + lampLight(w) * .8; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+        w += o; up = (w.y - e.y) / max(z * .6, .05); a *= dense(kind); col = paint(kind); if (kind != 5) col *= tone + lampLight(w) * .8; w.y += hill(p0); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
       fragmentShader: `varying vec2 c; varying float a, up, seed; varying vec3 col; flat varying int kind;
       float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float no(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
       void main(){ float d = length(c), k = a; vec3 o = col; if (kind == 1 || kind == 5) k *= 1. - smoothstep(.3, 1., d); else if (kind == 7) { if (abs(c.x) > (1. - c.y * c.y) * .9) discard; o *= .7 + .5 * seed + .25 * step(abs(c.x), .06); }

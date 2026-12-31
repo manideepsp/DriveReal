@@ -49,7 +49,7 @@
   <h1>HITEC City<br>Drive</h1>
   <div class="menu"><button class="first" data-do="play">Drive</button><button data-open="places">Places</button><button data-open="settings">Settings</button><button data-open="controls">Controls</button></div>
   <p id="install" hidden>For full screen on an iPhone, tap Share, then Add to Home Screen, and open the game from there.</p>
-  <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Building heights: Google Open Buildings 2.5D Temporal, CC BY 4.0</a></div>
+  <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Building heights: Google Open Buildings 2.5D Temporal, CC BY 4.0</a><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain: SRTM, courtesy of the U.S. Geological Survey</a></div>
 </div>
 <div id="pause" class="screen modal" hidden><div class="card small"><header><h2>Paused</h2></header><div class="menu"><button class="first" data-do="play">Resume</button><button data-do="road">Back to the road</button><button data-open="places">Places</button><button data-open="map">Map</button><button data-open="settings">Settings</button><button data-open="controls">Controls</button><button data-do="exit">Exit</button></div></div></div>
 <div id="places" class="screen modal" hidden><div class="card"><header><h2>Places</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body"><h3>Landmarks</h3><div class="grid" id="sights"></div><h3>Metro stations</h3><div class="grid" id="stations"></div></div></div></div>
@@ -59,17 +59,22 @@
   <h3>Keyboard</h3><dl class="keys"><div><dt>Accelerate</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div><div><dt>Brake, reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div><div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Map</dt><dd><kbd>M</kbd></dd></div><div><dt>Camera</dt><dd><kbd>C</kbd></dd></div><div><dt>Back to the road</dt><dd><kbd>R</kbd></dd></div><div><dt>Next place</dt><dd><kbd>L</kbd></dd></div><div><dt>Metro stations</dt><dd><kbd>N</kbd></dd></div><div><dt>Time of day</dt><dd><kbd>K</kbd></dd></div><div><dt>Rain</dt><dd><kbd>U</kbd></dd></div><div><dt>Traffic</dt><dd><kbd>T</kbd></dd></div><div><dt>Picture quality</dt><dd><kbd>V</kbd></dd></div><div><dt>Full screen</dt><dd><kbd>F</kbd></dd></div><div><dt>Building data</dt><dd><kbd>B</kbd></dd></div></dl></div></div></div>
 <div id="map" class="screen modal" hidden><div class="card" id="mapcard"><header><h2>Map</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><canvas id="big"></canvas><p>Choose a spot to drive from the nearest road.</p></div></div>
 <div id="rotate"><svg viewBox="0 0 24 24"><rect class="ph" x="7" y="2.5" width="10" height="19" rx="2"/></svg><h2>Turn your phone sideways</h2><p>The game is played in landscape. If the picture does not turn, switch off the rotation lock.</p><button id="turn" data-do="turn" hidden>Turn it for me</button></div>
-<script src="js/device.js?v=e8c4db64"></script>
+<script src="js/device.js?v=6e338fa3"></script>
+<script src="js/platform.js?v=cf7f6696"></script>
 <script src="lib/three.js?v=c2f120e6"></script>
-<script src="js/air.js?v=fad2598f"></script>
-<script src="js/shapes.js?v=90f30a8f"></script>
+<script src="data/ground.js?v=7ccd1955"></script>
+<script src="js/hills.js?v=c5a164d7"></script>
+<script src="js/air.js?v=405612d8"></script>
+<script src="js/shapes.js?v=1f231bb1"></script>
 <script src="data/map.js?v=a8dc2014"></script>
 <script src="data/heights.js?v=4e812363"></script>
 <script src="data/places.js?v=f2847721"></script>
+<script src="data/map-east.js?v=f8fda518"></script>
+<script src="data/heights-east.js?v=20194a0f"></script>
 <script src="data/metro.js?v=bef9d812"></script>
-<script src="js/world.js?v=9101e7a8"></script>
+<script src="js/world.js?v=936e111c"></script>
 <script src="js/facades.js?v=bd5e356e"></script>
-<script src="js/landmarks.js?v=0d0d21c9"></script>
+<script src="js/landmarks.js?v=1355f62b"></script>
 <script src="js/metro.js?v=7c2504ac"></script>
 <script src="js/landmarks/ikea.js?v=0f704c7d"></script>
 <script src="js/landmarks/mindspace-social.js?v=f0a1b769"></script>
@@ -84,15 +89,17 @@
 <script src="js/landmarks/knowledge-city.js?v=7169521e"></script>
 <script src="js/landmarks/red-building.js?v=9220f45d"></script>
 <script>Metro.add()</script>
-<script src="js/grass.js?v=9921b1ba"></script>
-<script src="js/street.js?v=118ec974"></script>
-<script src="js/particles.js?v=03509d5d"></script>
-<script src="js/rain.js?v=6c5df335"></script>
-<script src="js/effects.js?v=b075afba"></script>
-<script src="js/traffic.js?v=1413fa30"></script>
-<script src="js/car.js?v=8fa1e62c"></script>
-<script src="js/main.js?v=71b9bb40"></script>
+<script src="js/grass.js?v=1384c91a"></script>
+<script src="js/street.js?v=805fc384"></script>
+<script src="js/landmarks/lake-park.js?v=97e4b89f"></script>
+<script src="js/landmarks/pubs.js?v=ea787883"></script>
+<script src="js/particles.js?v=7b29042f"></script>
+<script src="js/rain.js?v=6c172036"></script>
+<script src="js/effects.js?v=8d89b8b7"></script>
+<script src="js/traffic.js?v=b70bdc5e"></script>
+<script src="js/car.js?v=4363bc56"></script>
+<script src="js/main.js?v=404dbe3d"></script>
 <script src="js/touch.js?v=8b527701"></script>
-<script src="js/ui.js?v=32a418fc"></script>
+<script src="js/ui.js?v=38f4973e"></script>
 </body>
 </html>

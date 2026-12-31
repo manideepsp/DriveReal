@@ -403,6 +403,9 @@
     return cuts;
   }
 
+  // Ground layers: each kind of material once for every place in the pile (hills.js)
+  const layers = new Map(), flats = new Set(); function layer(m, push) { const k = m.uuid + push; let c = layers.get(k); if (!c) { layers.set(k, c = m.clone()); c.defines = Object.assign({}, m.defines, { AIR_PUSH: push.toFixed(2) }); c.depthWrite = true; c.polygonOffset = false; } return c; }
+  const ground = (...l) => { for (const m of l) flats.add(m); W.group.add(...l); };
   function meshRoads(M) {
     const paths = new Geo(), curb = new Geo(), road = new Geo(), mark = new Geo(), deck = new Geo(), dmark = new Geo(), conc = new Geo();
     const cPath = col('#a89f8d'), cWalk = col('#b5afa3'), cDirt = col('#9a8c74'), cTrack = col('#a08a68');
@@ -426,9 +429,10 @@
       ribbon(road, p, n, r.hw, null, 1 / 11, c); disc(road, a[0], a[1], r.hw, 1 / 11, c); disc(road, b[0], b[1], r.hw, 1 / 11, c);
       lines(mark, 0);
     }
-    W.group.add(paths.mesh(M.area, 118), curb.mesh(M.area, 120), road.mesh(M.road, 130), mark.mesh(M.mark, 140));
-    const dm = deck.mesh(M.deck); W.group.add(dm);
-    const mm = dmark.mesh(window.Air.flag(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'AIR_DECK')); mm.castShadow = false; W.group.add(mm);
+    for (const g of [paths, curb, road, mark]) window.Hills.dice(g, 20);
+    ground(paths.mesh(layer(M.area, 2.6), 118), curb.mesh(layer(M.area, 2), 120), road.mesh(layer(M.road, 1), 130), mark.mesh(layer(M.mark, 0), 140));
+    const dm = deck.mesh(M.deck); ground(dm);
+    const mm = dmark.mesh(window.Air.flag(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'AIR_DECK')); mm.castShadow = false; ground(mm);
     return conc;
   }
 
@@ -509,7 +513,7 @@
           else { const m = medianPier(conc, x, z, Y - 3, .9, .75); if (m) { const o = Math.hypot(m[0] - x, m[1] - z) / 2; conc.box((m[0] + x) / 2, (m[1] + z) / 2, Y - 3, Y - 1.8, 1, 2 + o, ux, uz, CONC2); run = 0; } } }
       }
     }
-    W.group.add(bed.mesh(M.area, 114), steel.mesh(M.mark, 115));
+    window.Hills.dice(bed); window.Hills.dice(steel); ground(bed.mesh(layer(M.area, 3), 114), steel.mesh(layer(M.mark, 2.8), 115));
   }
 
   // ------------------------------------------------------------------ parks, lakes
@@ -531,13 +535,18 @@
       parks.push({ kind, name, o });
       if (kind === 'water') for (const q of [o, ...hs]) q.forEach((a, i) => { const b = q[(i + 1) % q.length]; banks.push(solid(a[0], a[1], b[0], b[1], -1, 1.5, 'water')); });
     }
-    W.group.add(land.mesh(M.area, 110), water.mesh(M.water, 112)); shoreMap(banks);
+    window.Hills.dice(land, 24); ground(land.mesh(layer(M.area, 3.6), 110), water.mesh(layer(M.water, 3.2), 112)); shoreMap(banks);
     // ground, tinted by low-frequency noise so the texture repeat is not obvious
-    const g = new T.PlaneGeometry(9000, 9000, 150, 150); g.rotateX(-Math.PI / 2);
+    const g = grid();
     const p = g.attributes.position, uv = g.attributes.uv, cs = []; const a = col('#c2b08a'), b = col('#a3a275');
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = clamp(.5 + .5 * Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + Math.sin(x * .005) * 2), 0, 1); uv.setXY(i, x / 9, z / 9); cs.push(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); }
     g.setAttribute('color', new T.Float32BufferAttribute(cs, 3));
-    const m = new T.Mesh(g, M.ground); m.renderOrder = 100; m.receiveShadow = true; W.group.add(m);
+    const m = new T.Mesh(g, layer(M.ground, 5)); m.renderOrder = 100; m.receiveShadow = true; ground(m);
+  }
+  function grid() { // close-meshed where there is height data, wide outside
+    const D = window.GROUND, q = window.LITE ? 32 : 24, line = (a, b, f0, f1) => { const l = [-6500, -4500, a - 600, a - 200]; for (let v = a; v < b; v += v >= f0 && v < f1 && !window.LITE ? 12 : q) l.push(v); l.push(b, b + 200, b + 600, 5500, 7500); return l; }, X = line(D.x0, D.x0 + (D.nx - 1) * D.q, 240, 1160), Z = line(D.z0, D.z0 + (D.nz - 1) * D.q, 960, 2280) /* finer round the lake, where the banks are steep */, p = [], n = [], ix = [];
+    for (const z of Z) for (const x of X) { p.push(x, 0, z); n.push(0, 1, 0); } for (let j = 1; j < Z.length; j++) for (let i = 1; i < X.length; i++) { const a = (j - 1) * X.length + i - 1, b = a + 1, c = a + X.length, d = c + 1; ix.push(a, c, b, b, c, d); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(ix); return g;
   }
   function fill(g, o, hs, y, s, c) {
     const v = q => q.map(p => new T.Vector2(p[0], p[1])), all = o.concat(...hs);
@@ -652,6 +661,7 @@
   W.buildingAhead = function (x, z, yaw) { for (let d = 2; d < 120; d += 1.5) { const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d; for (const b of bldGrid.at(px, pz)) if (!b.skip && inPoly(b.o, px, pz)) return b; } return null; };
 
   // Instances split into tiles so off-screen ones are culled. from and to: only drawn when the tile is that far from the camera, in metres.
+  W.everything = () => { if (shown) shown.children = W.lods.filter(l => l.own).map(l => l.m); }; // all tiles at once, for work that must miss none; the next W.lod puts it right
   W.lods = []; let shown = null; // drawing light: small things end at 60% of their distance
   W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); if (l.to <= 400 && l.cast) l.m.castShadow = d < (window.LITE ? 36 : 55); l.m.visible = d >= l.from && d < l.to * (window.LITE && l.to > 150 && l.to <= 1200 ? .6 : 1) && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } if (shown) shown.children = W.lods.filter(l => l.own && l.m.visible).map(l => l.m); }; // only what is visible stays in the scene, so hidden tiles cost nothing per frame // block: a bigger tile that stands in for this one once all of it is far
   const own = new Map(); // one copy of a material for tinted and one for plain instances: sharing it makes the renderer look its shader up again at every switch
@@ -721,11 +731,12 @@
   W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2 - (b.custom ? 40 : 0); if (q < d) { d = q; n = b.name; } } return n; };
 
   // City-wide meshes are cut into tiles, so the parts off screen are skipped in the picture, the shadows and the reflection alike.
+  const REACH = { 100: 2600, 110: 2300, 114: 900, 115: 500, 118: 700, 120: 1100, 130: 2300, 140: 800 }; // how far each ground layer is drawn (by renderOrder); beyond that it is under a pixel or lost in the haze
   function split() {
     let n = 0; for (const m of W.group.children.slice()) {
-      if (!m.isMesh || m.isInstancedMesh || m.children.length || Array.isArray(m.material)) continue; let g = m.geometry; const tris = (g.index ? g.index.count : g.attributes.position.count) / 3; if (tris < 20000) continue; g.computeBoundingSphere(); const R = g.boundingSphere.radius; if (R < 700) continue;
-      if (g.index) g = g.toNonIndexed(); const T0 = R > 5000 ? 2200 : 1100, A = Object.entries(g.attributes), p = g.attributes.position.array, cells = new Map(); for (let i = 0; i < p.length / 9; i++) { const k = Math.floor((p[i * 9] + p[i * 9 + 3] + p[i * 9 + 6]) / 3 / T0) + ',' + Math.floor((p[i * 9 + 2] + p[i * 9 + 5] + p[i * 9 + 8]) / 3 / T0); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i); }
-      for (const l of cells.values()) { const q = new T.BufferGeometry(); for (const [k, a] of A) { const w = a.itemSize * 3, o = new a.array.constructor(l.length * w); l.forEach((t, i) => o.set(a.array.subarray(t * w, t * w + w), i * w)); q.setAttribute(k, new T.BufferAttribute(o, a.itemSize, a.normalized)); } const c = new T.Mesh(q, m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; c.name = m.name; W.group.add(c); n++; } W.group.remove(m);
+      if (!m.isMesh || m.isInstancedMesh || m.children.length || Array.isArray(m.material)) continue; let g = m.geometry; const tris = (g.index ? g.index.count : g.attributes.position.count) / 3, to = REACH[m.renderOrder]; if (tris < 20000 && !to) continue; g.computeBoundingSphere(); const R = g.boundingSphere.radius; if (R < 700) continue;
+      if (g.index) g = g.toNonIndexed(); const T0 = to ? 700 : R > 5000 ? 2200 : 1100, A = Object.entries(g.attributes), p = g.attributes.position.array, cells = new Map(); for (let i = 0; i < p.length / 9; i++) { const k = Math.floor((p[i * 9] + p[i * 9 + 3] + p[i * 9 + 6]) / 3 / T0) + ',' + Math.floor((p[i * 9 + 2] + p[i * 9 + 5] + p[i * 9 + 8]) / 3 / T0); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i); }
+      for (const [k0, l] of cells) { const q = new T.BufferGeometry(); for (const [k, a] of A) { const w = a.itemSize * 3, o = new a.array.constructor(l.length * w); l.forEach((t, i) => o.set(a.array.subarray(t * w, t * w + w), i * w)); q.setAttribute(k, new T.BufferAttribute(o, a.itemSize, a.normalized)); } const c = new T.Mesh(q, m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = to ? 240 - m.renderOrder : m.renderOrder; /* the ground from the top down: what a road covers is never shaded */ c.name = m.name; W.group.add(c); n++; if (to) { const [i, j] = k0.split(',').map(Number); W.lods.push({ m: c, x: (i + .5) * T0, z: (j + .5) * T0, half: T0 / 2, from: 0, to, cast: false }); } } W.group.remove(m);
     } W.stats.tiles = n;
     // small things are left out once they are about four pixels tall
     const known = new Set(W.lods.map(l => l.m)); let few = 0; for (const m of W.group.children) { if (!m.isMesh && !m.isLineSegments || known.has(m) || m.children.length || m.renderOrder) continue; m.updateMatrix(); const g = m.geometry; let b; if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); b = m.boundingSphere; } else { if (!g.boundingSphere) g.computeBoundingSphere(); b = g.boundingSphere; } const R = b.radius * m.scale.x, to = R / .0045; if (!(to < 2400)) continue; const c = b.center.clone().applyMatrix4(m.matrix); W.lods.push({ m, x: c.x, z: c.z, half: R * .7, from: 0, to, cast: m.castShadow }); few++; } W.stats.small = few;
@@ -736,14 +747,20 @@
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
     const kit = { Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
     yield ['Laying the roads', .212]; W.initLandmarks(kit, M); window.Facades.init(kit);
-    meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
+    meshAreas(M); window.Hills.inPoly = inPoly; window.Hills.nearest = nearest; window.Hills.init(parks, roads, window.MOBILE); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); yield ['Raising the buildings', .273]; meshBuildings(M, conc);
     let i = 0; for (const l of window.Landmarks) { yield ['Building the landmarks', .273 + .143 * ++i / window.Landmarks.length]; const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    yield ['Planting the trees', .431]; W.group.add(conc.mesh(M.concrete)); plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; split(); drawMap();
+    yield ['Planting the trees', .431]; window.Hills.dice(conc, 24); { const m = conc.mesh(M.concrete); ground(m); } plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; window.Hills.level(W.group, buildings, flats); split(); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
   };
+  // Shapes that never change are given up here once the graphics card has them. After a lost picture the game loads again anyway (platform.js)
+  W.release = function (root) {
+    const drop = function () { this.array = NONE; }, seen = new Set(), one = m => { const g = m.geometry; if (!g || seen.has(m)) return; seen.add(m); if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); if (m.instanceMatrix.usage === T.StaticDrawUsage) { m.instanceMatrix.onUpload(drop); if (m.instanceColor) m.instanceColor.onUpload(drop); } }
+      if (!g.boundingSphere) g.computeBoundingSphere(); if (m.material.defines && 'AIR_WATER' in m.material.defines) return; /* rain.js looks for the shore in it */ for (const k in g.attributes) { const a = g.attributes[k]; if (a.usage === T.StaticDrawUsage && !a.isInterleavedBufferAttribute) a.onUpload(drop); } if (g.index) g.index.onUpload(drop); };
+    root.traverse(o => { if (o.isMesh) one(o); }); for (const l of W.lods) if (l.m.isMesh) one(l.m);
+  }; const NONE = new Float32Array(0);
   W.util = { cross, inPoly, roadGrid };
 })();

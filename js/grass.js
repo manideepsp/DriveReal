@@ -21,7 +21,7 @@
   };
   function look(i, j) { // where tufts may stand in one cell: [x, z, ...]
     const l = [], ox = i * CELL, oz = j * CELL; if (custom.some(([x, z, r]) => Math.hypot(ox + CELL / 2 - x, oz + CELL / 2 - z) < r)) return l;
-    for (let k = 0; k < PER; k++) { const x = ox + hash(i, j, k * 2 + 5) * CELL, z = oz + hash(i, j, k * 2 + 6) * CELL; if (U.free(x, z, 2.3, .35)) l.push(x, z); } return l;
+    for (let k = 0; k < PER; k++) { const x = ox + hash(i, j, k * 2 + 5) * CELL, z = oz + hash(i, j, k * 2 + 6) * CELL; if (U.free(x, z, 2.3, .35) && !window.Lake.onWalk(x, z)) l.push(x, z); } return l;
   }
   function fill(slot, i, j) {
     const key = i + ',' + j; let l = cells.get(key); if (!l) { if (cells.size > 6000) cells.clear(); cells.set(key, l = look(i, j)); } const n = l.length / 2, at = slot * PER;

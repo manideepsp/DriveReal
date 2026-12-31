@@ -357,6 +357,25 @@ Goal: 60 fps at full resolution, details kept, on computers and phones.
 - [ ] 8.3. Weak chips and phones: fewer triangles and draw calls, smaller shadow maps. The Intel chip in the test laptop reached 16 to 35 fps, at 55 to 85% resolution
 - [ ] 8.4. Rain at night with heavy traffic: stay on high quality at 60 fps
 
+## Stage 9: Lake, hills and Road No. 45
+
+The full prompt is in `prompts/11-lake-hills-and-road-45.md`.
+
+- [x] 9.1. Water: the lake has a bed that is seen bent through the waves, puddles bend the asphalt, raindrops sit on the camera. Phones and low quality have no camera drops. Road paint under puddles does not bend
+- [x] 9.2. Hills (`js/hills.js`, `data/ground.js` from `tools/build-ground.ps1`). Heights: SRTM through Terrain Tiles on AWS, smoothed over about 40 m, slopes eased beside roads. Driving is still worked out on a flat map; the graphics card lifts the picture, and slopes pull on the car. Flyover decks run evenly over dips
+- [x] 9.3. The map reaches Jubilee Hills check post (`data/map-east.js` from `tools/build-east.ps1`): 191 roads and 1,013 buildings within 250 m of Road No. 45, Road No. 1 and Road No. 36. 615 of the buildings (60.7%) have a matched height, 135 a low-confidence one, the rest are guessed
+- [x] 9.4. Lake park (`js/landmarks/lake-park.js`): walk, lamps, jetty, open-air theatre, fountain, woods, boats that steer themselves. Where these stand and how they look is a likeness
+- [x] 9.5. Bridge lights: five programmes on stays, pylons, railing and deck, mirrored in the lake on computers. News reports disagree on the real programme, so this follows their common points
+- [x] 9.6. Nine pubs with mapped names (`js/landmarks/pubs.js`). Terraces and lights are a likeness. The Hoppery and Zero 40 are left out: the map has no building at their spots
+- [x] 9.7. Three supercar shapes without makes, rare in traffic, seven parked
+- [x] 9.8. `js/platform.js`: saving, pausing, vibration, full screen, links and recovery after lost graphics, all replaceable by an app
+- [ ] 9.9. More landmark buildings, first the glass dome by the western approach
+- [ ] 9.10. Approach roads of the cable bridge compared with photos
+- [ ] 9.11. A supercar to drive
+- [ ] 9.12. List of files, licences and real names for the app stores
+
+Speed on the GTX 1650, milliseconds a picture, before and after 9.2 to 9.8: road dry 11.1 and 11.1, road in rain 14.3 to 15.9 and 13.3, bridge dry 9.1 and 10.9, bridge in rain 10.5 to 11.7 and 12.2. The ground is drawn from the top layer down and in tiles, so what a road covers is not shaded. Not timed yet: night, the Intel chip, a real phone. Memory while loading peaks at about 3.1 GB on the laptop (2.8 GB before), too much for many phones: part of 8.3. A pause of a third of a second at HITEC City station is gone, because materials of far things are now prepared while loading, which takes about 3 s longer.
+
 ## How the work is split
 - The orchestrator alone edits shared files: `index.html`, `js/world.js`, `js/street.js`, `js/main.js`, `js/car.js`, `data/` and this plan.
 - At most 3 subagents run at once, on photo research and landmarks. Each writes only its own `js/landmarks/<name>.js` and `reference/<name>/`.

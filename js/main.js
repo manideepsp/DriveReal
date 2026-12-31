@@ -29,10 +29,10 @@
   sunLight.shadow.autoUpdate = false; let stale = true;
   const lx = new T.Vector3(), ly = new T.Vector3(), centre = new T.Vector3(), drawn = new T.Vector3(1e9, 0, 0); Air.aim = d => { SUN.copy(d); lx.set(0, 1, 0).cross(SUN).normalize(); ly.copy(SUN).cross(lx); stale = true; };
   function aim(l, ahead) { // move in whole shadow-map texels, measured across the light, so edges do not shimmer
-    centre.set(car.x - Math.sin(cam.yaw) * ahead, car.y, car.z - Math.cos(cam.yaw) * ahead); const q = l.texel, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
+    centre.set(car.x - Math.sin(cam.yaw) * ahead, car.y + window.Hills.up(car.x, car.z, car.y), car.z - Math.cos(cam.yaw) * ahead); const q = l.texel, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
     l.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(SUN, c); l.position.copy(l.target.position).addScaledVector(SUN, 330);
   }
-  function aimSun() { aim(sharp, NEAR * .3); aim(sunLight, 45); if (stale || Air.tick % (window.LITE ? 6 : 3) === 0 || centre.distanceTo(drawn) > 6) { stale = false; drawn.copy(centre); sunLight.shadow.needsUpdate = true; } } // the wide map every third frame, every sixth when drawing light
+  function aimSun() { aim(sharp, NEAR * .3); aim(sunLight, 45); if (stale || centre.distanceTo(drawn) > 6) { stale = false; drawn.copy(centre); sunLight.shadow.needsUpdate = true; } } // the wide map every third frame, every sixth when drawing light
   function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
@@ -72,7 +72,10 @@
     for (const k of [0, .5, 1]) for (const s of W.solidAt(x + dx * d * k, z + dz * d * k)) { const stall = s.kind === 'stall' && s.base < y; if (!stall && (s.kind !== 'wall' || s.top < y)) continue; const h = W.util.cross(ray, s); if (h >= 0) t = Math.min(t, Math.max(0, h - (stall ? (s.r + .5) / d : 0))); } // stalls have a roof just above the camera
     return Math.max(2.2, d * t - .4);
   }
-  function moveCamera(dt) {
+  let flatY = 0; const every = window.LITE ? 6 : 3; // flatY: height of the camera on the flat map
+  function moveCamera(dt) { place(dt); // then up or down with the land: the heights are counted from the ground under the camera, taken anew whenever the wide shadow map is
+    const p = camera.position, X = window.Hills, h = X.h(p.x, p.z, car.y); flatY = p.y; if (stale || (Air.tick + 1) % every === 0 || Math.abs(h - X.base) > 1) { X.stand(h); stale = true; } p.y += h - X.base; look.y += X.up(look.x, look.z, look.y > car.y + 8 ? 0 : car.y); camera.lookAt(look); if (car.hit > .05 && view !== 2) p.y += Math.sin(performance.now() * .06) * car.hit * .06; }
+  function place(dt) {
     const v = car.speed, k = snap ? 1 : 1 - Math.exp(-5 * dt);
     if (window.UI.title) { // behind the menu: slowly round the car, which stands to the right of the buttons
       spin += dt * .07; const a = car.yaw + 2.5 + spin, bx = Math.sin(a), bz = Math.cos(a), d = clearDistance(car.x, car.z, bx, bz, 7.2, car.y + 2); camera.position.set(car.x + bx * d, car.y + 1.75, car.z + bz * d); look.set(car.x - bz * d * .28, car.y + 1, car.z + bx * d * .28);
@@ -86,8 +89,6 @@
       cam.y = snap ? car.y : cam.y + (car.y - cam.y) * (1 - Math.exp(-8 * dt));
       camera.position.set(car.x + bx * dist, cam.y + 2.55, car.z + bz * dist); look.set(car.x - bx * 4, cam.y + 1.15, car.z - bz * 4);
     }
-    camera.lookAt(look);
-    if (car.hit > .05 && view !== 2) camera.position.y += Math.sin(performance.now() * .06) * car.hit * .06;
     let fov = 62 + Math.min(12, Math.abs(v) * .3); if (camera.aspect < .95) fov = Math.max(fov, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.75, .95 / camera.aspect)) * 180 / Math.PI * .92); /* upright phones see more road */ if (Math.abs(fov - camera.fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
     snap = false;
   }
@@ -103,7 +104,7 @@
   const setText = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };  function drawBig() {
     bg.drawImage(W.map, 0, 0); const s = W.mapScale; bg.textAlign = 'center'; bg.lineJoin = 'round';
     bg.font = '600 44px "Segoe UI", system-ui, sans-serif';
-    for (const [n, x, z] of [['HITEC City', -65, -550], ['Madhapur', 800, 561], ['Kondapur', -1160, -1410], ['Ayyappa Society', 672, -386], ['Kavuri Hills', 1100, 825], ['Durgam Cheruvu', 640, 1250]]) { const X = (x - W.bounds.x0) * s, Y = (z - W.bounds.z0) * s; bg.strokeStyle = 'rgba(255,255,255,.9)'; bg.lineWidth = 10; bg.strokeText(n, X, Y); bg.fillStyle = '#2b2a26'; bg.fillText(n, X, Y); }
+    for (const [n, x, z] of [['HITEC City', -65, -550], ['Madhapur', 800, 561], ['Kondapur', -1160, -1410], ['Ayyappa Society', 672, -386], ['Kavuri Hills', 1100, 825], ['Durgam Cheruvu', 640, 1250], ['Jubilee Hills', 2560, 1900], ['Jubilee Hills Check Post', 3240, 2060]]) { const X = (x - W.bounds.x0) * s, Y = (z - W.bounds.z0) * s; bg.strokeStyle = 'rgba(255,255,255,.9)'; bg.lineWidth = 10; bg.strokeText(n, X, Y); bg.fillStyle = '#2b2a26'; bg.fillText(n, X, Y); }
     arrow(bg, (car.x - W.bounds.x0) * s, (car.z - W.bounds.z0) * s, 36);
   }
   big.addEventListener('click', e => { const r = big.getBoundingClientRect(); car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; window.UI.play(); });
@@ -132,10 +133,10 @@
   }
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0, idle = 0, limit = 60, due = 0, calm = 0, since = 99, patience = 15; const steady = () => { sum = frames = 0; bad = -1; };
-  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); window.Particles.step(dt, car); }
+  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Lake.step(dt, car.x, car.z); W.bridgeLights(dt, car.x, car.z); window.Rain.step(dt, car); window.Particles.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
-  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); window.Grass.draw(camera); aimSun(); window.Particles.draw(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
+  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); window.Lake.draw(camera); lod(); window.Grass.draw(camera); aimSun(); window.Particles.draw(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
   function easier() { if (window.Effects.lower()) toast('Picture quality lowered to ' + window.Effects.names[window.Effects.level] + ' to keep the game smooth'); else if (ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); } steady(); }
   function better() { // after a long smooth spell: back up one step, resolution first
     calm = 0; if (ratio < full) { ratio = Math.min(full, ratio / .85); renderer.setPixelRatio(ratio); } else if (!window.Effects.raise()) return; since = 0; steady();
@@ -150,13 +151,13 @@
   }
 
   function* parts() {
-    yield* W.build(); yield ['Switching on the lights', .612]; scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh);
-    window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene);
+    yield* W.build(); yield ['Switching on the lights', .612]; scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh, window.Lake.group);
+    window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene); W.release(W.group);
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
-    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
+    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5); window.Platform.guard(renderer.domElement); { const b = window.Platform.back(); if (b) car.toRoad(b.x, b.z, 5); }
     window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, get limit() { return limit; }, set limit(v) { limit = v; }, get sharpness() { return ratio / full; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
-    W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init();
+    W.everything(); W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init();
     yield ['Preparing the picture', .665]; const ready = window.Effects.warm(camera); yield ['Preparing the picture', .905, ready]; yield ['Preparing the picture', 1]; draw(0); // the first picture is the slowest: it is drawn behind the loading screen
   }
   window.Loading.run(parts()).then(() => { window.UI.start(); if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); }); }, e => { window.Loading.fail('The city could not be built. Reload the page to try again.'); throw e; });

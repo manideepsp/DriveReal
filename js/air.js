@@ -4,15 +4,17 @@
   'use strict';
   const T = THREE, X = window.Air = { tick: 0, time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
-  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 }, nShore: { value: white }, nShoreBox: { value: new T.Vector4(0, 0, 1, 16) } };
+  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 }, nMirLake: { value: 0 }, nCab: { value: new T.Vector4(0, 0, 1, 0) }, nCabA: { value: new T.Vector3() }, nCabB: { value: new T.Vector3() }, nCabC: { value: new T.Vector3() }, nCabT: { value: 0 }, nCabOn: { value: 0 }, nShore: { value: white }, nShoreBox: { value: new T.Vector4(0, 0, 1, 16) } }; Object.assign(U, window.Hills.u);
 
   // ------------------------------------------------------------------ what every lit material learns
   const C = T.ShaderChunk; if (window.LITE) C.common = '#define L_NOISE\n#define L_SHADOW\n#define L_ENV\n' + C.common;
-  C.shadowmap_pars_vertex += '\n#ifdef STANDARD\nvarying vec3 vNW;\n#endif\n';
-  C.shadowmap_vertex += '\n#ifdef STANDARD\n{ vec4 nw = vec4(transformed, 1.);\n#ifdef USE_BATCHING\nnw = batchingMatrix * nw;\n#endif\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvNW = (modelMatrix * nw).xyz; }\n#endif\n';
+  C.shadowmap_pars_vertex += '\n#ifdef STANDARD\nvarying vec3 vNW; varying float vLift;\n#endif\n';
+  C.shadowmap_vertex += '\n#ifdef STANDARD\n{ vec4 nw = vec4(transformed, 1.);\n#ifdef USE_BATCHING\nnw = batchingMatrix * nw;\n#endif\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvNW = (modelMatrix * nw).xyz; vLift = lift; }\n#endif\n';
   C.shadowmap_pars_fragment += `
 #ifdef STANDARD
-  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk, nMirY;
+  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk, nMirY, nMirLake; varying float vLift; uniform vec4 nCab; uniform vec3 nCabA, nCabB, nCabC; uniform float nCabT, nCabOn;
+  vec3 cabLight(float s) { s = fract(s) * 3.; return s < 1. ? mix(nCabA, nCabB, smoothstep(.65, 1., s)) : s < 2. ? mix(nCabB, nCabC, smoothstep(.65, 1., s - 1.)) : mix(nCabC, nCabA, smoothstep(.65, 1., s - 2.)); } // the programmed lights of the cable bridge
+
   uniform sampler2D nNoise;
 #ifdef AIR_WATER
   uniform sampler2D nShore; uniform vec4 nShoreBox;
@@ -170,7 +172,7 @@
   }
   #endif
   #ifdef AIR_GROUND
-  float mw = nMirOn * (1. - smoothstep(.25, .8, abs(vNW.y - nMirY))); if (nWet > 0. && mw > 0.) { // the city upside down in the puddles, and smeared on the wet asphalt between them
+  float mw = nMirOn * (1. - nMirLake) * (1. - smoothstep(.25, .8, abs(vNW.y - nMirY))); if (nWet > 0. && mw > 0.) { // the city upside down in the puddles, and smeared on the wet asphalt between them
     vec4 mq = nMirM * vec4(vNW.x, nMirY, vNW.z, 1.); vec2 mu = mq.xy / mq.w + rip * .06; float fr = .05 + .95 * pow(1. - clamp(dot(normal, geometryViewDir), 0., 1.), 5.);
     vec3 sharp = texture2D(nMir, mu).rgb, soft = vec3(0.); float ro = an(vNW.xz * 7.) + an(vNW.xz * 23.) - 1., jt = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5; for (int i = -4; i <= 4; i++) { float k = (float(i) + jt) * .25; soft += min(textureLod(nMir, mu + vec2(ro * .012, k * .15 + ro * .02), 2.2 + abs(k)).rgb, vec3(12.)) * exp(-k * k * 2.6); } soft /= 4.35; // drawn out up and down, as rough wet asphalt does
     #if defined(AIR_SURF) && AIR_SURF == 2
@@ -183,7 +185,7 @@
     reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular * mix(soak, 1., pud), mix(soft * (fr * .62 + .03) * soak, sharp * min(1., fr * 1.2 + .05), pud), mw); }
   #endif
   #ifdef AIR_WATER
-  if (nMirOn > 0. && nMirY < .5) { // the banks, upside down in the lake
+  if (nMirOn > 0. && nMirLake > 0. && abs(vNW.y + vLift - nMirY) < 1.5) { // the banks, upside down in the lake
     vec4 mq = nMirM * vec4(vNW.x, nMirY, vNW.z, 1.); float calm = 1. / (1. + length(vNW - cameraPosition) * .03); vec2 mu = mq.xy / mq.w + nN.xz * vec2(.2, .34) * calm; vec2 rim = smoothstep(vec2(0.), vec2(.04), mu) * smoothstep(vec2(0.), vec2(.04), 1. - mu); float fr = .03 + .97 * pow(1. - clamp(dot(normal, geometryViewDir), 0., 1.), 5.);
     vec3 im = (textureLod(nMir, mu, 1.).rgb + textureLod(nMir, mu + vec2(0., .014), 1.6).rgb + textureLod(nMir, mu - vec2(0., .014), 1.6).rgb) / 3.; reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, im * fr, rim.x * rim.y * nMirOn); }
   #endif
@@ -203,6 +205,19 @@
   #endif
       ; }
     if (nBrk > 0. && f < -4.) { float b = -f - 4., a = s / (b + 1.); sum += vec3(1., .05, .02) * nBrk * exp(-a * a * 2.2) * (1. - smoothstep(-.2, 1.2, d.y)) * 2.4 / (1. + b * b * .5); }
+    if (nCabOn > 0.) { vec2 cq = vNW.xz - nCab.xy; float along = dot(cq, nCab.zw), side = abs(cq.y * nCab.z - cq.x * nCab.w);
+  #ifdef AIR_CABLE
+      #if AIR_CABLE == 1
+        totalEmissiveRadiance += cabLight(abs(abs(along) - 117.) / 80. - nCabT) * 1.5 * nCabOn;
+      #elif AIR_CABLE == 2
+        totalEmissiveRadiance += diffuseColor.rgb * (cabLight(vNW.y / 60. - nCabT * .6) * (.12 + .5 * exp(-max(vNW.y - 8., 0.) / 9.) + .55 * smoothstep(20., 32., vNW.y)) * (.55 + .45 * abs(nN.x * nCab.z + nN.z * nCab.w))) * nCabOn;
+      #else
+        totalEmissiveRadiance += cabLight(along / 90. - nCabT) * 2.6 * nCabOn;
+      #endif
+  #else
+      if (side < 26. && abs(along) < 230.) sum += cabLight(abs(abs(along) - 117.) / 80. - nCabT) * .34 * nCabOn * (1. - smoothstep(13., 26., side)) * (1. - smoothstep(190., 230., abs(along))) * smoothstep(4., 6.5, vNW.y);
+  #endif
+    }
     reflectedLight.directDiffuse += base * sum * nNight;
     float gl = max(0., 1. - roughnessFactor);
     #ifdef AIR_GROUND
@@ -221,9 +236,9 @@
   X.LIGHT = 'uniform float nNight; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; vec3 lampLight(vec3 w){ if (nNight <= 0.) return vec3(0.); vec3 l = texture2D(nMap, (w.xz - nBox.xy) * nBox.zw).rgb; l = l * l * 2. * (1. - smoothstep(8., 13., w.y - nCar.y)); vec3 d = w - nCar.xyz; float f = dot(d.xz, nDir.xy), a = (d.x * nDir.y - d.z * nDir.x) / (f + 1.2); if (nCar.w > 0. && f > 0. && f < 70.) l += vec3(1., .93, .8) * exp(-a * a * 9.) * exp(-max(d.y, 0.) * 14. / (f + 4.)) * smoothstep(0., 2., f) * 40. / (9. + f * f * .055); return l * nNight; }\n'; X.tone = new T.Vector3();
 
   // ------------------------------------------------------------------ glows: soft round points, for lamp heads and vehicle lights
-  const gu = { scale: { value: 500 }, power: { value: 1 }, haze: { value: .0012 } };
+  const gu = { ...window.Hills.u, scale: { value: 500 }, power: { value: 1 }, haze: { value: .0012 } };
   const gm = new T.ShaderMaterial({ uniforms: gu, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vC; varying float vS; uniform float scale, haze; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); float d = -p.z; p.xyz *= 1. - .35 / max(d, 1.); vC = color * exp(-d * haze); gl_Position = projectionMatrix * p; float s = size * scale / max(d, .1); vC *= min(1., s / 2.); gl_PointSize = vS = clamp(s, 2., 260.); }',
+    vertexShader: window.Hills.GLSL + 'attribute vec3 color; attribute float size; varying vec3 vC; varying float vS; uniform float scale, haze; void main(){ vec4 p = modelViewMatrix * vec4(position + vec3(0., hill(position), 0.), 1.); float d = -p.z; p.xyz *= 1. - .35 / max(d, 1.); vC = color * exp(-d * haze); gl_Position = projectionMatrix * p; float s = size * scale / max(d, .1); vC *= min(1., s / 2.); gl_PointSize = vS = clamp(s, 2., 260.); }',
     fragmentShader: 'uniform float power, haze; varying vec3 vC; varying float vS; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float v = exp(-r * r * clamp(vS * .8, 3.5, 60.)) + (haze > .002 ? .2 : .085) * pow(1. - r, 3.); gl_FragColor = vec4(vC * v * power, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
   function points(n) { const g = new T.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['size', 1]]) { const a = new T.BufferAttribute(new Float32Array(n * s), s); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); } const p = new T.Points(g, gm); p.frustumCulled = false; p.renderOrder = 400; p.n = 0; p.max = n; return p; }
   const put = (p, x, y, z, r, g, b, s) => { if (p.n >= p.max) return; const i = p.n++, a = p.geometry.attributes; a.position.array[i * 3] = x; a.position.array[i * 3 + 1] = y; a.position.array[i * 3 + 2] = z; a.color.array[i * 3] = r; a.color.array[i * 3 + 1] = g; a.color.array[i * 3 + 2] = b; a.size.array[i] = s; };
@@ -236,6 +251,7 @@
     for (const l of W.lamps) { const x = l.x - Math.cos(l.r) * 2.2, z = l.z + Math.sin(l.r) * 2.2; L.push([x, l.y ? l.y + 8.75 : 8.75, z, 17, 1, .74, .44, 1]); }
     for (const p of W.medians) L.push([p[0], 9.5, p[1], 19, 1, .8, .55, .85]); // tubes under the metro line
     S.poles.forEach((p, i) => { if (i % 2 === 0) L.push([p.x, 5.6, p.z, 10, .8, .9, 1, .6]); });
+    for (const p of W.parkLamps || []) L.push([p[0], p[1], p[2], 12, 1, .84, .6, .9]);
     for (const p of S.stalls) L.push([p.x + Math.sin(p.r) * .9, 2.2, p.z + Math.cos(p.r) * .9, 6.5, 1, .8, .5, .95]);
     for (const p of W.shopLamps || []) L.push([p[0], p[1], p[2], 6.5, 1, .82, .56, .9]); for (const p of window.Facades.shops) L.push([p[0], 0, p[1], 6.5, 1, .78, .5, .5]);
     for (const p of window.Metro.lights()) L.push(p); for (const b2 of W.buildings) if (b2.custom && !b2.skip) b2.o.forEach((p, i) => { const e = b2.o[(i + 1) % b2.o.length], n = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; for (let d = 7; d < n; d += 14) L.push([p[0] + (e[0] - p[0]) * d / n + (e[1] - p[1]) / n * 3, 0, p[1] + (e[1] - p[1]) * d / n - (e[0] - p[0]) / n * 3, 11, 1, .82, .58, .7]); }); // soft light round the landmarks
@@ -270,7 +286,8 @@
           gl_FragColor = vec4(mix(c, low, smoothstep(0., .06, -v.y)), 1.); }` });
     s.add(new T.Mesh(new T.SphereGeometry(50, 48, 32), mat)); const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); new T.CubeCamera(.1, 100, rt).update(renderer, s); s.children[0].geometry.dispose(); mat.dispose(); return rt;
   }
-  function sky(t) { const k = X.time + (X.wet ? ' wet' : ''); if (!skies[k]) { const bg = bake(window.MOBILE ? 512 : 1024, t, t.disc, t.top, t.haze), e = bake(256, t, 0, t.envTop, t.envLow), pm = new T.PMREMGenerator(renderer); skies[k] = { bg: bg.texture, env: pm.fromCubemap(e.texture).texture }; pm.dispose(); e.dispose(); } return skies[k]; } // each sky is made once
+  function sky(t) { window.Hills.lift(0); try { return paintSky(t); } finally { window.Hills.lift(1); } }
+  function paintSky(t) { const k = X.time + (X.wet ? ' wet' : ''); if (!skies[k]) { const bg = bake(window.MOBILE ? 512 : 1024, t, t.disc, t.top, t.haze), e = bake(256, t, 0, t.envTop, t.envLow), pm = new T.PMREMGenerator(renderer); skies[k] = { bg: bg.texture, env: pm.fromCubemap(e.texture).texture }; pm.dispose(); e.dispose(); } return skies[k]; } // each sky is made once
 
   X.apply = function () {
     const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; { const h = new T.Color(t.haze), c = new T.Color(...t.cloud); U.nSkyT.value.set(t.envTop).lerp(h, .55).lerp(c, t.cover ? .5 : .12); U.nSkyB.value.set(t.envLow).lerp(h, .12); } /* light from the sky in two colours, for the light way of drawing */ scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = X.expo = t.exp;

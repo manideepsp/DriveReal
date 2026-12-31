@@ -198,7 +198,7 @@
       W.stats.cable = { x: mid[0], z: mid[1], ux, uz, gap: at(0).gap, gapPylon: [at(-117).gap, at(117).gap] };
     },
     build() {
-      const { ux, uz, rs, offset, mid } = this.axis, p = new U.Geo(), k = new U.Geo(), white = U.col('#dfe2e4'), edge = U.col('#c3c8cb'), px = -uz, pz = ux;
+      const { ux, uz, rs, offset, mid } = this.axis, tower = new U.Geo(), led = new U.Geo(), k = new U.Geo(), lit = (m, n) => window.Air.flag(m, 'AIR_CABLE', n); let p = tower; const white = U.col('#dfe2e4'), edge = U.col('#c3c8cb'), px = -uz, pz = ux;
       const lines = [];
       for (const s of [-1, 1]) {
         // flat slab, wide along the road and thin across it: a fork with rounded shoulders holding a ribbed bud, 42 m above the deck
@@ -211,20 +211,24 @@
         for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const n = [-j, i], P = (a, b) => [c.x + ux * 2.9 * a + px * 2.7 * b, c.z + uz * 2.9 * a + pz * 2.7 * b], A = P(i, j), B = P(n[0], n[1]); U.solid(A[0], A[1], B[0], B[1], 0, Y - 1.4, 'pier'); }
         for (let n = 0; n < 13; n++) for (const d of [-1, 1]) { const e = this.at(s * this.half + d * (13 + n * 6.1)), y = 12 + n * 1.35, o = half(y) + .05; lines.push([[c.x + ux * d * o, Y + y, c.z + uz * d * o], [e.x, e.y + .4, e.z]]); }
       }
-      const g = new T.CylinderGeometry(.13, .13, 1, 6), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: '#f4f5f3', roughness: .4 }), lines.length), O = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
+      const g = new T.CylinderGeometry(.13, .13, 1, 6), m = new T.InstancedMesh(g, lit(new T.MeshStandardMaterial({ color: '#f4f5f3', roughness: .4 }), '1'), lines.length), O = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
       lines.forEach(([a, b], i) => { v.set(...sub(b, a)); const l = v.length(); O.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); O.quaternion.setFromUnitVectors(up, v.normalize()); O.scale.set(1, l, 1); O.updateMatrix(); m.setMatrixAt(i, O.matrix); });
       m.castShadow = true; m.computeBoundingSphere(); W.group.add(m);
       // median between the carriageways, black and yellow kerbs, slatted railings
-      const yel = U.col('#e3b21c'), blk = U.col('#1d1e20'), rail = U.col('#b9bec2'), slat = U.col('#4a4e50'); let n = 0;
+      p = new U.Geo(); const yel = U.col('#e3b21c'), blk = U.col('#1d1e20'), rail = U.col('#b9bec2'), slat = U.col('#4a4e50'); let n = 0;
       for (let d = -230; d < 230; d += 2) {
         const a = this.at(d), b = this.at(d + 2); if (a.gap > 0 && a.gap < 12 && a.y > 1.2) { const w = a.gap / 2 + .1, l = [a.x - px * w, a.y - .02, a.z - pz * w], r = [a.x + px * w, a.y - .02, a.z + pz * w], l1 = [b.x - px * w, b.y - .02, b.z - pz * w], r1 = [b.x + px * w, b.y - .02, b.z + pz * w]; quad(p, l, r, r1, l1, edge); quad(p, l1, r1, r, l, edge); }
         for (const r of rs) { const q = offset(r, mid[0] + ux * d, mid[1] + uz * d); if (q.h < 1.2) continue; const e = offset(r, mid[0] + ux * (d + 2), mid[1] + uz * (d + 2)); for (const w of [-1, 1]) { const o = (r.hw - .14) * w; beam(k, [q.x + px * o, q.h + .16, q.z + pz * o], [e.x + px * o, e.h + .16, e.z + pz * o], .24, .34, n % 2 ? yel : blk);
-          const o2 = (r.hw + .15) * w; for (const [y, h, col] of [[.5, .12, slat], [.74, .12, slat], [.98, .12, slat], [1.24, .09, rail]]) beam(p, [q.x + px * o2, q.h + y, q.z + pz * o2], [e.x + px * o2, e.h + y, e.z + pz * o2], .08, h, col); beam(p, [q.x + px * o2, q.h + .2, q.z + pz * o2], [q.x + px * o2, q.h + 1.24, q.z + pz * o2], .16, .07, slat); } }
+          const o2 = (r.hw + .15) * w; { const o3 = o2 + .1 * w; beam(led, [q.x + px * o3, q.h + 1.36, q.z + pz * o3], [e.x + px * o3, e.h + 1.36, e.z + pz * o3], .07, .07, edge); } for (const [y, h, col] of [[.5, .12, slat], [.74, .12, slat], [.98, .12, slat], [1.24, .09, rail]]) beam(p, [q.x + px * o2, q.h + y, q.z + pz * o2], [e.x + px * o2, e.h + y, e.z + pz * o2], .08, h, col); beam(p, [q.x + px * o2, q.h + .2, q.z + pz * o2], [q.x + px * o2, q.h + 1.24, q.z + pz * o2], .16, .07, slat); } }
         n++;
       }
-      W.group.add(p.mesh(M.paint), k.mesh(M.paint));
+      const own = n => { const m = M.paint.clone(); m.defines = Object.assign({}, m.defines); return lit(m, n); }; const strip = led.mesh(own('3')); strip.castShadow = false; W.group.add(tower.mesh(own('2')), strip, p.mesh(M.paint), k.mesh(M.paint));
     }
   });
+  // The lights run through a programme at night: violet, green and white; the flag's colours; a rainbow; gold; blue and white. Each holds for a while and fades into the next.
+  const SHOWS = [['#8a2be2', '#19d46b', '#ffffff', .05], ['#ff7a1a', '#ffffff', '#12a03a', .035], ['#ff2a5f', '#2a62ff', '#19e0a0', .07], ['#ffb03a', '#ff7a2a', '#ffe0a0', .03], ['#2a50ff', '#e8f0ff', '#18b8ff', .09]].map(s => [...s.slice(0, 3).map(c => { const q = new T.Color(c); return new T.Vector3(q.r, q.g, q.b); }), s[3]]); let clock = 0;
+  W.bridgeLights = (dt, x, z) => { const u = window.Air.u, c = W.stats.cable, HOLD = 16; u.nCab.value.set(c.x, c.z, c.ux, c.uz); u.nCabOn.value = Math.hypot(x - c.x, z - c.z) < 1500 ? window.Air.night : 0; clock += dt; const i = Math.floor(clock / HOLD), k = Math.max(0, clock / HOLD - i - .85) / .15, a = SHOWS[i % SHOWS.length], b = SHOWS[(i + 1) % SHOWS.length]; ['nCabA', 'nCabB', 'nCabC'].forEach((n, j) => u[n].value.lerpVectors(a[j], b[j], k)); u.nCabT.value = (u.nCabT.value + dt * (a[3] + (b[3] - a[3]) * k)) % 300; if (window.Lake) window.Lake.glow.copy(u.nCabA.value).lerp(u.nCabC.value, .5).multiplyScalar(.9).addScalar(.12); };
+  W.bridgeShow = i => { clock = i * 16; };
 
   // ------------------------------------------------------------------ 5. Inorbit Mall
   L.push({

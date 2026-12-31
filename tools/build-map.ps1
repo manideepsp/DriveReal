@@ -7,7 +7,7 @@
 param(
   [double]$South = 17.430, [double]$West = 78.366,
   [double]$North = 17.462, [double]$East = 78.402,
-  [string]$RawFile = ''
+  [string]$RawFile = '', [string]$Out = '', [switch]$Append   # -Append: writes an extra piece that is added to the map (tools/build-east.ps1)
 )
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
@@ -131,7 +131,8 @@ $js = "// Map data (c) OpenStreetMap contributors, ODbL 1.0 - https://www.openst
   "`"roads`":[`n$($roads -join ",`n")],`n`"buildings`":[`n$($blds -join ",`n")],`n`"areas`":[`n$($areas -join ",`n")],`n" +
   "`"rails`":[`n$($rails -join ",`n")],`n`"trees`":[$($trees -join ',')]};`n"
 New-Item -ItemType Directory -Force (Join-Path $root 'data') | Out-Null
-$out = Join-Path $root 'data\map.js'
+if ($Append) { $js = $js.Replace('window.MAP_DATA={', '(function(){const E={').TrimEnd() + "`n(function(D){for(const k of ['roads','buildings','areas','rails'])for(const r of E[k])D[k].push(r);D.trees.push(...E.trees);if(window.HEIGHTS)for(const b of E.buildings)HEIGHTS.push([0,0]);D.core=D.bounds;D.bounds=[-19116,-17692,35600,26800];})(window.MAP_DATA);})();`n" }
+$out = if ($Out) { $Out } else { Join-Path $root 'data\map.js' }
 [IO.File]::WriteAllText($out, $js, (New-Object Text.UTF8Encoding $false))
 Write-Host "roads $($roads.Count)  buildings $($blds.Count)  areas $($areas.Count)  rails $($rails.Count)  trees $($trees.Count / 2)"
 Write-Host "wrote $out ($([Math]::Round((Get-Item $out).Length / 1MB, 2)) MB)"
