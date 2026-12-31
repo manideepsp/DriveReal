@@ -22,12 +22,13 @@
     unit(M.tail, '{ float a = abs(vOP.x), bar = .45 + .55 * smoothstep(.35, .6, abs(sin(vOP.y * 105.))), back = 1. - smoothstep(.505, .51, a); if (vOP.y < .6) back = 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), back); totalEmissiveRadiance = totalEmissiveRadiance * bar * (1. - back) + vec3(1., .96, .88) * back * uRev * 3.; }');
     unit(M.turn, 'totalEmissiveRadiance += vec3(1., .36, .02) * (vOP.x > 0. ? uTurn.x : uTurn.y) * 4.;');
     const q = S.car(S.CARS.player, true); for (const k in q.g) { const m = q.mesh(k, M[k]); if (k === 'glass') m.castShadow = false; shell.add(m); }
+    const DISC = new T.CircleGeometry(.215, 32); M.spin = new T.MeshStandardMaterial({ color: '#7d8084', roughness: .5, metalness: .6, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); M.spin.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vOP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position;'); s.fragmentShader = 'varying vec3 vOP;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float ring = length(vOP.xy) / .215; diffuseColor.rgb *= .25 + .75 * smoothstep(.75, .95, ring) + .35 * (1. - smoothstep(.15, .3, ring)) + .05 * sin(ring * 40.); diffuseColor.a *= 1. - smoothstep(.96, 1., ring);'); }; window.Air.flag(M.spin, 'AIR_DARK');
     const wheels = [], sides = {}; for (const m of [-1, 1]) { const w = new S.Parts(); S.wheel(w, 0, 0, 0, .33, .22, m, true); sides[m] = w; }
     for (const [x, z] of [[-.77, -1.3], [.77, -1.3], [-.77, 1.3], [.77, 1.3]]) {
       const pivot = new T.Group(), spin = new T.Group(); pivot.position.set(x, .33, z); pivot.add(spin); g.add(pivot);
-      const w = sides[Math.sign(x)]; for (const k in w.g) spin.add(w.mesh(k, M[k])); wheels.push({ pivot, spin, front: z < 0 });
+      const w = sides[Math.sign(x)]; for (const k in w.g) spin.add(w.mesh(k, M[k])); const haze = new T.Mesh(DISC, M.spin); haze.position.x = Math.sign(x) * .125; haze.rotation.y = Math.sign(x) * Math.PI / 2; haze.renderOrder = 2; pivot.add(haze); wheels.push({ pivot, spin, front: z < 0 });
     }
-    for (const k of ['glass', 'paint', 'rim', 'chrome', 'disc']) window.Air.flag(M[k], 'AIR_DARK'); return { g, body, wheels, tail: M.tail, dash: M.dash, lamps };
+    for (const k of ['glass', 'paint', 'rim', 'chrome', 'disc']) window.Air.flag(M[k], 'AIR_DARK'); return { g, body, wheels, blurred: M.spin, tail: M.tail, dash: M.dash, lamps };
   }
   class Car {
     constructor() {
@@ -105,6 +106,7 @@
       this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(this.slope, this.yaw, 0, 'YXZ');
       this.body.rotation.set(this.pitch, 0, this.roll);
       for (const w of this.wheels) { w.spin.rotation.x -= this.speed * dt / .33; if (w.front) w.pivot.rotation.y = this.steer; }
+      const fast = clamp((Math.abs(this.speed) - 5) / 9, 0, 1); this.blurred.opacity = window.Effects.level > 1 ? fast * .82 : 0; this.blurred.visible = this.blurred.opacity > 0;
       const dark = window.Air.night > 0, L = this.lamps, s = this.steer; this.tail.emissiveIntensity = this.braking ? dark ? 8 : 3 : dark ? 2.2 : .1; this.dash.emissiveIntensity = dark ? 1.2 : .3; L.uRev.value = this.speed < -.3 ? 1 : 0;
       // the indicator comes on when the wheel is held over at town speed, and goes off again once it is straight
       if (Math.abs(this.speed) > .5 && Math.abs(this.speed) < 13 && Math.abs(s) > .16) { this.held = (this.held || 0) + dt; if (this.held > .25) this.sign = Math.sign(s); } else { this.held = 0; if (Math.abs(s) < .05) this.sign = 0; }
