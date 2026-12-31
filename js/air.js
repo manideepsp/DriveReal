@@ -22,6 +22,26 @@
   C.emissivemap_fragment += `
 #ifdef STANDARD
   vec3 nN = inverseTransformDirection(normal, viewMatrix); float pud = 0.; vec2 rip = vec2(0.);
+  #ifdef AIR_SURF
+  { vec2 w = vNW.xz; float big = an(w * .043 + 3.), mid = an(w * .29 + 11.);
+  #if AIR_SURF == 1 // asphalt: slow change of tone, tarred repairs with a seam, stains
+    float fine = an(w * 2.1), wear = an(vec2(w.x * .9 + w.y * .4, w.y * .9 - w.x * .4) * .8); vec2 pq = mat2(.94, .34, -.34, .94) * w * vec2(.13, .21), pi = floor(pq), pf = fract(pq); float ph = ah(pi + 2.3);
+    vec2 pe = min(pf - ah(pi + 4.) * .3, .92 - ah(pi + 7.) * .3 - pf); float edge = min(pe.x / .13, pe.y / .21), patch_ = step(.88, ph) * smoothstep(0., .03, edge), seam = step(.88, ph) * smoothstep(-.06, 0., edge) * (1. - smoothstep(.0, .09, edge));
+    float stain = smoothstep(.66, .86, fine * .45 + mid * .4 + wear * .2);
+    diffuseColor.rgb *= (.78 + .3 * big + .2 * (mid - .5) + .1 * (wear - .5)) * mix(1., .72, patch_) * (1. - .45 * seam) * (1. - .32 * stain); roughnessFactor = clamp(roughnessFactor * (.84 + .24 * mid) - .2 * stain - .1 * patch_ - .25 * seam, .3, 1.);
+  #elif AIR_SURF == 2 // open ground: dust and dry grass
+    float g = smoothstep(.4, .62, big * .5 + mid * .3 + an(w * 1.1) * .22), bare = smoothstep(.6, .78, an(w * .11 + 21.) * .7 + an(w * .9) * .3); diffuseColor.rgb *= mix(vec3(1.04, .97, .86), vec3(.62, .74, .4), g * .8 * (1. - bare)) * (.84 + .3 * an(w * .6 + 5.)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, .96, .82), bare);
+  #elif AIR_SURF == 3 // cast concrete and plaster
+    float side = 1. - abs(nN.y), al = dot(w, normalize(vec2(-nN.z, nN.x) + 1e-4)); float run = smoothstep(.5, .85, an(vec2(al * 1.7, vNW.y * .13)) * .6 + an(vec2(al * .2, vNW.y * .3)) * .5), foot = 1. - smoothstep(0., 1. + an(vec2(al * 1.1, 2.)), vNW.y); float gr = (run * .34 + foot * .42) * side + (1. - side) * .12 * mid;
+    diffuseColor.rgb *= (.88 + .24 * an(vec2(al * .16, vNW.y * .2) + big)) * mix(vec3(1.), vec3(.5, .46, .39), gr); roughnessFactor = min(1., roughnessFactor + gr * .2);
+  #elif AIR_SURF == 5 // lake: small waves in two sets, calmer patches between them
+    vec2 wv = vec2(0.); float amp = (.35 + .9 * big) * .09 / (1. + length(vViewPosition) * .006); for (int i = 0; i < 4; i++) { float fi = float(i), an0 = .6 + fi * 1.9; vec2 dr = vec2(cos(an0), sin(an0)); float fq = .55 + fi * .83; wv += dr * cos(dot(w, dr) * fq + nTime * (.9 + fi * .35) + 5. * an(w * .12 + fi * 4.)) * amp; } wv += (vec2(an(w * 2.3 + nTime * .5), an(w * 2.3 + 9. - nTime * .4)) - .5) * amp * 1.6;
+    normal = normalize((viewMatrix * vec4(wv.x, 1., wv.y, 0.)).xyz); diffuseColor.rgb *= .75 + .4 * mid;
+  #else
+    diffuseColor.rgb *= .84 + .2 * big + .16 * mid - .12 * smoothstep(.62, .85, an(w * 1.7) * .6 + mid * .4);
+  #endif
+  }
+  #endif
   if (nWet > 0.) { float up = smoothstep(.5, .95, nN.y);
   #ifdef AIR_GROUND
     pud = smoothstep(.53, .6, an(vNW.xz * .085) * .62 + an(vNW.xz * .37 + 5.) * .38) * AIR_GROUND; float far = 1. / (1. + length(vViewPosition) * .07);
@@ -31,6 +51,7 @@
     roughnessFactor = mix(roughnessFactor, roughnessFactor * .55, .3 + .7 * up); diffuseColor.rgb *= 1. - .22 * nWet;
   #endif
     nN = inverseTransformDirection(normal, viewMatrix); }
+  { vec3 e0 = dFdx(normal), e1 = dFdy(normal); roughnessFactor = sqrt(min(1., roughnessFactor * roughnessFactor + min(.16, .35 * (dot(e0, e0) + dot(e1, e1))))); } // relief finer than a pixel spreads the highlight, so it does not sparkle
   if (nNight > 0.) {
   #ifdef AIR_FACADE
     { float kind = floor(vF.z + .5); vec2 g = vF.xy * 4., cell = floor(g), id = floor(vColor.rg * 255. + .5) * .37 + floor(vAcc.bg * 255. + .5) * .61 + kind; float r1 = ah(cell * .731 + id), r2 = ah(cell * 1.37 + id + 9.1), fl = ah(vec2(cell.y * .77, id.x + id.y));
@@ -57,6 +78,15 @@
 `;
   C.aomap_fragment += `
 #ifdef STANDARD
+  #if !defined(AIR_GROUND) && !defined(AIR_WATER)
+  if (roughnessFactor < .5) { // the city round about, in anything shiny: a rough skyline standing in front of the sky, and the ground below it
+    vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9. + (vNW.x + vNW.z) * .012, b0 = floor(az), bh = mix(ah(vec2(b0, 3.)), ah(vec2(b0 + 1., 3.)), smoothstep(.9, 1., fract(az))), blur = .012 + roughnessFactor * .3, sky = smoothstep(-blur, blur, rw.y - .05 - .24 * bh * bh), land = smoothstep(-.03 - blur, .03 + blur, rw.y);
+    vec3 city = mix(vec3(.3, .29, .27), mix(vec3(.4, .4, .42), vec3(.72, .66, .58), ah(vec2(b0, 8.))) * (.8 + .35 * step(.5, fract(rw.y * 42.))), land); city = mix(city, vec3(1.), sky); reflectedLight.indirectSpecular *= city;
+    #ifdef USE_CLEARCOAT
+      clearcoatSpecularIndirect *= city;
+    #endif
+  }
+  #endif
   #ifdef AIR_GROUND
   if (nWet > 0. && nMirOn > 0. && abs(vNW.y) < .3) { // the city upside down in the puddles, and smeared on the wet asphalt between them
     vec4 mq = nMirM * vec4(vNW.x, 0., vNW.z, 1.); vec2 mu = mq.xy / mq.w + rip * .06; float fr = .05 + .95 * pow(1. - clamp(dot(normal, geometryViewDir), 0., 1.), 5.);

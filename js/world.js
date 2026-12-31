@@ -153,7 +153,7 @@
     // asphalt: stone chips standing out of the binder, hairline cracks, slightly polished patches
     const N = 1024, [ac, ag] = canvas(N, N), [, ah] = canvas(N, N), [rc, rg] = canvas(N, N);
     speckle(ag, N, N, '#8a8a8a', 30, 90); speckle(ah, N, N, '#808080', 70, 0); speckle(rg, N, N, '#dcdcdc', 26, 150);
-    for (let i = 0; i < 15000; i++) { const x = rnd() * N, y = rnd() * N, r = 1 + rnd() * 1.8, v = 150 + rnd() * 95; ah.fillStyle = `rgba(${v},${v},${v},.8)`; ah.beginPath(); ah.arc(x, y, r, 0, 6.3); ah.fill(); const c = 105 + rnd() * 90; ag.fillStyle = `rgba(${c},${c},${c - 4},.5)`; ag.beginPath(); ag.arc(x, y, r, 0, 6.3); ag.fill(); }
+    for (let i = 0; i < 30000; i++) { const x = rnd() * N, y = rnd() * N, r = .6 + rnd() * rnd() * 2, v = 150 + rnd() * 95; ah.fillStyle = `rgba(${v},${v},${v},.8)`; ah.beginPath(); ah.arc(x, y, r, 0, 6.3); ah.fill(); const c = 105 + rnd() * 90; ag.fillStyle = `rgba(${c},${c},${c - 4},.5)`; ag.beginPath(); ag.arc(x, y, r, 0, 6.3); ag.fill(); }
     for (let i = 0; i < 9; i++) {
       let x = rnd() * N, y = rnd() * N, a = rnd() * 6.3; const pts = [[x, y]]; for (let k = 0; k < 34; k++) { a += (rnd() - .5) * 1.1; pts.push([x += Math.cos(a) * 9, y += Math.sin(a) * 9]); }
       for (const [q, c, l] of [[ag, 'rgba(45,45,45,.3)', 1.4], [ah, 'rgba(20,20,20,.5)', 2]]) { q.strokeStyle = c; q.lineWidth = l; q.beginPath(); pts.forEach((a, n) => n ? q.lineTo(a[0], a[1]) : q.moveTo(a[0], a[1])); q.stroke(); }
@@ -163,6 +163,12 @@
     const [sc, sg] = canvas(512, 512), [, sh] = canvas(512, 512); speckle(sg, 512, 512, '#c9c9c9', 60, 70); speckle(sh, 512, 512, '#808080', 80, 120);
     const soil = { map: texture(sc, true), normalMap: normalMap(sh, 512, 512, 1.6) };
 
+    // open ground: dust, pebbles and dry stalks
+    const [ec, eg] = canvas(N, N), [, eh] = canvas(N, N); speckle(eg, N, N, '#c4c4c2', 44, 80); speckle(eh, N, N, '#808080', 50, 60);
+    for (let i = 0; i < 2600; i++) { const x = rnd() * N, y = rnd() * N, q = .8 + rnd() * rnd() * 4, v = 130 + rnd() * 110; eg.fillStyle = `rgb(${v},${v * .97},${v * .92})`; eh.fillStyle = `rgba(235,235,235,.8)`; for (const g of [eg, eh]) { g.beginPath(); g.ellipse(x, y, q, q * .75, rnd() * 3, 0, 6.3); g.fill(); } }
+    for (let i = 0; i < 9000; i++) { const x = rnd() * N, y = rnd() * N, a = rnd() * 6.3, l = 5 + rnd() * 13, v = 110 + rnd() * 135; eg.strokeStyle = `rgba(${v},${v},${v * .85},.6)`; eh.strokeStyle = 'rgba(215,215,215,.55)'; for (const g of [eg, eh]) { g.lineWidth = 1 + (i % 3) * .4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .5 + 2, y + Math.sin(a) * l * .5 - 2, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
+    const earth = { map: texture(ec, true), normalMap: normalMap(eh, N, N, 2) };
+
     // cast concrete: 5 m tile with formwork seams, tie holes, blowholes and rain streaks
     const [cc, cg] = canvas(512, 512), [, ch] = canvas(512, 512), [qc, qg] = canvas(512, 512);
     speckle(cg, 512, 512, '#d2d1cd', 14, 60); speckle(ch, 512, 512, '#a0a0a0', 16, 40); speckle(qg, 512, 512, '#d8d8d8', 20, 50);
@@ -171,10 +177,10 @@
     for (const a of [0, 256]) { ch.fillStyle = '#484848'; ch.fillRect(a, 0, 3, 512); ch.fillRect(0, a, 512, 3); cg.fillStyle = 'rgba(50,48,44,.32)'; cg.fillRect(a, 0, 3, 512); cg.fillRect(0, a, 512, 3); for (const x of [64, 192, 320, 448]) for (const y of [64, 192]) { ch.fillStyle = '#303030'; ch.beginPath(); ch.arc(x, a + y, 4, 0, 6.3); ch.fill(); cg.fillStyle = 'rgba(50,48,44,.4)'; cg.beginPath(); cg.arc(x, a + y, 4, 0, 6.3); cg.fill(); } }
     const concrete = { map: texture(cc, true), normalMap: normalMap(ch, 512, 512, 2.4), roughnessMap: texture(qc, false, 4), roughness: 1 };
 
-    const wets = (m, k) => window.Air.flag(m, 'AIR_GROUND', k); M.ground = wets(flat(soil), '.45'); M.area = wets(flat(soil), '.6'); M.road = wets(flat(asphalt), '1.'); M.mark = wets(flat({ roughness: .6 }), '1.'); // how much of it turns to puddles in the rain
-    M.water = flat({ roughness: .06, metalness: .35 });
-    M.deck = wets(window.Air.flag(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt)), 'AIR_DECK'), '.7');
-    M.concrete = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, concrete));
+    const wets = (m, k) => window.Air.flag(m, 'AIR_GROUND', k); const surf = (m, n) => window.Air.flag(m, 'AIR_SURF', n); M.ground = surf(wets(flat(earth), '.45'), 2); M.area = surf(wets(flat(soil), '.6'), 4); M.road = surf(wets(flat(asphalt), '1.'), 1); M.mark = wets(flat({ roughness: .6 }), '1.'); // how much of it turns to puddles in the rain
+    M.water = window.Air.flag(surf(flat({ roughness: .09, metalness: .1 }), 5), 'AIR_WATER');
+    M.deck = wets(window.Air.flag(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt)), 'AIR_DECK'), '.7'); surf(M.deck, 1);
+    M.concrete = surf(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, concrete)), 3);
     M.solid = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, soil, { roughness: .9 }));
 
     // curtain wall: coated panes in proud aluminium mullions, each pane a hair out of plane so reflections break up
@@ -521,7 +527,7 @@
     // ground, tinted by low-frequency noise so the texture repeat is not obvious
     const g = new T.PlaneGeometry(9000, 9000, 150, 150); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, uv = g.attributes.uv, cs = []; const a = col('#c2b08a'), b = col('#a3a275');
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = clamp(.5 + .5 * Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + Math.sin(x * .005) * 2), 0, 1); uv.setXY(i, x / 23, z / 23); cs.push(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = clamp(.5 + .5 * Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + Math.sin(x * .005) * 2), 0, 1); uv.setXY(i, x / 9, z / 9); cs.push(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); }
     g.setAttribute('color', new T.Float32BufferAttribute(cs, 3));
     const m = new T.Mesh(g, M.ground); m.renderOrder = 100; m.receiveShadow = true; W.group.add(m);
   }
