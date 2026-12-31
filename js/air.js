@@ -19,6 +19,37 @@
   vec3 roomLight(float r){ return r < .5 ? vec3(1., .56, .25) : r < .78 ? vec3(1., .74, .46) : r < .93 ? vec3(.7, .85, 1.) : vec3(.35, .5, 1.); }
 #endif
 `;
+  // The sun uses two shadow maps: light 0 carries the wide one, light 1 (which gives no light) the sharp one round the car.
+  C.shadowmap_pars_fragment += `
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHTS == 2 && NUM_DIR_LIGHT_SHADOWS == 2
+  #define SUN_PAIR
+  float sharpSun(vec3 q, vec2 slope){ // soft where the caster is far from the surface, crisp where it touches
+    const float PX = ${window.MOBILE ? '1. / 1024.' : '1. / 2048.'}; float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, z = q.z + directionalLightShadows[1].shadowBias, r = 1.5, lit = 0.;
+  #if ${window.MOBILE ? 0 : 1}
+    float sum = 0., n = 0.; for (int i = 0; i < 6; i++) { float f = sqrt((float(i) + .5) / 6.) * 15., t = float(i) * 2.39996 + a; vec2 o = vec2(cos(t), sin(t)) * f * PX; float d = unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.)); if (d < z + dot(o, slope) - f * 1e-6) { sum += d; n++; } }
+    if (n < .5) return 1.; r = clamp((z - sum / n) * /*NEAR*/ * .02, 1.3, 16.);
+    const int TAPS = 10;
+  #else
+    const int TAPS = 5;
+  #endif
+    for (int i = 0; i < TAPS; i++) { float f = sqrt((float(i) + .5) / float(TAPS)) * r, t = float(i) * 2.39996 + a; vec2 o = vec2(cos(t), sin(t)) * f * PX; lit += step(z + dot(o, slope) - f * 2e-6, unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.))); }
+    return lit / float(TAPS);
+  }
+  float wideSun(){ // the wide map: eight samples on a turned disc, fading out at the rim
+    vec3 q = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w; vec2 rim = abs(q.xy - .5) * 2.; float m = max(rim.x, rim.y); if (m > .99 || q.z > 1.) return 1.;
+    float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, z = q.z + directionalLightShadows[0].shadowBias, lit = 0.; vec2 px = 1.6 / directionalLightShadows[0].shadowMapSize;
+    for (int i = 0; i < 8; i++) { float t = float(i) * 2.39996 + a; lit += step(z, unpackRGBAToDepth(textureLod(directionalShadowMap[0], q.xy + vec2(cos(t), sin(t)) * sqrt((float(i) + .5) / 8.) * px, 0.))); }
+    return mix(1., lit / 8., 1. - smoothstep(.82, .99, m));
+  }
+  float sunShadow(float facing){
+    vec3 q = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w, dx = dFdx(q), dy = dFdy(q); float det = dx.x * dy.y - dx.y * dy.x; vec2 slope = abs(det) < 1e-14 ? vec2(0.) : clamp(vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det, -.3, .3); if (facing <= 0.) return 1.; // turned away from the sun, so it gets no direct light anyway
+    vec2 rim = abs(q.xy - .5) * 2.; float k = q.z < 1. ? 1. - smoothstep(.8, .97, max(rim.x, rim.y)) : 0., far = 1.;
+    if (k < 1.) far = wideSun();
+    return k > 0. ? mix(far, sharpSun(q, slope), k) : far;
+  }
+#endif
+`;
+  { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS', a); C.lights_fragment_begin = s.slice(0, a) + '#ifdef SUN_PAIR\n getDirectionalLightInfo(directionalLights[0], directLight); if (receiveShadow) { directLight.color *= sunShadow(dot(geometryNormal, directLight.direction)); } RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);\n#else\n' + s.slice(a, b) + '#endif\n' + s.slice(b); }
   C.emissivemap_fragment += `
 #ifdef STANDARD
   vec3 nN = inverseTransformDirection(normal, viewMatrix); float pud = 0.; vec2 rip = vec2(0.);
@@ -81,7 +112,7 @@
   #if !defined(AIR_GROUND) && !defined(AIR_WATER)
   if (roughnessFactor < .5) { // the city round about, in anything shiny: a rough skyline standing in front of the sky, and the ground below it
     vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9. + (vNW.x + vNW.z) * .012, b0 = floor(az), bh = mix(ah(vec2(b0, 3.)), ah(vec2(b0 + 1., 3.)), smoothstep(.9, 1., fract(az))), blur = .012 + roughnessFactor * .3, sky = smoothstep(-blur, blur, rw.y - .05 - .24 * bh * bh), land = smoothstep(-.03 - blur, .03 + blur, rw.y);
-    vec3 city = mix(vec3(.3, .29, .27), mix(vec3(.4, .4, .42), vec3(.72, .66, .58), ah(vec2(b0, 8.))) * (.8 + .35 * step(.5, fract(rw.y * 42.))), land); city = mix(city, vec3(1.), sky); reflectedLight.indirectSpecular *= city;
+    vec3 city = mix(vec3(.3, .29, .27), mix(vec3(.4, .4, .42), vec3(.72, .66, .58), ah(vec2(b0, 8.))) * (.8 + .35 * step(.5, fract(rw.y * 42.))), land); city = mix(city, vec3(1.), max(sky, smoothstep(.3, .5, roughnessFactor))); reflectedLight.indirectSpecular *= city;
     #ifdef USE_CLEARCOAT
       clearcoatSpecularIndirect *= city;
     #endif

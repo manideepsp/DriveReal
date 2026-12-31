@@ -16,18 +16,19 @@
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .3, 6000);
   scene.fog = new T.FogExp2(HAZE, .00085);
 
-  // Sun shadows. The map covers SPAN metres, is shifted ahead of the car, and fades out at its rim instead of ending in a line.
-  const SPAN = window.MOBILE ? 150 : 230, SHADOW = window.MOBILE ? 1024 : 2048;
+  // Sun shadows, in two maps. The wide one covers SPAN metres ahead of the car and fades out at its rim; the sharp one covers NEAR metres round the car (see air.js for how they are joined).
+  const SPAN = window.MOBILE ? 150 : 230, SHADOW = window.MOBILE ? 1024 : 2048, NEAR = window.MOBILE ? 36 : 44, SHARP = window.MOBILE ? 1024 : 2048;
   T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
-    'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );');
-  const sunLight = new T.DirectionalLight('#fff0d6', 3.3); sunLight.castShadow = true; sunLight.shadow.mapSize.set(SHADOW, SHADOW);
-  Object.assign(sunLight.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 10, far: 700 }); sunLight.shadow.bias = -.0005; sunLight.shadow.normalBias = .14;
-  scene.add(sunLight, sunLight.target);
-  const lx = new T.Vector3(), ly = new T.Vector3(), centre = new T.Vector3(); Air.aim = d => { SUN.copy(d); lx.set(0, 1, 0).cross(SUN).normalize(); ly.copy(SUN).cross(lx); };
-  function aimSun() { // move in whole shadow-map texels, measured across the light, so edges do not shimmer
-    centre.set(car.x - Math.sin(cam.yaw) * 45, car.y, car.z - Math.cos(cam.yaw) * 45); const q = SPAN / SHADOW, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
-    sunLight.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(SUN, c); sunLight.position.copy(sunLight.target.position).addScaledVector(SUN, 330);
+    'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );').replace('/*NEAR*/', (690 * SHARP / NEAR).toFixed(1));
+  const sunLight = new T.DirectionalLight('#fff0d6', 3.3), sharp = new T.DirectionalLight('#000000', 0); // the second gives no light, only its map
+  for (const [l, span, size, bias, nb] of [[sunLight, SPAN, SHADOW, -.0005, .14], [sharp, NEAR, SHARP, -.00006, .025]]) { l.castShadow = true; l.span = span; l.texel = span / size; l.shadow.mapSize.set(size, size); Object.assign(l.shadow.camera, { left: -span / 2, right: span / 2, top: span / 2, bottom: -span / 2, near: 10, far: 700 }); l.shadow.bias = bias; l.shadow.normalBias = nb; scene.add(l, l.target); }
+  sunLight.shadow.autoUpdate = false; let turn = 0, stale = true;
+  const lx = new T.Vector3(), ly = new T.Vector3(), centre = new T.Vector3(), drawn = new T.Vector3(1e9, 0, 0); Air.aim = d => { SUN.copy(d); lx.set(0, 1, 0).cross(SUN).normalize(); ly.copy(SUN).cross(lx); stale = true; };
+  function aim(l, ahead) { // move in whole shadow-map texels, measured across the light, so edges do not shimmer
+    centre.set(car.x - Math.sin(cam.yaw) * ahead, car.y, car.z - Math.cos(cam.yaw) * ahead); const q = l.texel, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
+    l.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(SUN, c); l.position.copy(l.target.position).addScaledVector(SUN, 330);
   }
+  function aimSun() { aim(sharp, NEAR * .3); aim(sunLight, 45); if (stale || ++turn % 2 || centre.distanceTo(drawn) > 6) { stale = false; drawn.copy(centre); sunLight.shadow.needsUpdate = true; } } // the wide map every second frame
   function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 

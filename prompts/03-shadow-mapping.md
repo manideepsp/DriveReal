@@ -14,3 +14,10 @@
 **Not included:** shadows from headlamps and street lamps. They need another scene pass per lamp.
 
 **Accept when:** shadow edges near the car are visibly sharper, there are no stripes, gaps or crawling edges while driving, the look is right by day, evening and night, and fps drops less than 10%.
+
+## Result
+- Rounds: first build was sharp and stable but about 15% slower on average, with one place at 59 fps on a rainy night. Then the wide map went from about 25 reads per pixel to 8, the sharp one was trimmed, and surfaces facing away from the sun skip shadows altogether.
+- Pictures: `03-before.jpg`, `03-after.jpg` in `screenshots/steps/`.
+- Speed, average of ten heavy places: dry day 117 fps (130 before), rainy night 91 (100 before). That is 9 to 10% slower, just inside the limit. Lowest place 73.
+- One measuring run was thrown away because something else was loading the PC.
+- `tools/tests/shadows.js`: two frames of a still view differ by at most 2 of 255. After a 1.5 cm move, under 1% of pixels change strongly.

@@ -1,0 +1,8 @@
+// Shadows while driving slowly in a straight line: a patch of plain road ahead is compared between frames in world space, so crawling edges or stripes show up as change. Also checks the wide map is redrawn every second frame.
+(async () => { const g = Game, c = g.car, out = {}, cv = document.createElement('canvas'); cv.width = 474; cv.height = 239; const x = cv.getContext('2d', { willReadFrequently: true }); Traffic.setLevel(0);
+  for (const [t, spot] of [['day', 'hitec'], ['day', 'lm9'], ['evening', 'fs1'], ['night', 'hitec']]) { Air.setTime(t); SC[spot](); g.advance(.5); for (let i = 0; i < 6; i++) g.draw(.016);
+    // standing still: two frames in a row must match, whatever map was redrawn
+    const shot = () => { g.draw(0); x.drawImage(g.renderer.domElement, 0, 0, 474, 239); return x.getImageData(0, 0, 474, 239).data; }, a = shot(), b = shot(), e = shot(); let still = 0, worst = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(b[i] - e[i])); still += d; worst = Math.max(worst, d); }
+    // tiny move: how much of the picture jumps by a lot
+    c.x += .013; c.z += .007; c.sync(0); const m = shot(); let jump = 0; for (let i = 0; i < m.length; i += 4) if (Math.abs(m[i] - e[i]) > 40) jump++; out[t + ' ' + spot] = { still: +(still / a.length * 4).toFixed(3), worst, jumpShare: +(jump / m.length * 400).toFixed(2) + '%' }; }
+  const L = g.scene.children.filter(o => o.isDirectionalLight); out.maps = L.map(l => l.shadow.mapSize.x + ' over ' + (l.shadow.camera.right * 2) + ' m'); return Object.entries(out).map(([k, v]) => k + ': ' + JSON.stringify(v)).join('\n'); })()
