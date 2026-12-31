@@ -16,7 +16,7 @@
   const V = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', size = new T.Vector2(), pass = (uniforms, f, o) => new T.ShaderMaterial(Object.assign({ uniforms, vertexShader: V, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false }, o));
 
   X.init = function (r, s) {
-    renderer = r; scene = s; can = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'); if (!can) X.level = 0;
+    renderer = r; scene = s; X.weak = Device.weak; if (X.weak) X.level = 0; can = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'); if (!can) X.level = 0;
     stage = new T.Scene(); flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; stage.add(quad);
     const tex = () => ({ t: { value: null }, px: { value: new T.Vector2() } });
     // the four corners are weighed by darkness, so one glittering pixel does not flash
@@ -82,7 +82,8 @@
   function free() { if (!rt) return; rt.depthTexture.dispose(); rt.dispose(); for (const m of mips.concat(fog, vel)) m.dispose(); rt = null; mips = []; fog = []; vel = []; seen = null; }
   X.set = function (l) { X.level = can ? l : 0; window.Rain.mirror = X.level > 0; window.Rain.size = X.level > 1 ? .5 : .32; const b = X.level === 2; if (!!last.defines.BLUR !== b) { if (b) last.defines.BLUR = 1; else delete last.defines.BLUR; last.needsUpdate = true; } const st = X.level === 2 ? 18 : 10; if (air.defines.STEPS !== st) { air.defines.STEPS = st; air.needsUpdate = true; free(); } if (!X.level) free(); };
   X.lower = function () { if (X.chosen >= 0 || X.level === 0) return false; X.set(X.level - 1); return true; }; // only when the player has not picked a level
-  X.choose = function (q) { X.chosen = q; X.set(q < 0 ? window.MOBILE ? 0 : 2 : q); }; // -1: automatic
+  const top = () => window.MOBILE || X.weak ? 0 : 2; X.raise = function () { if (X.chosen >= 0 || !can || X.level >= top()) return false; X.set(X.level + 1); return true; };
+  X.choose = function (q) { X.chosen = q; X.set(q < 0 ? top() : q); }; // -1: automatic
   function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; if (m.uniforms.px) m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
 
   // Before driving starts: prepare every shader the city can need, hidden things included, and send the pictures to the graphics card. Otherwise each costs a pause the first time it comes into view.

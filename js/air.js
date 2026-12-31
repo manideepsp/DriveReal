@@ -2,19 +2,25 @@
 // All street lamps are painted once into one map seen from above; every lit material reads it, so thousands of lamps cost one texture lookup.
 (function () {
   'use strict';
-  const T = THREE, X = window.Air = { time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const T = THREE, X = window.Air = { tick: 0, time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
-  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nMirY: { value: 0 } };
+  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 } };
 
   // ------------------------------------------------------------------ what every lit material learns
-  const C = T.ShaderChunk;
+  const C = T.ShaderChunk; if (window.LITE) C.common = '#define L_NOISE\n#define L_SHADOW\n#define L_ENV\n' + C.common;
   C.shadowmap_pars_vertex += '\n#ifdef STANDARD\nvarying vec3 vNW;\n#endif\n';
   C.shadowmap_vertex += '\n#ifdef STANDARD\n{ vec4 nw = vec4(transformed, 1.);\n#ifdef USE_BATCHING\nnw = batchingMatrix * nw;\n#endif\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvNW = (modelMatrix * nw).xyz; }\n#endif\n';
   C.shadowmap_pars_fragment += `
 #ifdef STANDARD
   varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk, nMirY;
+  uniform sampler2D nNoise;
   float ah(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float ae(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); } // exact: puddles must match particles.js
+#ifdef L_NOISE
+  float an(vec2 p){ return texture2D(nNoise, p / 256.).r; }
+#else
   float an(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); }
+#endif
   vec2 rings(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float r = ah(i), t = fract(nTime * 1.3 + r); vec2 o = vec2(ah(i + 3.7), ah(i + 8.3)) * .5 - .25; f -= o; float d = length(f), w = sin((d - t * .42) * 44.) * smoothstep(.07, .0, abs(d - t * .42)) * (1. - t); return d > .001 ? f / d * w : vec2(0.); } // raindrop rings spreading on water
   // a room seen through a lit pane: p is the place on the pane, d the view direction in room lengths with z going in, r a number of its own
   vec3 room(vec2 p, vec3 d, float r, float office, vec3 lc){
@@ -50,6 +56,10 @@
     for (int i = 0; i < 8; i++) { float t = float(i) * 2.39996 + a; lit += step(z, unpackRGBAToDepth(textureLod(directionalShadowMap[0], q.xy + vec2(cos(t), sin(t)) * sqrt((float(i) + .5) / 8.) * px, 0.))); }
     return mix(1., lit / 8., 1. - smoothstep(.82, .99, m));
   }
+#ifdef L_SHADOW
+  float sunShadow(float facing){ if (facing <= 0.) return 1.; vec3 q = vDirectionalShadowCoord[1].xyz; vec2 rim = abs(q.xy - .5) * 2.; float lit = 0.; if (max(rim.x, rim.y) < .96 && q.z < 1.) { float z = q.z + directionalLightShadows[1].shadowBias; for (int i = 0; i < 4; i++) { vec2 o = (vec2(i & 1, i >> 1) - .5) * 1.4 / 1024.; lit += step(z, unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.))); } return lit * .25; }
+    q = vDirectionalShadowCoord[0].xyz; rim = abs(q.xy - .5) * 2.; float m = max(rim.x, rim.y); if (m > .99 || q.z > 1.) return 1.; float z = q.z + directionalLightShadows[0].shadowBias; for (int i = 0; i < 2; i++) lit += step(z, unpackRGBAToDepth(textureLod(directionalShadowMap[0], q.xy + (float(i) - .5) * 1.4 / 1024., 0.))); return mix(1., lit * .5, 1. - smoothstep(.82, .99, m)); }
+#else
   float sunShadow(float facing){
     vec3 q = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w, dx = dFdx(q), dy = dFdy(q); float det = dx.x * dy.y - dx.y * dy.x; vec2 slope = abs(det) < 1e-14 ? vec2(0.) : clamp(vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det, -.3, .3); if (facing <= 0.) return 1.; // turned away from the sun, so it gets no direct light anyway
     vec2 rim = abs(q.xy - .5) * 2.; float k = q.z < 1. ? 1. - smoothstep(.8, .97, max(rim.x, rim.y)) : 0., far = 1.;
@@ -57,8 +67,11 @@
     return k > 0. ? mix(far, sharpSun(q, slope), k) : far;
   }
 #endif
+#endif
 `;
   { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS', a); C.lights_fragment_begin = s.slice(0, a) + '#ifdef SUN_PAIR\n getDirectionalLightInfo(directionalLights[0], directLight); if (receiveShadow) { directLight.color *= sunShadow(dot(geometryNormal, directLight.direction)); } RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);\n#else\n' + s.slice(a, b) + '#endif\n' + s.slice(b); }
+  C.envmap_physical_pars_fragment = '#ifdef L_ENV\n#ifdef USE_ENVMAP\nuniform vec3 nSkyT, nSkyB; vec3 lSky(vec3 n){ vec3 w = inverseTransformDirection(n, viewMatrix); return mix(nSkyB, nSkyT, w.y * .5 + .5) * envMapIntensity; }\nvec3 getIBLIrradiance(const in vec3 normal){ return PI * lSky(normal); }\nvec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness){ vec3 q = reflect(-viewDir, normal); if (roughness > .4) return lSky(q); return textureCubeUV(envMap, envMapRotation * inverseTransformDirection(q, viewMatrix), roughness).rgb * envMapIntensity; }\n#endif\n#else\n' + C.envmap_physical_pars_fragment + '\n#endif\n';
+  { const n = 256, a = new Uint8Array(n * n * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 255; const q = U.nNoise = { value: new T.DataTexture(a, n, n) }; q.value.wrapS = q.value.wrapT = T.RepeatWrapping; q.value.magFilter = T.LinearFilter; q.value.minFilter = T.LinearMipmapLinearFilter; q.value.generateMipmaps = true; q.value.needsUpdate = true; }
   C.emissivemap_fragment += `
 #ifdef STANDARD
   vec3 nN = inverseTransformDirection(normal, viewMatrix); float pud = 0.; vec2 rip = vec2(0.);
@@ -84,7 +97,7 @@
   #endif
   if (nWet > 0.) { float up = smoothstep(.5, .95, nN.y);
   #ifdef AIR_GROUND
-    pud = smoothstep(.53, .6, an(vNW.xz * .085) * .62 + an(vNW.xz * .37 + 5.) * .38) * AIR_GROUND; float far = 1. / (1. + length(vViewPosition) * .07);
+    pud = smoothstep(.53, .6, ae(vNW.xz * .085) * .62 + ae(vNW.xz * .37 + 5.) * .38) * AIR_GROUND; float far = 1. / (1. + length(vViewPosition) * .07);
     rip = (rings(vNW.xz * 1.7) + rings(vNW.xz * 2.6 + 4.3)) * .16 * far; vec3 level = normalize((viewMatrix * vec4(rip.x, 1., rip.y, 0.)).xyz); normal = normalize(mix(normal, level, max(pud, .5)));
     roughnessFactor = mix(clamp(roughnessFactor * .42, .2, .5), .03, pud); diffuseColor.rgb *= mix(.6, .36, pud);
   #else
@@ -238,7 +251,7 @@
   function sky(t) { const k = X.time + (X.wet ? ' wet' : ''); if (!skies[k]) { const bg = bake(window.MOBILE ? 512 : 1024, t, t.disc, t.top, t.haze), e = bake(256, t, 0, t.envTop, t.envLow), pm = new T.PMREMGenerator(renderer); skies[k] = { bg: bg.texture, env: pm.fromCubemap(e.texture).texture }; pm.dispose(); e.dispose(); } return skies[k]; } // each sky is made once
 
   X.apply = function () {
-    const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = X.expo = t.exp;
+    const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; { const h = new T.Color(t.haze), c = new T.Color(...t.cloud); U.nSkyT.value.set(t.envTop).lerp(h, .55).lerp(c, t.cover ? .5 : .12); U.nSkyB.value.set(t.envLow).lerp(h, .12); } /* light from the sky in two colours, for the light way of drawing */ scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = X.expo = t.exp;
     X.night = t.lamps; U.nNight.value = t.lamps; U.nWet.value = X.wet ? 1 : 0; X.tone.set(...(X.time === 'night' ? [.035, .04, .055] : X.time === 'evening' ? X.wet ? [.3, .27, .27] : [.55, .38, .28] : X.wet ? [.56, .61, .65] : [.8, .76, .68])); gu.power.value = t.lamps; gu.haze.value = X.wet ? .003 : .0012; if (X.aim) X.aim(new T.Vector3(...t.sun).normalize()); fixed.visible = t.lamps > 0; if (!t.lamps) { moving.visible = pools.visible = false; } if (X.changed) X.changed();
   };
   X.setTime = t => { X.time = t; X.apply(); }; X.setWet = v => { X.wet = v ? 1 : 0; X.apply(); };
@@ -258,8 +271,9 @@
     if (d < 80) X.beams.push([d, x + sx * H[2], y + H[1], z + cz * H[2], sx, cz, two ? 1 : .6]);
   };
   X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
+  // tick counts pictures, so that heavy jobs (wide shadow map, mirror) never fall on the same one
   X.draw = function (camera, car, dt) {
-    U.nTime.value = (U.nTime.value + dt) % 1000; gu.power.value = X.night * (window.Effects.level ? 2.3 : 1); gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nBrk.value = X.night > 0 ? car.braking ? 1 : .16 : 0; U.nDir.value.set(fx, fz, 0, 0);
+    X.tick++;    U.nTime.value = (U.nTime.value + dt) % 1000; gu.power.value = X.night * (window.Effects.level ? 2.3 : 1); gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nBrk.value = X.night > 0 ? car.braking ? 1 : .16 : 0; U.nDir.value.set(fx, fz, 0, 0);
   };
   X.eye = { x: 0, z: 0 };
 

@@ -1,0 +1,9 @@
+// What each part of the picture costs, in ms a frame, by leaving it out. PARTS_N: pictures per measurement.
+(async () => { const g = Game, R = g.renderer, gl = R.getContext(), px = new Uint8Array(4), N = window.PARTS_N || 24, out = [], T = THREE; window.LOCK_RESOLUTION = true; Traffic.setLevel(2);
+  const time = () => { const a = [], b = []; for (let i = 0; i < N + 3; i++) { const t = performance.now(); g.draw(.012); const c = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 2) { a.push(performance.now() - t); b.push(c - t); } } const m = q => q.sort((x, y) => x - y)[q.length >> 1]; return m(a).toFixed(1) + ' (script ' + m(b).toFixed(1) + ')'; };
+  const plain = new T.MeshBasicMaterial({ color: '#888' }), lights = g.scene.children.filter(o => o.isDirectionalLight);
+  for (const [p, wet] of [['lm9', 0], ['lm9', 1]]) { Air.setTime(wet ? 'night' : 'day'); Air.setWet(!!wet); SC[p](); g.advance(3); const r = { place: p + (wet ? ' rainy night' : ' day') };
+    r.high = time(); Effects.set(1); r.medium = time(); Effects.set(0); r.low = time(); Effects.set(2); const pr = R.getPixelRatio(); R.setPixelRatio(pr / 2); r.highQuarterPixels = time(); R.setPixelRatio(pr);
+    Effects.volume = false; r.noVolume = time(); Effects.volume = true; for (const l of lights) l.shadow.autoUpdate = false; r.shadowsFrozen = time(); lights[1].shadow.autoUpdate = true; g.scene.overrideMaterial = plain; r.flatMaterials = time(); g.scene.overrideMaterial = null;
+    Traffic.group.visible = false; r.noTraffic = time(); Traffic.group.visible = true; Grass.on = false; r.noGrass = time(); Grass.on = true; r.again = time(); out.push(JSON.stringify(r)); }
+  return out.join('\n'); })()

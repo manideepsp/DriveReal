@@ -37,10 +37,11 @@
   X.size = .5; // share of the screen size, by quality level (effects.js)
   // Is the lake near enough to need a mirror? A few hundred points of it are kept for that.
   let lake = null, far = 1e9, lt = 0; function shore(camera) { const p = camera.position; camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, fx = d.x / l, fz = d.z / l; if (!lake) { lake = []; for (const m of window.World.group.children) if (m.material && m.material.defines && 'AIR_WATER' in m.material.defines) { const a = m.geometry.attributes.position.array, step = Math.max(1, Math.floor(a.length / 3 / 600)) * 3; for (let i = 0; i < a.length; i += step) lake.push(a[i], a[i + 2]); } } let b = 1e9; for (let i = 0; i < lake.length; i += 2) { const x = lake[i] - p.x, z = lake[i + 1] - p.z, q = x * x + z * z; if (q < b && (q < 1600 || x * fx + z * fz > .4 * Math.sqrt(q))) b = q; } return Math.sqrt(b); } // only water in front counts
+  let was = -1;
   function mirror(camera, car) { // which height is the mirror at, and is there anything to reflect in it
     const p = camera.position, w = window.World; if (--lt <= 0) { lt = 20; far = X.shore = shore(camera); } const deck = car.deck && car.y > .5, wet = !!A.wet; X.lake = far < 170 && !(wet && deck); X.level = wet && deck ? car.y : 0;
     const on = X.mirror && p.y > X.level + .2 && (wet || X.lake), k = !wet ? Math.min(1, (170 - far) / 50) : !deck ? 1 : 1 - Math.min(1, Math.max(0, (Math.abs(car.slope) - .012) / .03)); if (!on || k <= 0) { U.nMirOn.value = 0; return; }
-    if (++turn % (wet ? 2 : 3) === 1 || !rt || Math.abs(U.nMirY.value - X.level) > .3) reflect(camera); U.nMirOn.value = k; // every second frame; the matrix belongs to the picture, so nothing swims
+    turn = A.tick === was ? turn + 1 : (was = A.tick); if (turn % 3 === 1 || !rt || Math.abs(U.nMirY.value - X.level) > .3) reflect(camera); U.nMirOn.value = k; // every third frame, never together with the wide shadow map; the matrix belongs to the picture, so nothing swims
   }
   function reflect(camera) { // the same view from under the road. Things on layer 1 (ground, marks, grass, small details) cannot be seen in it and are left out
     renderer.getDrawingBufferSize(size); const w = Math.max(64, size.x * X.size | 0), h = Math.max(64, size.y * X.size | 0), L = X.level; if (!rt) rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); else if (rt.width !== w || rt.height !== h) rt.setSize(w, h);

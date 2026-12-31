@@ -21,18 +21,18 @@
   scene.fog = new T.FogExp2(HAZE, .00085);
 
   // Sun shadows, in two maps. The wide one covers SPAN metres ahead of the car and fades out at its rim; the sharp one covers NEAR metres round the car (see air.js for how they are joined).
-  const SPAN = window.MOBILE ? 150 : 230, SHADOW = window.MOBILE ? 1024 : 2048, NEAR = window.MOBILE ? 36 : 44, SHARP = window.MOBILE ? 1024 : 2048;
+  const SPAN = window.LITE ? 150 : 230, SHADOW = window.LITE ? 1024 : 2048, NEAR = window.LITE ? 36 : 44, SHARP = window.LITE ? 1024 : 2048;
   T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
     'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );').replace('/*NEAR*/', (690 * SHARP / NEAR).toFixed(1));
   const sunLight = new T.DirectionalLight('#fff0d6', 3.3), sharp = new T.DirectionalLight('#000000', 0); // the second gives no light, only its map
   for (const [l, span, size, bias, nb] of [[sunLight, SPAN, SHADOW, -.0005, .14], [sharp, NEAR, SHARP, -.00006, .025]]) { l.castShadow = true; l.span = span; l.texel = span / size; l.shadow.mapSize.set(size, size); Object.assign(l.shadow.camera, { left: -span / 2, right: span / 2, top: span / 2, bottom: -span / 2, near: 10, far: 700 }); l.shadow.bias = bias; l.shadow.normalBias = nb; scene.add(l, l.target); }
-  sunLight.shadow.autoUpdate = false; let turn = 0, stale = true;
+  sunLight.shadow.autoUpdate = false; let stale = true;
   const lx = new T.Vector3(), ly = new T.Vector3(), centre = new T.Vector3(), drawn = new T.Vector3(1e9, 0, 0); Air.aim = d => { SUN.copy(d); lx.set(0, 1, 0).cross(SUN).normalize(); ly.copy(SUN).cross(lx); stale = true; };
   function aim(l, ahead) { // move in whole shadow-map texels, measured across the light, so edges do not shimmer
     centre.set(car.x - Math.sin(cam.yaw) * ahead, car.y, car.z - Math.cos(cam.yaw) * ahead); const q = l.texel, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
     l.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(SUN, c); l.position.copy(l.target.position).addScaledVector(SUN, 330);
   }
-  function aimSun() { aim(sharp, NEAR * .3); aim(sunLight, 45); if (stale || ++turn % 3 === 0 || centre.distanceTo(drawn) > 6) { stale = false; drawn.copy(centre); sunLight.shadow.needsUpdate = true; } } // the wide map every third frame
+  function aimSun() { aim(sharp, NEAR * .3); aim(sunLight, 45); if (stale || Air.tick % (window.LITE ? 6 : 3) === 0 || centre.distanceTo(drawn) > 6) { stale = false; drawn.copy(centre); sunLight.shadow.needsUpdate = true; } } // the wide map every third frame, every sixth when drawing light
   function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
@@ -131,18 +131,22 @@
     const f = Math.round(fpsN * 1000 / (t - fpsT)); setText('fps', f + ' fps' + (ratio < full ? ' at ' + Math.round(ratio / full * 100) + '% resolution' : '')); fpsN = 0; fpsT = t;
   }
   // ---------------------------------------------------------------- loop
-  const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0, idle = 0; const steady = () => { sum = frames = 0; bad = -1; };
+  const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0, idle = 0, limit = 60, due = 0, calm = 0, since = 99, patience = 15; const steady = () => { sum = frames = 0; bad = -1; };
   function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); window.Particles.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
   function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); window.Grass.draw(camera); aimSun(); window.Particles.draw(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
   function easier() { if (window.Effects.lower()) toast('Picture quality lowered to ' + window.Effects.names[window.Effects.level] + ' to keep the game smooth'); else if (ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); } steady(); }
+  function better() { // after a long smooth spell: back up one step, resolution first
+    calm = 0; if (ratio < full) { ratio = Math.min(full, ratio / .85); renderer.setPixelRatio(ratio); } else if (!window.Effects.raise()) return; since = 0; steady();
+  }
   function frame(t) {
-    requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
+    requestAnimationFrame(frame); if (limit) { const step = 1000 / limit; if (t < due - 4) return; due = Math.max(due + step, t); } // 60 a second on fast screens too: cooler graphics card, longer battery
+    const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     const UI = window.UI, live = UI.playing || UI.title; if (UI.blocked || !live && ++idle % 6) return; // paused: the picture is redrawn now and then, to spare the battery
     if (live) advance(dt); draw(live ? dt : 0); if (!UI.playing) { steady(); fpsT = 0; return; } countFps(t);
-    // Below about 57 fps for two spells of 2 seconds in a row: fewer effects, and after that a lower resolution. One hitch counts little.
-    if (raw < .5) { frames++; sum += Math.min(raw, .05); if (sum > 2) { bad = sum / frames > .0175 ? bad + 1 : Math.min(bad, 0); sum = frames = 0; if (bad >= 2 && !window.LOCK_RESOLUTION) easier(); } }
+    // Below about 54 fps for two spells of 2 seconds in a row: fewer effects, and after that a lower resolution. One hitch counts little. After 30 smooth seconds one step is tried back up; if that fails, the next try waits four times as long.
+    if (raw < .5) { frames++; sum += Math.min(raw, .05); if (sum > 2) { const slow = sum / frames > .0185; bad = slow ? bad + 1 : Math.min(bad, 0); calm = slow ? 0 : calm + 1; since++; sum = frames = 0; if (!window.LOCK_RESOLUTION) { if (bad >= 2) { if (since < 8) patience *= 4; easier(); } else if (calm >= patience) better(); } } }
   }
 
   setTimeout(() => {
@@ -151,7 +155,7 @@
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
-    window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
+    window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, get limit() { return limit; }, set limit(v) { limit = v; }, get sharpness() { return ratio / full; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
     W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init(); window.Effects.warm(camera);
     if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); });
   }, 60);

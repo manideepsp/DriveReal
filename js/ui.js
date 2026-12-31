@@ -38,6 +38,7 @@
     { id: 'rain', name: 'Weather', of: [[0, 'Clear'], [1, 'Rain']], get: () => Air.wet, set: v => Air.setWet(v) },
     { id: 'traffic', name: 'Traffic', of: [[0, 'Off'], [1, 'Light'], [2, 'Heavy']], get: () => Traffic.level, set: v => Traffic.setLevel(v) },
     { id: 'quality', name: 'Picture quality', of: [[-1, 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']], get: () => Effects.chosen, set: v => Game.setQuality(v) },
+    { id: 'limit', name: 'Frame rate limit', of: [[60, '60'], [0, 'None']], get: () => Game.limit, set: v => { Game.limit = v; } },
     { id: 'view', name: 'Camera', of: [[0, 'Behind'], [1, 'Bonnet'], [2, 'Above']], get: () => Game.view, set: v => Game.setView(v) },
     { id: 'size', name: 'Button size', touch: true, of: [[.85, 'Small'], [1, 'Normal'], [1.18, 'Large']], get: () => +(root.style.getPropertyValue('--size') || 1), set: v => root.style.setProperty('--size', v) },
     { id: 'fps', name: 'Show frame rate', of: [[0, 'Off'], [1, 'On']], get: () => +document.body.classList.contains('fps'), set: v => document.body.classList.toggle('fps', !!v) },
