@@ -723,16 +723,16 @@
     const known = new Set(W.lods.map(l => l.m)); let few = 0; for (const m of W.group.children) { if (!m.isMesh && !m.isLineSegments || known.has(m) || m.children.length || m.renderOrder) continue; m.updateMatrix(); const g = m.geometry; let b; if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); b = m.boundingSphere; } else { if (!g.boundingSphere) g.computeBoundingSphere(); b = g.boundingSphere; } const R = b.radius * m.scale.x, to = R / .0045; if (!(to < 2400)) continue; const c = b.center.clone().applyMatrix4(m.matrix); W.lods.push({ m, x: c.x, z: c.z, half: R * .7, from: 0, to, cast: m.castShadow }); few++; } W.stats.small = few;
   }
 
-  W.build = function () {
-    const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
+  W.build = function* () { // in parts, for the loading screen: see loading.js
+    yield ['Reading the map', .154]; const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
     const kit = { Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
-    W.initLandmarks(kit, M); window.Facades.init(kit);
+    yield ['Laying the roads', .212]; W.initLandmarks(kit, M); window.Facades.init(kit);
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
-    const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
-    for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
+    const conc = meshRoads(M); meshRails(M, conc); yield ['Raising the buildings', .273]; meshBuildings(M, conc);
+    let i = 0; for (const l of window.Landmarks) { yield ['Building the landmarks', .273 + .143 * ++i / window.Landmarks.length]; const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); window.Grass.init(kit); split(); drawMap();
+    yield ['Planting the trees', .431]; W.group.add(conc.mesh(M.concrete)); plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; split(); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);

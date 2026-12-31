@@ -87,12 +87,15 @@
   function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; if (m.uniforms.px) m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
 
   // Before driving starts: prepare every shader the city can need, hidden things included, and send the pictures to the graphics card. Otherwise each costs a pause the first time it comes into view.
-  X.warm = function (camera) {
-    const t0 = performance.now(), before = renderer.info.programs.length; if (X.level) { fit(); renderer.setRenderTarget(rt); } renderer.compile(scene, camera); renderer.setRenderTarget(null); const t1 = performance.now(), done = new Set();
-    if (!window.MOBILE) scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) { const t = m[k]; if (t && t.image && !t.isRenderTargetTexture && !done.has(t)) { done.add(t); renderer.initTexture(t); } } }); // phones load pictures as they come, to save memory
-    X.warmed = { programs: renderer.info.programs.length - before, ms: Math.round(t1 - t0), textures: done.size, textureMs: Math.round(performance.now() - t1) };
+  X.warm = async function (camera) { // in small helpings with pauses, so that the loading screen keeps moving
+    const t0 = performance.now(), before = renderer.info.programs.length, rest = ms => new Promise(r => setTimeout(r, ms));
+    if (X.level) { fit(); renderer.setRenderTarget(rt); } renderer.compile(scene, camera); renderer.setRenderTarget(null); const t1 = performance.now(), list = renderer.info.programs.slice();
+    while (performance.now() - t1 < 30000 && !list.every(p => p.isReady())) await rest(150); // the graphics driver prepares them beside the page
+    const t2 = performance.now(), pics = new Set(); let t = t2;
+    if (!window.MOBILE) scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) { const p = m[k]; if (p && p.image && !p.isRenderTargetTexture) pics.add(p); } }); // phones load pictures as they come, to save memory
+    for (const p of pics) { renderer.initTexture(p); if (performance.now() - t > 30) { await rest(20); t = performance.now(); } }
+    X.warmed = { programs: list.length - before, ms: Math.round(t1 - t0), readyMs: Math.round(t2 - t1), textures: pics.size, textureMs: Math.round(performance.now() - t2) };
   };
-
   // How much light the air holds. sun: per metre in sunlight; lamp and beam: per metre in the light of a lamp
   const AIR = { day: { sun: .0016, lamp: 0, beam: 0 }, evening: { sun: .008, lamp: .0008, beam: .02, cone: .03 }, night: { sun: 0, lamp: .0012, beam: .024, cone: .048 } }; X.air = AIR; X.volume = true;
   let pick = [], pt = 0; // the nearest lamps, looked up every few frames; those at the edge of the choice fade, so none pops in

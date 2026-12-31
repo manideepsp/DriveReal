@@ -12,10 +12,18 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 svg.i { width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* loading */
-#load { position: fixed; inset: 0; z-index: 20; display: grid; align-content: end; gap: .8rem; padding: 0 max(8vw, var(--rr)) max(9vh, var(--b)) max(8vw, var(--l)); background: var(--ink); transition: opacity .5s; }
-#load p { margin: 0; color: var(--dim); }
-#load .bar { height: 3px; background: var(--line); overflow: hidden; border-radius: 2px; } #load .bar i { display: block; height: 100%; width: 35%; background: var(--go); animation: run 1.5s ease-in-out infinite; }
-@keyframes run { from { transform: translateX(-100%); } to { transform: translateX(390%); } }
+#load { --p: 0; --ms: 400ms; position: fixed; inset: 0; z-index: 20; display: grid; align-content: end; padding: 0 max(8vw, var(--rr)) max(9vh, var(--b)) max(8vw, var(--l)); background: var(--ink); transition: opacity .5s; } #load.gone { opacity: 0; pointer-events: none; }
+#load p { margin: 1.4rem 0 0; color: var(--dim); }
+/* Everything that moves with the bar uses the same transition of `transform`: .pos and .lit slide in from the left, the picture inside .lit slides back by as much, so it stands still. */
+.trip { position: relative; margin-top: clamp(1rem, 5vh, 3rem); } .sky { display: block; width: 100%; height: auto; --sb: #18212a; --sw: .07; --sl: #26323d; --st: #2b3843; }
+/* the drawing is shown a second time through <use>, where only single class names match: hence the sk- names and the colours in variables */
+.sk-b { fill: var(--sb); } .sk-far { opacity: .7; } .sk-win { opacity: var(--sw); } .sk-cut { fill: var(--ink); opacity: .55; } .sk-line { fill: none; stroke: var(--sl); stroke-width: 2.2; } .sk-train { fill: var(--st); }
+.lit, .pos { position: absolute; inset: 0; transform: translateX(calc((var(--p) - 1) * 100%)); transition: transform var(--ms) linear; will-change: transform; } .lit { overflow: hidden; } .pos { pointer-events: none; }
+.lit > div { transform: translateX(calc((1 - var(--p)) * 100%)); transition: transform var(--ms) linear; will-change: transform; } .lit .sky { --sb: #31465a; --sw: .85; --sl: #c9d2da; --st: #f4f3ee; }
+.road { height: 4px; background: var(--line); overflow: hidden; border-radius: 2px; } .road i { display: block; height: 100%; background: var(--go); border-radius: 2px; transform: translateX(calc((var(--p) - 1) * 100%)); transition: transform var(--ms) linear; will-change: transform; }
+.auto { position: absolute; right: -2.6rem; bottom: 4px; width: 5.2rem; animation: bob .5s ease-in-out infinite alternate; will-change: transform; } .auto svg { display: block; width: 100%; margin-bottom: .3rem; }
+.auto b { position: absolute; bottom: 0; width: 1.05rem; height: 1.05rem; border-radius: 50%; border: .22rem solid #05080a; background: conic-gradient(#d7dde2 0 12%, #55616b 0 33%, #d7dde2 0 45%, #55616b 0 66%, #d7dde2 0 78%, #55616b 0); animation: roll .6s linear infinite; will-change: transform; } .auto b:nth-of-type(1) { left: 15%; } .auto b:nth-of-type(2) { right: 14%; }
+@keyframes roll { to { transform: rotate(1turn); } } @keyframes bob { to { transform: translateY(-1.2px); } } .failed .auto, .failed .auto b { animation: none; } #load.failed p { color: var(--text); }
 h1 { margin: 0; font-size: clamp(2.1rem, 9.5vh, 5rem); line-height: .94; font-weight: 700; letter-spacing: -.01em; }
 
 /* screens */
@@ -73,4 +81,4 @@ body.touch #speed { right: auto; bottom: auto; left: calc(var(--l) + clamp(76px,
 #rotate { display: none; } @media (orientation: portrait) { .mobile #rotate { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; background: var(--ink); } }
 #rotate svg { width: 96px; height: 96px; fill: none; stroke: var(--go); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #rotate .ph { transform-origin: 50% 50%; animation: tip 2.6s ease-in-out infinite; } @keyframes tip { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
 #rotate p { margin: 0; max-width: 19rem; color: var(--dim); line-height: 1.45; } #rotate button { min-height: 48px; padding: 0 1.6rem; border-radius: var(--r); background: var(--go); color: var(--ink); font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: 6s !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: 6s !important; transition: none !important; } .auto, .auto b { animation: none !important; } }

@@ -7,10 +7,27 @@
 <meta name="description" content="Drive through HITEC City and Madhapur, Hyderabad, built from open map data.">
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>HITEC City Drive</title>
-<link rel="stylesheet" href="css/ui.css?v=e124ac5d">
+<link rel="stylesheet" href="css/ui.css?v=f81de361">
 </head>
 <body>
-<div id="load"><h1>HITEC City<br>Drive</h1><p id="loadt">Building the city. This can take a minute on a phone.</p><div class="bar"><i></i></div></div>
+<div id="load" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><h1>HITEC City<br>Drive</h1>
+  <div class="trip" aria-hidden="true">
+    <svg class="sky" viewBox="0 0 1240 200"><defs>
+      <pattern id="wa" width="12" height="14" patternUnits="userSpaceOnUse"><path fill="#ffc425" d="M3 4h5v5H3z"/></pattern><pattern id="wb" width="22" height="18" patternUnits="userSpaceOnUse"><path fill="#ffc425" d="M2 6h15v3H2z"/></pattern><pattern id="wc" width="26" height="28" patternUnits="userSpaceOnUse"><path fill="#ffc425" d="M4 4h5v5H4zM17 18h5v5h-5z"/></pattern>
+      <g id="city">
+        <path class="sk-b" d="M0 200v-52h38v-22h44v74zM96 200V92h12V80h46v12h10v108zM700 200V98l66-20v122zM1010 200V84h22V66h40v18h20v116zM1178 200v-88h62v88z"/>
+        <path class="sk-b sk-far" d="M82 200v-70h20v70zM164 200v-40h30v40zM330 200v-96h48v96zM384 200v-62h52v62zM766 200v-84h44v84zM816 200v-52h40v52zM946 200v-66h58v66zM1098 200v-112h34v112zM1136 200v-60h38v60z"/>
+        <path class="sk-b" d="M200 200V74q0-14 55-14t55 14v126zM232 60v-14h46v14z"/><path class="sk-cut" d="M249 70h12v130h-12z"/>
+        <path class="sk-win" fill="url(#wb)" d="M204 82h44v112h-44zM264 82h44v112h-44zM704 106h58v88h-58zM1014 92h76v104h-76z"/><path class="sk-win" fill="url(#wa)" d="M100 98h60v98h-60zM334 112h42v82h-42zM1182 118h56v78h-56z"/><path class="sk-win" fill="url(#wc)" d="M4 154h76v42H4zM388 146h48v50h-48zM770 124h38v72h-38zM950 142h52v54h-52zM1100 98h30v98h-30z"/>
+        <path class="sk-line" d="M446 172h246M512 172V62M626 172V62M512 66l-60 106M512 82l-42 90M512 98l-26 74M512 66l54 106M512 82l38 90M512 98l22 74M626 66l-54 106M626 82l-38 90M626 98l-22 74M626 66l60 106M626 82l42 90M626 98l26 74"/><path class="sk-b" d="M508 172h8v28h-8zM622 172h8v28h-8z"/>
+        <path class="sk-b" d="M840 158h400v7H840zM868 165h7v35h-7zM938 165h7v35h-7zM1008 165h7v35h-7zM1078 165h7v35h-7zM1148 165h7v35h-7zM1218 165h7v35h-7z"/><path class="sk-train" d="M884 145h36v11h-36zM922 145h36v11h-36zM960 145h30q8 2 10 11h-40z"/>
+      </g></defs><use href="#city"/></svg>
+    <div class="lit"><div><svg class="sky" viewBox="0 0 1240 200"><use href="#city"/></svg></div></div>
+    <div class="road"><i></i></div>
+    <div class="pos"><div class="auto"><svg viewBox="0 0 84 30"><path fill="#f4f3ee" d="M3 24q-2-1-2-5 0-6 5-7l13-2Q29 2 39 2h9q8 0 17 9 14 1 16 5 2 3 1 8z"/><path fill="#0d1217" d="M23 10.500Q31 5 39 5h2v6zM44 5h4q6 0 12 6H44z"/><path fill="#ffc425" d="M78 14.500l3.500 2v2H77z"/><path fill="#ff6b57" d="M1.500 14.500H5v3.500H1z"/></svg><b></b><b></b></div></div>
+  </div>
+  <p id="loadt">Fetching the map</p></div>
+<script src="js/loading.js?v=3e80db22"></script>
 
 <div id="hud">
   <div id="sign"><div id="road"></div><div id="near"></div></div>
@@ -50,7 +67,7 @@
 <script src="data/heights.js?v=4e812363"></script>
 <script src="data/places.js?v=f2847721"></script>
 <script src="data/metro.js?v=bef9d812"></script>
-<script src="js/world.js?v=61d5fa98"></script>
+<script src="js/world.js?v=98e61a1c"></script>
 <script src="js/facades.js?v=bd5e356e"></script>
 <script src="js/landmarks.js?v=0d0d21c9"></script>
 <script src="js/metro.js?v=7c2504ac"></script>
@@ -71,11 +88,11 @@
 <script src="js/street.js?v=118ec974"></script>
 <script src="js/particles.js?v=03509d5d"></script>
 <script src="js/rain.js?v=ff64b4af"></script>
-<script src="js/effects.js?v=43c233ae"></script>
+<script src="js/effects.js?v=98eb6d19"></script>
 <script src="js/traffic.js?v=1413fa30"></script>
 <script src="js/car.js?v=8fa1e62c"></script>
-<script src="js/main.js?v=8ab91c1e"></script>
+<script src="js/main.js?v=71b9bb40"></script>
 <script src="js/touch.js?v=8b527701"></script>
-<script src="js/ui.js?v=b5b5b278"></script>
+<script src="js/ui.js?v=7b440111"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
 
   let renderer;
   try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
-  catch (e) { $('loadt').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings and reload.'; return; }
+  catch (e) { window.Loading.fail('This game needs WebGL. Turn on hardware acceleration in your browser settings and reload.'); return; }
   const full = Math.min(window.devicePixelRatio || 1, window.MOBILE ? 1.3 : 1.75); let ratio = full;
   renderer.setPixelRatio(ratio); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   // Film curve for every quality level: soft foot, straight middle, long shoulder. A third of it works on brightness instead of on each colour, which keeps the hue of lamps and sunsets.
@@ -149,14 +149,15 @@
     if (raw < .5) { frames++; sum += Math.min(raw, .05); if (sum > 2) { const slow = sum / frames > .0185; bad = slow ? bad + 1 : Math.min(bad, 0); calm = slow ? 0 : calm + 1; since++; sum = frames = 0; if (!window.LOCK_RESOLUTION) { if (bad >= 2) { if (since < 8) patience *= 4; easier(); } else if (calm >= patience) better(); } } }
   }
 
-  setTimeout(() => {
-    W.build(); scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh);
+  function* parts() {
+    yield* W.build(); yield ['Switching on the lights', .612]; scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh);
     window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene);
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
     window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, get limit() { return limit; }, set limit(v) { limit = v; }, get sharpness() { return ratio / full; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
-    W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init(); window.Effects.warm(camera);
-    if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); });
-  }, 60);
+    W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init();
+    yield ['Preparing the picture', .665]; const ready = window.Effects.warm(camera); yield ['Preparing the picture', .905, ready]; yield ['Preparing the picture', 1]; draw(0); // the first picture is the slowest: it is drawn behind the loading screen
+  }
+  window.Loading.run(parts()).then(() => { window.UI.start(); if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); }); }, e => { window.Loading.fail('The city could not be built. Reload the page to try again.'); throw e; });
 })();

@@ -46,14 +46,15 @@
   ];
   X.save = () => { if (!X.saving) return; for (const s of SET) if (!s.forget) saved[s.id] = s.get(); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) { /* private window */ } };
   function marks() { for (const s of SET) for (const b of $$('#set-' + s.id + ' button')) b.setAttribute('aria-pressed', String(s.get()) === b.dataset.v); }
-  X.init = function () { // the city is built
+  X.init = function () { // the city is built: fill the menus and put the saved settings back
     const box = $('setrows'); for (const s of SET) { if (s.skip || s.touch && !window.MOBILE) continue; const r = document.createElement('div'), g = document.createElement('div'); r.className = 'row'; r.append(s.name, g); g.className = 'seg'; g.id = 'set-' + s.id; g.setAttribute('role', 'group'); g.setAttribute('aria-label', s.name); for (const [v, t] of s.of) { const b = document.createElement('button'); b.textContent = t; b.dataset.v = v; b.onclick = () => { s.set(v); X.save(); marks(); }; g.append(b); } box.append(r); }
     for (const s of SET) if (!s.forget && s.of.some(o => o[0] === saved[s.id]) && saved[s.id] !== s.get()) s.set(saved[s.id]);
     const add = (id, name, go) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { go(); X.play(); }; $(id).append(b); };
     for (const l of [...window.Landmarks].sort((a, b) => a.name.localeCompare(b.name))) add(l.metro ? 'stations' : 'sights', l.name, () => Game.goTo(l));
     $('install').hidden = !(Device.ios && Device.phone && !Device.installed);
-    if (window.MOBILE && !Device.phone) $('rotate').querySelector('h2').textContent = 'Turn your tablet sideways'; X.ready = true; $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 500); show(!window.MOBILE);
+    if (window.MOBILE && !Device.phone) $('rotate').querySelector('h2').textContent = 'Turn your tablet sideways';
   };
+  X.start = () => { X.ready = true; window.Loading.end(); show(!window.MOBILE); };
 
   // ---------------------------------------------------------------- buttons and keys
   const DO = { play: X.play, pause: X.pause, back: X.back, exit: X.exit, camera: () => Game.press('KeyC'), road: () => { Game.press('KeyR'); X.play(); }, turn: () => full(true) };

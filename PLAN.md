@@ -350,6 +350,13 @@ Finished on 31 December 2026. Each step has its own prompt with goal, limits and
 
 **Limits:** phones were imitated only. Low quality has no mirror, light in the air, motion blur or looks.
 
+## Stage 8: Speed and loading
+Goal: 60 fps at full resolution, details kept, on computers and phones.
+- [x] 8.1. Limit of 60 fps with an even pace, quality that recovers after a slow moment, lighter drawing for phones and weak graphics chips
+- [x] 8.2. Loading screen (`js/loading.js`): a skyline that lights up as a car drives along the bar. The city is built in parts, and the bar follows how long they take. The first picture is drawn behind the loading screen, so its freeze of about 4.6 s no longer comes after the menu appears
+- [ ] 8.3. Weak chips and phones: fewer triangles and draw calls, smaller shadow maps. The Intel chip in the test laptop reached 16 to 35 fps, at 55 to 85% resolution
+- [ ] 8.4. Rain at night with heavy traffic: stay on high quality at 60 fps
+
 ## How the work is split
 - The orchestrator alone edits shared files: `index.html`, `js/world.js`, `js/street.js`, `js/main.js`, `js/car.js`, `data/` and this plan.
 - At most 3 subagents run at once, on photo research and landmarks. Each writes only its own `js/landmarks/<name>.js` and `reference/<name>/`.
