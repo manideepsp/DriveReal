@@ -4,7 +4,7 @@
   'use strict';
   const T = THREE, X = window.Air = { time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
-  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 } };
+  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nMirY: { value: 0 } };
 
   // ------------------------------------------------------------------ what every lit material learns
   const C = T.ShaderChunk;
@@ -12,7 +12,7 @@
   C.shadowmap_vertex += '\n#ifdef STANDARD\n{ vec4 nw = vec4(transformed, 1.);\n#ifdef USE_BATCHING\nnw = batchingMatrix * nw;\n#endif\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvNW = (modelMatrix * nw).xyz; }\n#endif\n';
   C.shadowmap_pars_fragment += `
 #ifdef STANDARD
-  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk;
+  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk, nMirY;
   float ah(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float an(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); }
   vec2 rings(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float r = ah(i), t = fract(nTime * 1.3 + r); vec2 o = vec2(ah(i + 3.7), ah(i + 8.3)) * .5 - .25; f -= o; float d = length(f), w = sin((d - t * .42) * 44.) * smoothstep(.07, .0, abs(d - t * .42)) * (1. - t); return d > .001 ? f / d * w : vec2(0.); } // raindrop rings spreading on water
@@ -135,10 +135,22 @@
   }
   #endif
   #ifdef AIR_GROUND
-  if (nWet > 0. && nMirOn > 0. && abs(vNW.y) < .3) { // the city upside down in the puddles, and smeared on the wet asphalt between them
-    vec4 mq = nMirM * vec4(vNW.x, 0., vNW.z, 1.); vec2 mu = mq.xy / mq.w + rip * .06; float fr = .05 + .95 * pow(1. - clamp(dot(normal, geometryViewDir), 0., 1.), 5.);
-    vec3 sharp = texture2D(nMir, mu).rgb, soft = vec3(0.); for (int i = -3; i <= 3; i++) soft += textureLod(nMir, mu + vec2((an(vNW.xz * 9.) - .5) * .008, float(i) * .021), 2.5).rgb * (1. - abs(float(i)) * .2); soft /= 4.6;
-    reflectedLight.indirectSpecular = mix(soft * (fr * .55 + .02), sharp * min(1., fr * 1.25 + .06), pud); }
+  float mw = nMirOn * (1. - smoothstep(.25, .8, abs(vNW.y - nMirY))); if (nWet > 0. && mw > 0.) { // the city upside down in the puddles, and smeared on the wet asphalt between them
+    vec4 mq = nMirM * vec4(vNW.x, nMirY, vNW.z, 1.); vec2 mu = mq.xy / mq.w + rip * .06; float fr = .05 + .95 * pow(1. - clamp(dot(normal, geometryViewDir), 0., 1.), 5.);
+    vec3 sharp = texture2D(nMir, mu).rgb, soft = vec3(0.); float ro = an(vNW.xz * 7.) + an(vNW.xz * 23.) - 1., jt = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5; for (int i = -4; i <= 4; i++) { float k = (float(i) + jt) * .25; soft += min(textureLod(nMir, mu + vec2(ro * .012, k * .15 + ro * .02), 2.2 + abs(k)).rgb, vec3(12.)) * exp(-k * k * 2.6); } soft /= 4.35; // drawn out up and down, as rough wet asphalt does
+    #if defined(AIR_SURF) && AIR_SURF == 2
+      float soak = .22; // soil drinks the water
+    #elif defined(AIR_SURF) && AIR_SURF == 4
+      float soak = .6;
+    #else
+      float soak = 1.;
+    #endif
+    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular * mix(soak, 1., pud), mix(soft * (fr * .62 + .03) * soak, sharp * min(1., fr * 1.2 + .05), pud), mw); }
+  #endif
+  #ifdef AIR_WATER
+  if (nMirOn > 0. && nMirY < .5) { // the banks, upside down in the lake
+    vec4 mq = nMirM * vec4(vNW.x, nMirY, vNW.z, 1.); float calm = 1. / (1. + length(vNW - cameraPosition) * .03); vec2 mu = mq.xy / mq.w + nN.xz * vec2(.2, .34) * calm; vec2 rim = smoothstep(vec2(0.), vec2(.04), mu) * smoothstep(vec2(0.), vec2(.04), 1. - mu); float fr = .03 + .97 * pow(1. - clamp(dot(normal, geometryViewDir), 0., 1.), 5.);
+    vec3 im = (textureLod(nMir, mu, 1.).rgb + textureLod(nMir, mu + vec2(0., .014), 1.6).rgb + textureLod(nMir, mu - vec2(0., .014), 1.6).rgb) / 3.; reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, im * fr, rim.x * rim.y * nMirOn); }
   #endif
   if (nNight > 0.) {
     vec3 base = diffuseColor.rgb * (1. - metalnessFactor * .7), sum = vec3(0.);
@@ -157,7 +169,11 @@
       ; }
     if (nBrk > 0. && f < -4.) { float b = -f - 4., a = s / (b + 1.); sum += vec3(1., .05, .02) * nBrk * exp(-a * a * 2.2) * (1. - smoothstep(-.2, 1.2, d.y)) * 2.4 / (1. + b * b * .5); }
     reflectedLight.directDiffuse += base * sum * nNight;
-    float gl = max(0., 1. - roughnessFactor); reflectedLight.directSpecular += sum * gl * gl * .06 * nNight;
+    float gl = max(0., 1. - roughnessFactor);
+    #ifdef AIR_GROUND
+      gl *= 1. - .85 * nWet; // the mirror shows the lamps themselves
+    #endif
+    reflectedLight.directSpecular += sum * gl * gl * .06 * nNight;
   }
 #endif
 `;

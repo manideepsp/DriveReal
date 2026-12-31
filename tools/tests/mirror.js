@@ -1,0 +1,7 @@
+// Where is the mirror on in dry weather, what does it cost in draw calls, and is what it shows in the right place?
+(async () => { const g = Game, o = {}; Traffic.setLevel(2); Air.setTime('day'); Air.wet = 0;
+  for (const p of ['hitec', 'mindspace', 'durgam', 'fs1', 'fs2', 'fs3', 'lm4', 'lm7', 'lm9', 'lm13']) { SC[p](); Rain.calls = 0; for (let i = 0; i < 50; i++) { g.advance(.05); g.draw(.05); } o[p] = { lake: Rain.lake, shore: Math.round(Rain.shore), on: Air.u.nMirOn.value, calls: Rain.calls }; }
+  // in the rain: a point h above the mirror and the ground point where its reflection is seen must fall on the same spot of the mirror picture
+  Air.wet = 1; const v = new THREE.Vector4(), err = {}; for (const p of ['hitec', 'mindspace', 'lm9']) { SC[p](); for (let i = 0; i < 6; i++) { g.advance(.05); g.draw(.05); } Rain.draw(g.camera, g.car); Rain.draw(g.camera, g.car); const c = g.camera.position, L = Air.u.nMirY.value, d = new THREE.Vector3(); g.camera.getWorldDirection(d); let worst = 0;
+    for (const [f, h] of [[20, 2], [40, 8], [90, 25]]) { const x = c.x + d.x * f, z = c.z + d.z * f, t = (c.y - L) / (c.y - L + h), G = v.set(c.x + (x - c.x) * t, L, c.z + (z - c.z) * t, 1).clone().applyMatrix4(Air.u.nMirM.value), P = v.set(x, L + h, z, 1).clone().applyMatrix4(Air.u.nMirM.value); worst = Math.max(worst, Math.hypot(G.x / G.w - P.x / P.w, G.y / G.w - P.y / P.w)); } err[p] = { level: +L.toFixed(2), car: +g.car.y.toFixed(2), error: +worst.toFixed(5), calls: Rain.calls }; }
+  return 'dry: ' + JSON.stringify(o) + '\nwet: ' + JSON.stringify(err); })()

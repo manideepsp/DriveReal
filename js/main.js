@@ -13,7 +13,7 @@
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   document.body.prepend(renderer.domElement);
 
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .3, 6000);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .3, 6000); camera.layers.enable(1); // layer 1: what the mirror leaves out (rain.js)
   scene.fog = new T.FogExp2(HAZE, .00085);
 
   // Sun shadows, in two maps. The wide one covers SPAN metres ahead of the car and fades out at its rim; the sharp one covers NEAR metres round the car (see air.js for how they are joined).
@@ -148,7 +148,7 @@
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
     window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
-    window.UI.init(); window.Effects.warm(camera);
+    W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init(); window.Effects.warm(camera);
     if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); });
   }, 60);
 })();
