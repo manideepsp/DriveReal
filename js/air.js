@@ -182,6 +182,9 @@
   P.customProgramCacheKey = function () { return this._obc ? this._obc.toString() : 'air'; };
   X.flag = (m, name, v = '') => { m.defines[name] = v; return m; }; // AIR_SIGN n: glows with its own colours, AIR_LETTERS, AIR_TRAIN, AIR_DECK, AIR_DARK: glass that is not a building
 
+  // Light of the street lamps and the player's headlights in the open air, for rain and particles. tone: light from the sky
+  X.LIGHT = 'uniform float nNight; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; vec3 lampLight(vec3 w){ if (nNight <= 0.) return vec3(0.); vec3 l = texture2D(nMap, (w.xz - nBox.xy) * nBox.zw).rgb; l = l * l * 2. * (1. - smoothstep(8., 13., w.y - nCar.y)); vec3 d = w - nCar.xyz; float f = dot(d.xz, nDir.xy), a = (d.x * nDir.y - d.z * nDir.x) / (f + 1.2); if (nCar.w > 0. && f > 0. && f < 70.) l += vec3(1., .93, .8) * exp(-a * a * 9.) * exp(-max(d.y, 0.) * 14. / (f + 4.)) * smoothstep(0., 2., f) * 40. / (9. + f * f * .055); return l * nNight; }\n'; X.tone = new T.Vector3();
+
   // ------------------------------------------------------------------ glows: soft round points, for lamp heads and vehicle lights
   const gu = { scale: { value: 500 }, power: { value: 1 }, haze: { value: .0012 } };
   const gm = new T.ShaderMaterial({ uniforms: gu, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -236,7 +239,7 @@
 
   X.apply = function () {
     const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = t.exp;
-    X.night = t.lamps; U.nNight.value = t.lamps; U.nWet.value = X.wet ? 1 : 0; gu.power.value = t.lamps; gu.haze.value = X.wet ? .003 : .0012; if (X.aim) X.aim(new T.Vector3(...t.sun).normalize()); fixed.visible = t.lamps > 0; if (!t.lamps) { moving.visible = pools.visible = false; } if (X.changed) X.changed();
+    X.night = t.lamps; U.nNight.value = t.lamps; U.nWet.value = X.wet ? 1 : 0; X.tone.set(...(X.time === 'night' ? [.035, .04, .055] : X.time === 'evening' ? X.wet ? [.3, .27, .27] : [.55, .38, .28] : X.wet ? [.56, .61, .65] : [.8, .76, .68])); gu.power.value = t.lamps; gu.haze.value = X.wet ? .003 : .0012; if (X.aim) X.aim(new T.Vector3(...t.sun).normalize()); fixed.visible = t.lamps > 0; if (!t.lamps) { moving.visible = pools.visible = false; } if (X.changed) X.changed();
   };
   X.setTime = t => { X.time = t; X.apply(); }; X.setWet = v => { X.wet = v ? 1 : 0; X.apply(); };
 

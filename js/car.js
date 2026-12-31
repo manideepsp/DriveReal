@@ -84,7 +84,7 @@
     push(px, pz, off) { // separate, then remove the velocity going into the obstacle
       const d = Math.hypot(px, pz); if (d < 1e-6) return; const nx = px / d, nz = pz / d;
       this.x += px; this.z += pz; const vn = this.vx * nx + this.vz * nz;
-      if (vn < 0) {
+      if (vn < 0) { this.struck = [-nx, -nz];
         this.vx -= nx * vn * 1.18; this.vz -= nz * vn * 1.18; const kf = Math.exp(-.012 * -vn); this.vx *= kf; this.vz *= kf; this.hit = Math.max(this.hit, Math.min(1, -vn / 12));
         const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); this.yaw += clamp((nx * fz - nz * fx) * off * Math.min(-vn, 6) * .006, -.03, .03);
       }

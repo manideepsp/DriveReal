@@ -128,10 +128,10 @@
   }
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0, idle = 0; const steady = () => { sum = frames = 0; bad = -1; };
-  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); }
+  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); window.Particles.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
-  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); window.Grass.draw(camera); aimSun(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
+  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); window.Grass.draw(camera); aimSun(); window.Particles.draw(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
   function easier() { if (window.Effects.lower()) toast('Picture quality lowered to ' + window.Effects.names[window.Effects.level] + ' to keep the game smooth'); else if (ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); } steady(); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
@@ -143,7 +143,7 @@
 
   setTimeout(() => {
     W.build(); scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh);
-    window.Rain.init(renderer, scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene);
+    window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene);
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
