@@ -648,7 +648,7 @@
     for (const [k, l] of t) {
       const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = shadow; m.receiveShadow = true;
       if (to) { const [i, j] = k.split(',').map(Number); W.lods.push({ m, x: (i + .5) * tile, z: (j + .5) * tile, half: tile / 2, from, to, cast: shadow, block: block && [(Math.floor(i * tile / block) + .5) * block, (Math.floor(j * tile / block) + .5) * block, block / 2] }); }
-      l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.c ? c.set(i.c) : c.setHSL(.23 + i.k * .08, .34 + i.k * .14, .2 + i.k * .12)); });
+      l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.sz || i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.rgb ? c.setRGB(...i.rgb.map(v => v * 1.5)) : i.c ? c.set(i.c) : c.setHSL(.2 + i.k * .075, .42 + i.k * .14, .2 + i.k * .1)); });
       m.computeBoundingSphere(); W.group.add(m);
     }
   }
@@ -679,21 +679,13 @@
         }
       }
     }
-    // tree = trunk + a few lumpy crowns, coloured per vertex
-    const g = new Geo(), bark = col('#6b5640');
-    const add = (geo, f, q = g) => { geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position, m = geo.attributes.normal; for (let i = 0; i < p.count; i++) q.v(p.getX(i), p.getY(i), p.getZ(i), m.getX(i), m.getY(i), m.getZ(i), 0, 0, f(p.getY(i))); };
     for (const r of roads) if (r.bridge && r.raised && r.rank >= 3) { let l = 20; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; l += L; if (l < 32 || r.h[i] < 2) continue; const x = b[0] + uz * (r.hw + .15), z = b[1] - ux * (r.hw + .15); if (onOtherDeck(r, x, z, r.h[i])) continue; lamps.push({ x, z, y: r.h[i], s: 1, r: Math.atan2(uz, -ux) + Math.PI / 2 }); l = 0; } } // flyovers: on the left parapet
-    const tr = new T.CylinderGeometry(.13, .22, 2.8, 6); tr.translate(0, 1.4, 0); add(tr, () => mul(bark, 2.2));
-    for (const [x, y, z, r] of [[0, 4.3, 0, 1.9], [1.1, 3.6, .5, 1.3], [-.9, 3.7, -.8, 1.35]]) {
-      const ic = new T.IcosahedronGeometry(r, r > 1.5 ? 1 : 0), p = ic.attributes.position;
-      for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + .16 * Math.sin(a * 5 + b * 3) * Math.cos(c * 4 + b * 2); p.setXYZ(i, a * k, b * k * .85, c * k); }
-      ic.translate(x, y, z); add(ic, h => { const k = clamp((h - 2) / 4, .35, 1.1); return [k, k, k]; });
-    }
-    const tm = g.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
-    const TREES = 220; scatter(tm.geometry, tm.material, trees, true, { tile: 200, to: TREES });
-    const fg = new Geo(); { const t3 = new T.CylinderGeometry(.13, .22, 2.8, 3); t3.translate(0, 1.4, 0); add(t3, () => mul(bark, 2.2), fg); const ic = new T.IcosahedronGeometry(2.35, 0); ic.scale(1, .85, 1); ic.translate(.05, 4.1, -.05); add(ic, h => { const k = clamp((h - 2) / 4, .35, 1.1); return [k, k, k]; }, fg); }
-    const fm = fg.mesh(tm.material); const far = { from: TREES, to: 2600, shadow: false }; scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 200, block: 600 }); scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 600 }); // one lump per tree in the distance
-    const lg = new Geo(), steel = col('#8b9094'); lg.box(0, 0, 0, 9, .08, .08, 1, 0, steel); lg.box(-1.1, 0, 8.9, 9.02, 1.2, .05, 1, 0, steel); lg.box(-2.2, 0, 8.8, 8.95, .4, .14, 1, 0, col('#e8e6da'));
+    // Trees: the kind goes by area, so neighbours match. Near ones have leaf cards, far ones are a picture on two crossed cards.
+    const { mat: leafy, kinds } = window.Shapes.plants(), TREES = 200, byKind = { neem: [], rain: [], ashoka: [], palm: [] }, hash = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
+    for (const t of trees) { const area = hash(Math.floor(t.x / 90), Math.floor(t.z / 90)), own = hash(t.x, t.z), q = own < .72 ? area : hash(t.z, t.x), k = q < .42 ? 'neem' : q < .74 ? 'rain' : q < .88 ? 'ashoka' : 'palm'; t.kind = k; byKind[k].push(t); }
+    const far = []; for (const k in byKind) { scatter(kinds[k], leafy, byKind[k], true, { tile: 200, to: TREES }); for (const t of byKind[k]) far.push(k === 'ashoka' ? { ...t, s: t.s * .42, sy: t.sy * 1.05 } : k === 'palm' ? { ...t, s: t.s * .8, sy: t.sy * 1.2 } : k === 'rain' ? { ...t, s: t.s * 1.2, sy: t.sy * .9 } : t); }
+    const FAR = { from: TREES, to: 2600, shadow: false }; scatter(kinds.far, leafy, far, true, { ...FAR, tile: 200, block: 600 }); scatter(kinds.far, leafy, far, true, { ...FAR, tile: 600 });
+    scatter(kinds.bush, leafy, W.shrubs, true, { tile: 100, to: 260 }); W.treeSpots = trees; W.stats.shrubs = W.shrubs.length; W.stats.kinds = Object.keys(byKind).map(k => k + ' ' + byKind[k].length).join(', ');    const lg = new Geo(), steel = col('#8b9094'); lg.box(0, 0, 0, 9, .08, .08, 1, 0, steel); lg.box(-1.1, 0, 8.9, 9.02, 1.2, .05, 1, 0, steel); lg.box(-2.2, 0, 8.8, 8.95, .4, .14, 1, 0, col('#e8e6da'));
     const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps, false, { tile: 250, to: 700 });
     W.lamps = lamps; W.medians = medians; W.stats.trees = trees.length; W.stats.lamps = lamps.length;
   }

@@ -5,41 +5,21 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const BASE = 2.6, RAD = .88, CIRCLES = [1.25, 0, -1.25];
 
-  function buildModel() {
-    const g = new T.Group(), body = new T.Group(); g.add(body);
-    const paint = new T.MeshPhysicalMaterial({ color: '#b01217', roughness: .42, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.15 }); // metallic base under a glossy clear coat
-    const glass = window.Air.flag(new T.MeshStandardMaterial({ color: '#3a464d', roughness: .03, metalness: .75, envMapIntensity: 1.2 }), 'AIR_DARK');
-    const black = new T.MeshStandardMaterial({ color: '#17181a', roughness: .8 }), rim = new T.MeshStandardMaterial({ color: '#c9ccd0', roughness: .3, metalness: .85 });
-    const mesh = (geo, mat, p = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
-    // side profile (x = forward, y = up) extruded across the width
-    const extrude = (shape, width, bevel) => { const e = new T.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 20 }); e.translate(0, 0, -(width - bevel * 2) / 2); e.rotateY(Math.PI / 2); return e; };
-    const s = new T.Shape();
-    s.moveTo(-1.98, .32); s.lineTo(-1.7, .27); s.absarc(-1.3, .33, .41, Math.PI, 0, true); s.lineTo(.89, .27); s.absarc(1.3, .33, .41, Math.PI, 0, true); s.lineTo(1.95, .3);
-    s.quadraticCurveTo(2.06, .5, 1.98, .68); s.quadraticCurveTo(1.75, .84, .95, .9); s.lineTo(-1.72, .95); s.quadraticCurveTo(-2.02, .92, -2.04, .72); s.closePath();
-    mesh(extrude(s, 1.74, .06), paint);
-    const cab = [[1.02, .9], [.28, 1.4], [-1.0, 1.44], [-1.72, .93]];
-    const shape = p => { const q = new T.Shape(); p.forEach((v, i) => i ? q.lineTo(v[0], v[1]) : q.moveTo(v[0], v[1])); q.closePath(); return q; };
-    mesh(extrude(shape(cab), 1.42, .03), glass);
-    const frame = shape([[1.08, .9], [.32, 1.45], [-1.04, 1.49], [-1.8, .93]]); // painted window surrounds
-    frame.holes.push(shape([[.86, .95], [.26, 1.37], [-.3, 1.39], [-.3, .95]]), shape([[-.38, .95], [-.38, 1.39], [-.95, 1.4], [-1.42, .97]]));
-    for (const x of [-1, 1]) { const m = mesh(extrude(frame, .05, 0), paint); m.position.x = .725 * x; }
-    const roof = mesh(new T.BoxGeometry(1.44, .05, 1.36), paint); roof.position.set(0, 1.455, .36); roof.rotation.x = -.03;
-    const box = (w, h, d, x, y, z, mat) => { const m = mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
-    box(1.5, .16, .06, 0, .42, -2.05, black); box(1.5, .14, .06, 0, .42, 2.07, black); box(1.5, .1, 3.2, 0, .24, 0, black);
-    box(.5, .11, .03, 0, .43, -2.09, new T.MeshStandardMaterial({ color: '#eee' })); box(.5, .11, .03, 0, .6, 2.11, new T.MeshStandardMaterial({ color: '#eee' }));
-    const head = new T.MeshStandardMaterial({ color: '#fff', emissive: '#fff4d8', emissiveIntensity: .7, roughness: .1 }), tail = new T.MeshStandardMaterial({ color: '#7d0a0a', emissive: '#ff1a10', emissiveIntensity: .25, roughness: .25 });
-    for (const x of [-1, 1]) { box(.36, .12, .1, .62 * x, .68, -1.99, head); box(.3, .15, .08, .66 * x, .8, 2.05, tail); box(.2, .13, .1, .93 * x, 1.0, -.66, paint); }
-    const wheels = [], tyre = new T.CylinderGeometry(.33, .33, .22, 24); tyre.rotateZ(Math.PI / 2);
-    const disc = new T.CylinderGeometry(.21, .21, .225, 20); disc.rotateZ(Math.PI / 2);
+  function buildModel() { // shapes come from shapes.js, which faces +z, so the body is turned round
+    const g = new T.Group(), body = new T.Group(), shell = new T.Group(); shell.rotation.y = Math.PI; body.add(shell); g.add(body); const S = window.Shapes, std = o => new T.MeshStandardMaterial(o);
+    const M = {
+      paint: new T.MeshPhysicalMaterial({ color: '#b01217', roughness: .42, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.15 }), // metallic base under a glossy clear coat
+      glass: std({ color: '#1c2529', roughness: .03, metalness: .3, envMapIntensity: 1.3, transparent: true, opacity: .62 }), black: std({ color: '#121314', roughness: .7 }), tyre: std({ color: '#161617', roughness: .92 }), rim: std({ color: '#c9ccd0', roughness: .28, metalness: .9 }), disc: std({ color: '#8b8e92', roughness: .35, metalness: .9 }), chrome: std({ color: '#dfe3e6', roughness: .12, metalness: 1 }),
+      head: std({ color: '#fff', emissive: '#fff4d8', emissiveIntensity: .7, roughness: .1 }), tail: std({ color: '#7d0a0a', emissive: '#ff1a10', emissiveIntensity: .25, roughness: .2 }), plate: std({ color: '#eeeeea', roughness: .5 }), seat: std({ color: '#2b2a2a', roughness: .9 }), shirt: std({ color: '#5f7fa6', roughness: .9 }), skin: std({ color: '#8a5a3c', roughness: .7 }), hair: std({ color: '#15110f', roughness: .8 })
+    };
+    const q = S.car(S.CARS.player, true); for (const k in q.g) { const m = q.mesh(k, M[k]); if (k === 'glass') m.castShadow = false; shell.add(m); }
+    const wheels = [], sides = {}; for (const m of [-1, 1]) { const w = new S.Parts(); S.wheel(w, 0, 0, 0, .33, .22, m, true); sides[m] = w; }
     for (const [x, z] of [[-.77, -1.3], [.77, -1.3], [-.77, 1.3], [.77, 1.3]]) {
       const pivot = new T.Group(), spin = new T.Group(); pivot.position.set(x, .33, z); pivot.add(spin); g.add(pivot);
-      mesh(tyre, black, spin); mesh(disc, black, spin);
-      for (let i = 0; i < 5; i++) { const m = mesh(new T.BoxGeometry(.235, .4, .05), rim, spin); m.rotation.x = i * Math.PI / 5; }
-      wheels.push({ pivot, spin, front: z < 0 });
+      const w = sides[Math.sign(x)]; for (const k in w.g) spin.add(w.mesh(k, M[k])); wheels.push({ pivot, spin, front: z < 0 });
     }
-    for (const m of [paint, rim]) window.Air.flag(m, 'AIR_DARK'); return { g, body, wheels, tail, head };
+    for (const k of ['glass', 'paint', 'rim', 'chrome', 'disc']) window.Air.flag(M[k], 'AIR_DARK'); return { g, body, wheels, tail: M.tail, head: M.head };
   }
-
   class Car {
     constructor() {
       Object.assign(this, buildModel());

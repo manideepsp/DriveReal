@@ -253,7 +253,8 @@
       for (const [a, b] of [[[154.5, 1553.5], [64, 1661]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 4); for (let i = 0; i < n; i++) { const q = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], c = q(i / n), d = q((i + 1) / n); if (U.nearRoad(...c, .8, true) || U.nearRoad(...d, .8, true)) continue; beam(skin, [c[0], 1.5, c[1]], [d[0], 1.5, d[1]], .3, 3, sand); beam(skin, [c[0], 1.6, c[1]], [c[0] + .01, 1.6, c[1] - .5], .5, 3.3, pale); U.solid(c[0], c[1], d[0], d[1], 0, 3, 'wall'); } }
       for (const [x, z, r] of [[112, 1375, 9], [116, 1390, 9], [120, 1405, 8], [122, 1420, 8], [128, 1432, 8], [177, 1432, 9], [171, 1444, 8], [166, 1456, 7], [200, 1500, 10], [190, 1512, 9]]) U.keep(x, z, r);
 
-      { const leaf = new T.IcosahedronGeometry(1, 0), n = leaf.attributes.position.count; leaf.setAttribute('normal', leaf.attributes.position.clone()); leaf.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); const m = new T.InstancedMesh(leaf, M.solid, tufts.length), o = new T.Object3D(), c = new T.Color(); m.castShadow = m.receiveShadow = true; tufts.forEach(([x, y, z, a, b, d, r, k], i) => { o.position.set(x, y, z); o.scale.set(a, b, d); o.rotation.set(0, r, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setRGB(...k)); }); m.computeBoundingSphere(); W.group.add(m); }
+      
+      for (const [x, y, z, a, b, d, r, k] of tufts) W.shrubs.push({ x, y, z, s: a, sy: b, sz: d, r, rgb: k });
       W.group.add(skin.mesh(M.paint), p.mesh(M.paint), gl.mesh(M.glass), green.mesh(M.solid), roof.mesh(M.solid), stone.mesh(M.paint));
     }
   });

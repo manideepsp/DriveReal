@@ -50,7 +50,9 @@
     return { L, u, n, at, rect, box };
   }
   // Any three.js shape, moved, turned and stretched, into a Geo.
+  W.shrubs = []; // green lumps in the landmark files become leafy shrubs of the same size, planted by world.js
   function blob(g, geo, pos, scale, col, rot = [0, 0, 0], base) {
+    if (geo.type === 'IcosahedronGeometry' && !base && geo.parameters.radius * Math.max(...scale) > .3 && col[1] > col[0] * 1.08 && col[1] > col[2] * 1.4) { const k = geo.parameters.radius; W.shrubs.push({ x: pos[0], y: pos[1], z: pos[2], s: scale[0] * k, sy: scale[1] * k, sz: scale[2] * k, r: rot[1], rgb: col }); return; }
     const m = new T.Matrix4().compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(...scale)); if (base) m.premultiply(base);
     geo = geo.index ? geo.toNonIndexed() : geo.clone(); geo.applyMatrix4(m); const a = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < a.count; i++) g.v(a.getX(i), a.getY(i), a.getZ(i), n.getX(i), n.getY(i), n.getZ(i), 0, 0, col);
   }
