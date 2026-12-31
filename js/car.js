@@ -54,14 +54,15 @@
       this.place(n.x + dz * o, n.z - dx * o, dx, dz);
     }
     step(dt, inp) {
+      const wet = window.Air.wet; // longer braking and wider slides in the rain
       let fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), v = this.vx * fx + this.vz * fz;
       const av = Math.abs(v), rough = !this.road, brakeKey = inp.down && v > .4, revBrake = inp.up && v < -.4;
-      const lim = Math.min(.6, Math.atan(9.5 * BASE / Math.max(1, v * v))), want = ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)) * lim;
+      const lim = Math.min(.6, Math.atan((wet ? 7.4 : 9.5) * BASE / Math.max(1, v * v))), want = ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)) * lim;
       this.steer += (want - this.steer) * (1 - Math.exp(-(want ? 5.5 : 9) * dt));
 
       let a = 0;
-      if (revBrake) a = 10; else if (brakeKey) a = -10.5;
-      else if (inp.up) a = Math.min(6.2, 95 / Math.max(av, 1)) * (rough ? .6 : 1);
+      if (revBrake) a = wet ? 7 : 10; else if (brakeKey) a = wet ? -7 : -10.5;
+      else if (inp.up) a = Math.min(wet ? 5.2 : 6.2, 95 / Math.max(av, 1)) * (rough ? .6 : 1);
       else if (inp.down) a = v > -9 ? -3.8 : 0;
       if (!inp.up && !inp.down) a -= Math.sign(v) * Math.min(av / dt, .9);
       a -= Math.sign(v) * Math.min(av / dt, .12 + .0016 * v * v + (rough ? 3.2 * av / (av + 6) : 0));
@@ -71,7 +72,7 @@
 
       const yawRate = v * Math.tan(this.steer) / BASE * (inp.hand && av > 5 ? 1.45 : 1);
       this.yaw += yawRate * dt; fx = -Math.sin(this.yaw); fz = -Math.cos(this.yaw);
-      const rx = -fz, rz = fx, f = this.vx * fx + this.vz * fz, l = (this.vx * rx + this.vz * rz) * Math.exp(-(inp.hand ? 2.2 : rough ? 6 : 10) * dt);
+      const rx = -fz, rz = fx, f = this.vx * fx + this.vz * fz, l = (this.vx * rx + this.vz * rz) * Math.exp(-(inp.hand ? 2.2 : rough ? 6 : 10) * (wet ? .55 : 1) * dt);
       this.vx = fx * f + rx * l; this.vz = fz * f + rz * l;
       this.x += this.vx * dt; this.z += this.vz * dt;
       this.collide(fx, fz); window.Traffic.collide(this);

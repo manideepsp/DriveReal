@@ -223,7 +223,7 @@
   }
 
   function drive(v, dt) {
-    const k = v.k, e = v.e, hard = v.kt > 0; let vmax = e.v * k.v * v.calm;
+    const k = v.k, e = v.e, hard = v.kt > 0; let vmax = e.v * k.v * v.calm * (window.Air.wet ? .82 : 1);
     // who is close enough to matter
     C.length = 0; const reach = 8 + v.v * 1.6 + v.v * v.v / 6, ax = v.hx, az = v.hz;
     const vx = v.x, vz = v.z, D0 = reach + k.hl + .6;

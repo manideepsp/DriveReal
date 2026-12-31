@@ -171,9 +171,9 @@
     for (const a of [0, 256]) { ch.fillStyle = '#484848'; ch.fillRect(a, 0, 3, 512); ch.fillRect(0, a, 512, 3); cg.fillStyle = 'rgba(50,48,44,.32)'; cg.fillRect(a, 0, 3, 512); cg.fillRect(0, a, 512, 3); for (const x of [64, 192, 320, 448]) for (const y of [64, 192]) { ch.fillStyle = '#303030'; ch.beginPath(); ch.arc(x, a + y, 4, 0, 6.3); ch.fill(); cg.fillStyle = 'rgba(50,48,44,.4)'; cg.beginPath(); cg.arc(x, a + y, 4, 0, 6.3); cg.fill(); } }
     const concrete = { map: texture(cc, true), normalMap: normalMap(ch, 512, 512, 2.4), roughnessMap: texture(qc, false, 4), roughness: 1 };
 
-    M.ground = flat(soil); M.area = flat(soil); M.road = flat(asphalt); M.mark = flat({ roughness: .6 });
+    const wets = (m, k) => window.Air.flag(m, 'AIR_GROUND', k); M.ground = wets(flat(soil), '.45'); M.area = wets(flat(soil), '.6'); M.road = wets(flat(asphalt), '1.'); M.mark = wets(flat({ roughness: .6 }), '1.'); // how much of it turns to puddles in the rain
     M.water = flat({ roughness: .06, metalness: .35 });
-    M.deck = window.Air.flag(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt)), 'AIR_DECK');
+    M.deck = wets(window.Air.flag(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt)), 'AIR_DECK'), '.7');
     M.concrete = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, concrete));
     M.solid = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, soil, { roughness: .9 }));
 

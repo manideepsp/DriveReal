@@ -294,12 +294,18 @@ Finished on 31 December 2026. In `js/air.js`. Key **K** (or Day / night in the t
 
 **Checks** (`tools/tests/night.js`): day looks the same after a round trip, and no textures build up over 12 switches. Fps at night in heavy traffic at ten places: 120 to 158.
 ## Stage 4: Rain
-- [ ] 4.1. Rain switch, falling rain and overcast sky
-- [ ] 4.2. Wet roads
-- [ ] 4.3. Puddles with reflections
-- [ ] 4.4. Tyre spray and splashes
-- [ ] 4.5. Reduced grip in the wet
+Finished on 31 December 2026. In `js/rain.js` and `js/air.js`. Key **U** (or Rain in the touch menu), at any time of day.
+- [x] 4.1. Rain switch, falling rain and overcast sky; no drops right around the camera under a flyover or in a station
+- [x] 4.2. Wet roads: darker, shinier, with smeared reflections of lamps and windows
+- [x] 4.3. Puddles with reflections of the real scene and spreading rings
+- [x] 4.4. Tyre spray for the player and traffic, splashes on the ground; some people carry umbrellas
+- [x] 4.5. Reduced grip in the wet: from the same speed the car needs about 48% more road to stop, and slides more. Traffic drives slower
 
+**How it works:** the scene is drawn a second time from below the road, at 40% size and on every second frame, and the wet ground shows that picture.
+
+**Limits:** roads on flyovers reflect only the sky, not the buildings. Phones do the same everywhere, to save work. The ground under flyovers gets wet too. Where puddles lie is random.
+
+**Checks** (`tools/tests/rain.js`): switching weather and time 22 times leaves no extra textures behind; driving, traffic and wall tests pass in the rain at night with no overlaps. Fps in rain at night with heavy traffic at ten places: 68 to 117.
 ## Stage 5: Camera effects
 - [ ] 5.1. Bloom
 - [ ] 5.2. Motion blur

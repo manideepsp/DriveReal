@@ -43,6 +43,7 @@
     if (e.code === 'KeyB') toggleMatch();
     if (e.code === 'KeyT') { const X = window.Traffic; X.setLevel((X.level + 1) % 3); toast('Traffic: ' + X.names[X.level]); }
     if (e.code === 'KeyK') { const l = ['day', 'evening', 'night']; Air.setTime(l[(l.indexOf(Air.time) + 1) % 3]); toast('Time: ' + Air.names[Air.time]); }
+    if (e.code === 'KeyU') { Air.setWet(!Air.wet); toast(Air.wet ? 'Rain: the road is slippery' : 'Rain: off'); }
     if (e.code === 'KeyH') $('help').classList.toggle('gone');
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
@@ -124,10 +125,10 @@
   }
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, slow = 0, frames = 0;
-  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); }
+  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
-  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); aimSun(); renderer.render(scene, camera); hud(dt); }
+  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); aimSun(); window.Rain.draw(camera, car); renderer.render(scene, camera); hud(dt); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     if (!bigMap) advance(dt);
@@ -138,7 +139,7 @@
 
   setTimeout(() => {
     W.build(); scene.add(W.group, window.Traffic.group, window.Metro.group);
-    Air.init(renderer, scene, sunLight);
+    window.Rain.init(renderer, scene); Air.init(renderer, scene, sunLight);
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
