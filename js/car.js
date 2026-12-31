@@ -8,7 +8,7 @@
   function buildModel() {
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const paint = new T.MeshPhysicalMaterial({ color: '#b01217', roughness: .42, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.15 }); // metallic base under a glossy clear coat
-    const glass = new T.MeshStandardMaterial({ color: '#3a464d', roughness: .03, metalness: .75, envMapIntensity: 1.2 });
+    const glass = window.Air.flag(new T.MeshStandardMaterial({ color: '#3a464d', roughness: .03, metalness: .75, envMapIntensity: 1.2 }), 'AIR_DARK');
     const black = new T.MeshStandardMaterial({ color: '#17181a', roughness: .8 }), rim = new T.MeshStandardMaterial({ color: '#c9ccd0', roughness: .3, metalness: .85 });
     const mesh = (geo, mat, p = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
     // side profile (x = forward, y = up) extruded across the width
@@ -37,7 +37,7 @@
       for (let i = 0; i < 5; i++) { const m = mesh(new T.BoxGeometry(.235, .4, .05), rim, spin); m.rotation.x = i * Math.PI / 5; }
       wheels.push({ pivot, spin, front: z < 0 });
     }
-    return { g, body, wheels, tail };
+    for (const m of [paint, rim]) window.Air.flag(m, 'AIR_DARK'); return { g, body, wheels, tail, head };
   }
 
   class Car {
@@ -115,7 +115,7 @@
       this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(this.slope, this.yaw, 0, 'YXZ');
       this.body.rotation.set(this.pitch, 0, this.roll);
       for (const w of this.wheels) { w.spin.rotation.x -= this.speed * dt / .33; if (w.front) w.pivot.rotation.y = this.steer; }
-      this.tail.emissiveIntensity = this.braking ? 3 : .25;
+      this.tail.emissiveIntensity = this.braking ? 3 : window.Air.night ? 1.1 : .25; this.head.emissiveIntensity = window.Air.night ? 4 : .7;
     }
   }
   window.Car = Car;

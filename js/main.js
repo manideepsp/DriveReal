@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const T = THREE, W = window.World, $ = id => document.getElementById(id);
-  const SUN = new T.Vector3(-.5, .62, .42).normalize(), HAZE = new T.Color('#d3d5d0');
+  const SUN = new T.Vector3(-.5, .62, .42).normalize(), HAZE = new T.Color('#d3d5d0'), Air = window.Air;
   const START = { x: -355, z: -480 }; // HITEC City Road, near Cyber Towers
 
   let renderer;
@@ -16,27 +16,6 @@
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .3, 6000);
   scene.fog = new T.FogExp2(HAZE, .00085);
 
-  // The sky (haze, blue, clouds, sun) is painted once into a cube map. It is the backdrop and also what glass and paint reflect.
-  function bakeSky(size, sunDisc, zenith, ground) {
-    const s = new T.Scene(), mat = new T.ShaderMaterial({
-      side: T.BackSide, uniforms: { sun: { value: SUN }, haze: { value: HAZE }, top: { value: new T.Color(zenith) }, low: { value: new T.Color(ground) }, disc: { value: sunDisc } },
-      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 sun, haze, top, low; uniform float disc; varying vec3 d;
-        float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
-        float fbm(vec2 p){ float a = .5, r = 0.; for (int i = 0; i < 6; i++) { r += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return r; }
-        void main(){ vec3 v = normalize(d); float h = max(v.y, 0.), s = max(dot(v, sun), 0.);
-          vec3 c = mix(haze, top, 1. - exp(-h * 3.4));
-          vec2 p = v.xz / (h + .16) * 1.5 + 7.; float n = fbm(p), cover = smoothstep(.5, .78, n) * smoothstep(.03, .22, h) * .85;
-          float lit = clamp(.75 + (n - fbm(p + sun.xz * .18)) * 2.2, .5, 1.15); // brighter on the side facing the sun
-          c = mix(c, vec3(1., .985, .96) * lit, cover);
-          c += vec3(1., .85, .6) * (pow(s, 12.) * .16 + pow(s, 1400.) * disc * (1. - cover * .8));
-          gl_FragColor = vec4(mix(c, low, smoothstep(0., .06, -v.y)), 1.); }` });
-    s.add(new T.Mesh(new T.SphereGeometry(50, 48, 32), mat));
-    const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
-    new T.CubeCamera(.1, 100, rt).update(renderer, s); mat.dispose(); return rt.texture;
-  }
-
   // Sun shadows. The map covers SPAN metres, is shifted ahead of the car, and fades out at its rim instead of ending in a line.
   const SPAN = window.MOBILE ? 150 : 230, SHADOW = window.MOBILE ? 1024 : 2048;
   T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
@@ -44,7 +23,7 @@
   const sunLight = new T.DirectionalLight('#fff0d6', 3.3); sunLight.castShadow = true; sunLight.shadow.mapSize.set(SHADOW, SHADOW);
   Object.assign(sunLight.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 10, far: 700 }); sunLight.shadow.bias = -.0005; sunLight.shadow.normalBias = .14;
   scene.add(sunLight, sunLight.target);
-  const lx = new T.Vector3(0, 1, 0).cross(SUN).normalize(), ly = SUN.clone().cross(lx), centre = new T.Vector3();
+  const lx = new T.Vector3(), ly = new T.Vector3(), centre = new T.Vector3(); Air.aim = d => { SUN.copy(d); lx.set(0, 1, 0).cross(SUN).normalize(); ly.copy(SUN).cross(lx); };
   function aimSun() { // move in whole shadow-map texels, measured across the light, so edges do not shimmer
     centre.set(car.x - Math.sin(cam.yaw) * 45, car.y, car.z - Math.cos(cam.yaw) * 45); const q = SPAN / SHADOW, a = Math.round(centre.dot(lx) / q) * q, b = Math.round(centre.dot(ly) / q) * q, c = centre.dot(SUN);
     sunLight.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(SUN, c); sunLight.position.copy(sunLight.target.position).addScaledVector(SUN, 330);
@@ -63,6 +42,8 @@
     if (e.code === 'KeyC') { view = (view + 1) % 3; snap = true; }
     if (e.code === 'KeyB') toggleMatch();
     if (e.code === 'KeyT') { const X = window.Traffic; X.setLevel((X.level + 1) % 3); toast('Traffic: ' + X.names[X.level]); }
+    if (e.code === 'KeyK') { const l = ['day', 'evening', 'night']; Air.setTime(l[(l.indexOf(Air.time) + 1) % 3]); toast('Time: ' + Air.names[Air.time]); }
+    if (e.code === 'KeyH') $('help').classList.toggle('gone');
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
     const own = window.Landmarks.filter(l => l.key === e.code); if (own.length) goTo(own[(own.indexOf(window.Landmarks[lastLm]) + 1) % own.length]); // places with their own key take turns
@@ -146,7 +127,7 @@
   function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
-  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); window.Traffic.draw(camera); lod(); aimSun(); renderer.render(scene, camera); hud(dt); }
+  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); aimSun(); renderer.render(scene, camera); hud(dt); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     if (!bigMap) advance(dt);
@@ -157,9 +138,7 @@
 
   setTimeout(() => {
     W.build(); scene.add(W.group, window.Traffic.group, window.Metro.group);
-    scene.background = bakeSky(1024, 7, '#4d86c2', '#d3d5d0');
-    const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(bakeSky(256, 0, '#8ea3b5', '#8a7f68')).texture; scene.environmentIntensity = .95; // reflections use a slightly greyer sky, or every shadow turns blue
-    pm.dispose();
+    Air.init(renderer, scene, sunLight);
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);

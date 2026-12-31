@@ -37,7 +37,7 @@
     if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, c.width, c.height); }
     g.font = font; g.fillStyle = o.color || '#222'; g.textAlign = 'center'; g.textBaseline = 'middle'; rows.forEach((r, i) => g.fillText(r, c.width / 2, (o.bg ? pad / 2 : 0) + px * (o.lead || 1) * (i + .53)));
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-    const H = h * rows.length * (o.lead || 1), m = new T.Mesh(new T.PlaneGeometry(H * c.width / c.height, H), new T.MeshStandardMaterial({ map: t, roughness: .5, alphaTest: o.bg ? 0 : .4, emissive: o.glow ? '#ffffff' : '#000000', emissiveMap: o.glow ? t : null, emissiveIntensity: o.glow || 0 }));
+    const H = h * rows.length * (o.lead || 1), m = new T.Mesh(new T.PlaneGeometry(H * c.width / c.height, H), window.Air.flag(new T.MeshStandardMaterial({ map: t, roughness: .5, alphaTest: o.bg ? 0 : .4, emissive: o.glow ? '#ffffff' : '#000000', emissiveMap: o.glow ? t : null, emissiveIntensity: o.glow || 0 }), o.bg ? 'AIR_SIGN' : 'AIR_LETTERS', '(.35 + 1.1 * dot(diffuseColor.rgb, vec3(.33)))'));
     m.position.set(x, y, z); m.rotation.y = Math.atan2(nx, nz); m.receiveShadow = true; W.group.add(m); return m;
   }
   const stack = s => s.split('').map(c => c === ' ' ? '' : c); // vertical lettering, one letter per row

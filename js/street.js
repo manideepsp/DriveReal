@@ -6,7 +6,7 @@
 
   // ------------------------------------------------------------------ names
   S.names = function (U, M) {
-    const { quad, beam } = W.landmarkKit, text = [], boards = new U.Geo(), frame = new U.Geo(), letters = new U.Geo();
+    const { quad, beam } = W.landmarkKit, text = [], boards = new U.Geo(), frame = new U.Geo(), letters = new U.Geo(), roof = new U.Geo();
     const m2 = document.createElement('canvas').getContext('2d'), FONT = px => `600 ${px}px "Segoe UI", "Nirmala UI", Arial, sans-serif`, width = (s, px) => { m2.font = FONT(px); return m2.measureText(s).width; };
     const edges = b => b.o.map((a, i) => { const c = b.o[(i + 1) % b.o.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6, ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L; return { a, c, L, ux, uz, nx: uz, nz: -ux }; });
     // how well a wall faces a street: bigger road, closer, and with room for the name
@@ -19,7 +19,7 @@
       const es = edges(b).filter(e => e.L > 3.5); if (!es.length) continue;
       const e = es.map(e => [facing(e) + Math.min(e.L, 40) / 7, e]).sort((p, q) => q[0] - p[0])[0][1], unit = width(b.name, 40) / 40 * 1.25, tall = b.h > 11, h = Math.min(tall ? Math.min(2.4, .8 + b.h / 22) : .8, e.L * .86 / unit); if (h < .22) continue;
       if (tall) { // letters standing on the roof edge
-        put(b.name, 40, h, e, e.L / 2, b.h + .45 + h * .6, -.3, DARK[Math.floor(Math.abs(b.cx * 7 + b.cz)) % 4]);
+        put(b.name, 40, h, e, e.L / 2, b.h + .45 + h * .6, -.3, DARK[Math.floor(Math.abs(b.cx * 7 + b.cz)) % 4]); text[text.length - 1].roof = true;
         const w = unit * h / 2, at = (d, y, k) => [e.a[0] + e.ux * (e.L / 2 + d) - e.nx * k, y, e.a[1] + e.uz * (e.L / 2 + d) - e.nz * k]; for (const y of [.3, .3 + h * 1.1]) beam(frame, at(-w, b.h + y, .4), at(w, b.h + y, .4), .07, .07, U.col('#8a8f93')); const n = Math.max(1, Math.round(w / 2)); for (let i = 0; i <= n; i++) beam(frame, at(-w + 2 * w * i / n, b.h, .4), at(-w + 2 * w * i / n, b.h + .4 + h * 1.1, .4), .07, .07, U.col('#8a8f93'));
       } else board(b.name, 40, h, e, e.L / 2, Math.max(2.6, b.h - h * 1.1), U.col('#f1eee6'), DARK[0]);
       nb++;
@@ -50,11 +50,11 @@
     for (const t of text) if (!t.r.done) { t.r.done = true; g.font = FONT(t.px); g.fillText(t.s, t.r.x + 4, t.r.y + t.r.h * .53); }
     for (const t of text) {
       const k = t.h * 1.25 / t.px, w = t.r.w * k / 2, h = t.r.h * k / 2, e = t.e, at = (d, y) => [e.a[0] + e.ux * (t.t + d) + e.nx * t.off, t.y + y, e.a[1] + e.uz * (t.t + d) + e.nz * t.off];
-      quad(letters, at(w, -h), at(-w, -h), at(-w, h), at(w, h), t.colour, 1, [t.r.x / AW, 1 - (t.r.y + t.r.h) / c.height, (t.r.x + t.r.w) / AW, 1 - t.r.y / c.height]);
+      quad(t.roof ? roof : letters, at(w, -h), at(-w, -h), at(-w, h), at(w, h), t.colour, 1, [t.r.x / AW, 1 - (t.r.y + t.r.h) / c.height, (t.r.x + t.r.w) / AW, 1 - t.r.y / c.height]);
     }
     const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-    const lm = letters.mesh(new T.MeshStandardMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); lm.castShadow = false;
-    W.group.add(boards.mesh(M.paint), frame.mesh(M.paint), lm); W.stats.names = nb; W.stats.places = np; W.stats.atlas = c.height;
+    const ink = f => window.Air.flag(new T.MeshStandardMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), f, '1.'), lm = letters.mesh(ink('AIR_SIGN')), rm = roof.mesh(ink('AIR_LETTERS')); lm.castShadow = rm.castShadow = false; // at night boards are lit and roof letters glow
+    W.group.add(boards.mesh(window.Air.flag(M.paint.clone(), 'AIR_SIGN', '.55')), frame.mesh(M.paint), lm, rm); W.stats.names = nb; W.stats.places = np; W.stats.atlas = c.height;
   };
 
   // ------------------------------------------------------------------ street life

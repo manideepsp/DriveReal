@@ -2,7 +2,7 @@
 // On a phone or tablet they show at once; elsewhere they appear at the first touch.
 (function () {
   'use strict';
-  const $ = id => document.getElementById(id), X = window.Touch = { on: false };
+  const $ = id => document.getElementById(id), X = window.TouchPad = { on: false };
   const press = code => dispatchEvent(new KeyboardEvent('keydown', { code })); // the menu presses the same keys a keyboard would
   const held = new Map(); // pointer id -> what it is pressing
   function apply() {

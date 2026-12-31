@@ -120,7 +120,7 @@
     });
     const tex = (data, srgb, an) => { const t = new T.DataArrayTexture(data, NN, NN, D); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
     const [a1, r1, p1] = OUT || [A, R, P], tA = tex(a1, true, HALF ? 2 : 8), tR = tex(r1, false, HALF ? 1 : 4), tP = tex(p1, false, HALF ? 1 : 4); g = o = k = m = null;
-    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.1 }); mat.customProgramCacheKey = () => 'facade-sheet';
+    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.1 }); mat.customProgramCacheKey = () => 'facade-sheet'; window.Air.flag(mat, 'AIR_FACADE');
     mat.onBeforeCompile = s => {
       s.uniforms.fA = { value: tA }; s.uniforms.fR = { value: tR }; s.uniforms.fP = { value: tP };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer; attribute vec3 accent; varying vec3 vF; varying vec3 vAcc; varying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = vec3(uv, layer); vAcc = accent; vG = vec2(position.x + position.z * 1.37, position.y);');
@@ -140,7 +140,7 @@
   const ACP = [['#eceff0', '#b3332c'], ['#dfe3e6', '#2a5a94'], ['#f3f3f1', '#d2741f'], ['#cfd4d8', '#3a4046'], ['#e9e4da', '#1f6f63'], ['#f1f1ee', '#7d2f45'], ['#e0e4e6', '#c9a227'], ['#c9ced1', '#23364d']];
   let U, mat, walls, details; const NEAR = window.MOBILE ? 90 : 170, MID = window.MOBILE ? 380 : 700, TILE = 160;
   F.init = function (kit) {
-    U = kit; walls = new Map(); details = new Map(); F.tiles = []; F.stats = {}; const t0 = performance.now(); mat = sheets(U); F.ms = { sheets: performance.now() - t0, buildings: 0, finish: 0 };
+    U = kit; walls = new Map(); details = new Map(); F.tiles = []; F.shops = []; F.stats = {}; const t0 = performance.now(); mat = sheets(U); F.ms = { sheets: performance.now() - t0, buildings: 0, finish: 0 };
     F.Wall = class extends U.Geo { constructor() { super(); this.l = []; this.a = []; } v(x, y, z, nx, ny, nz, u, v, c) { super.v(x, y, z, nx, ny, nz, u, v, c); this.l.push(this.layer); this.a.push(this.acc[0], this.acc[1], this.acc[2]); } mesh(mt) { const l = this.l, a = this.a, q = super.mesh(mt); q.geometry.setAttribute('layer', new T.Float32BufferAttribute(l, 1)); q.geometry.setAttribute('accent', new T.Float32BufferAttribute(a, 3)); return q; } };
   };
   const tileOf = (map, x, z, size, make) => { const id = Math.floor(x / size) + ',' + Math.floor(z / size); let q = map.get(id); if (!q) map.set(id, q = make(Math.floor(x / size), Math.floor(z / size))); return q; };
@@ -176,6 +176,7 @@
         if (opt.band && main) for (let q = 1; q < f; q++) box(D.mid.box, L / 2, gh + (q - 1) * fh, opt.band / 2, L + (L > 4 ? opt.band : 0), kind === 'office' ? .5 : .16, opt.band, kind === 'office' ? pale : q % 1 ? acc : pale);
         if (opt.hfin && main) for (let q = 1; q < f; q++) for (const y of [.35, .68]) box(D.mid.box, L / 2, gh + (q - 1) * fh + fh * y, .22, L, .06, .44, C('#d9dedd'));
         if (opt.fins && main && f > 1) for (let q = 0; q <= bays; q++) box(D.mid.box, q * bw, (gh + h) / 2, .2, .1, h - gh, .4, C('#e6e8e8'));
+        if (low === 0) for (let q = 1; q < bays; q += 2) F.shops.push([p[0] + ux * q * bw + nx * 2.4, p[1] + uz * q * bw + nz * 2.4]); // where shop light falls on the pavement
         if (low === 0) for (let q = 0; q < bays; q++) { const sg = C(['#b3332c', '#1f5fa8', '#e0a21b', '#1c7a4a', '#efece3', '#5a2d82', '#d95b1e', '#efece3', '#24282e'][Math.floor(hash(b.cx + q * 3.1, b.cz + w.L, 11) * 9)]); box(D.mid.box, (q + .5) * bw, gh - .42, .14, bw * .92, .72, .24, sg); box(D.near.box, (q + .5) * bw, .07, .3, bw, .14, .6, C('#a5a199')); }
         if (low === 1) for (let q = 0; q <= bays; q++) box(D.mid.box, Math.min(L - .15, Math.max(.15, q * bw)), gh / 2, .04, .34, gh, .2, paint);
         if (low === 2 && w === edges.reduce((a, q) => q.rank * 100 + q.L > a.rank * 100 + a.L ? q : a) && w.room && L > 8) { box(D.mid.box, L / 2, gh - .5, 1.1, Math.min(7, L * .5), .22, 2.2, C('#d9dcdd')); for (const s of [-1, 1]) box(D.mid.box, L / 2 + s * Math.min(3.2, L * .22), gh / 2 - .3, 2, .22, gh - .6, .22, C('#b9bec1')); }

@@ -1,6 +1,6 @@
 # Opens the game in a hidden Edge window on the GTX 1650, runs one JavaScript file in it and prints the result.
 # Several checks belong in one file: loading the city is the slow part. -profile lists the functions that cost the most.
-param([string]$js,[string]$tag='test',[string]$out=$env:TEMP,[string]$dir=(Resolve-Path "$PSScriptRoot\..\.."),[int]$port=9351,[int]$wait=300,[switch]$profile,[switch]$noshot,[string]$size='1920,1080',[string]$query='',[string]$base='')
+param([string]$js,[string]$tag='test',[string]$out=$env:TEMP,[string]$dir=(Resolve-Path "$PSScriptRoot\..\.."),[int]$port=9351,[int]$wait=300,[switch]$profile,[switch]$noshot,[string]$size='1920,1080',[string]$query='',[string]$base='',[string]$pre='')
 $url='file:///'+($dir -replace '\\','/')+'/index.html'; if($base){ $url=$base+'index.html' }; $url+=$query
 $a=@('--headless=new','--no-first-run',"--user-data-dir=$out\edge-$tag","--remote-debugging-port=$port","--window-size=$size",'--force-device-scale-factor=1','--force_high_performance_gpu','--disable-gpu-vsync','--disable-frame-rate-limit','--enable-precise-memory-info','--js-flags=--expose-gc')
 $p=Start-Process 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' -PassThru -ArgumentList ($a+$url)
@@ -14,6 +14,7 @@ try {
   "[$tag] " + (Invoke-Js "(()=>{const g=Game.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL)+' | '+innerWidth+'x'+innerHeight+' | build ms '+World.stats.ms})()")
   Invoke-Js ([IO.File]::ReadAllText("$PSScriptRoot\lib.js",[Text.Encoding]::UTF8)) | Out-Null
   if($profile){ Send-Cdp 'Profiler.enable' @{} | Out-Null; Send-Cdp 'Profiler.setSamplingInterval' @{interval=1000} | Out-Null; Send-Cdp 'Profiler.start' @{} | Out-Null }
+  if($pre){ Invoke-Js "$pre;0" | Out-Null }
   Invoke-Js ([IO.File]::ReadAllText($js,[Text.Encoding]::UTF8))
   if($profile){ $x=Send-Cdp 'Profiler.stop' @{} -raw; $h=@{}; $tot=0; foreach($m in [regex]::Matches($x,'"functionName":"([^"]*)"[^}]*?"lineNumber":(-?\d+)[^}]*\},"hitCount":(\d+)')){ $n=[int]$m.Groups[3].Value; $h[$m.Groups[1].Value+':'+([int]$m.Groups[2].Value+1)]+=$n; $tot+=$n }; 'PROFILE '+(($h.GetEnumerator()|sort Value -Descending|select -First 16|%{ $_.Key+' '+[math]::Round(100*$_.Value/$tot,1)+'%' }) -join ', ') }
   if(-not $noshot){ $png=(Send-Cdp 'Page.captureScreenshot' @{format='png'}).data; [IO.File]::WriteAllBytes("$out\$tag.png",[Convert]::FromBase64String($png)) }

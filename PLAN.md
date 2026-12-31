@@ -273,13 +273,26 @@ Average fps with heavy traffic, resolution locked at 100%. The two columns come 
 
 **10-minute automatic drive** with the metro running and heavy traffic: 4.34 km, no errors, nothing in a wall, longest wait 36 s, 69 stuck vehicles taken away of 3,565 created, 2 overlaps deeper than 8 cm in once-a-second checks. Memory after clean-up: 477.3 MB after half a minute, 480.4 MB at the end. Half-minute fps averages: 115 to 162.
 
-## Stage 3: Night
-- [ ] 3.1. Day / night switch with a night sky
-- [ ] 3.2. Lit windows, varied by building type
-- [ ] 3.3. Street lights
-- [ ] 3.4. Headlights and tail lights for the player and traffic
-- [ ] 3.5. Lit signs, stalls and landmarks
+### After stage 2: traffic fixes and phones
+31 December 2026.
+- [x] Vehicles no longer overlap: 0 deeper than 8 cm in 242,962 checks at eight places (9 before). A blocked move is now undone exactly, and new vehicles look at ones standing crossways
+- [x] Red lights: in 7 minutes at seven places no vehicle entered on red; 2 of 111 rolled a few centimetres over the line
+- [x] Touch controls (`js/touch.js`): direction pad on the left, brake and accelerator on the right, menu for the rest. Shown on phones and tablets, or at the first touch
+- [x] Phones get a quarter of the facade texture memory, smaller shadows, lower resolution and light traffic. Tested only with made-up touches in a phone-sized window, **not on a real phone**
 
+## Stage 3: Night
+Finished on 31 December 2026. In `js/air.js`. Key **K** (or Day / night in the touch menu) goes from day to evening to night.
+- [x] 3.1. Day / evening / night switch with a night sky, stars and moonlight
+- [x] 3.2. Lit windows, varied by building type
+- [x] 3.3. Street lights: 8,928 lamps, including flyovers, stalls, stations and tubes under the metro line
+- [x] 3.4. Headlights and tail lights for the player and traffic
+- [x] 3.5. Lit signs, stalls and landmarks
+
+**How it works:** all lamps are painted once into one map seen from above, and every material reads it, so lamps cost almost nothing per frame. Which windows are lit is random per room. Vehicle beams are drawn within 150 m and glows within 260 m.
+
+**Limits:** lamps and beams cast no shadows, so light can pass through a wall. Where lamps stand is a guess, except that they follow the mapped main roads.
+
+**Checks** (`tools/tests/night.js`): day looks the same after a round trip, and no textures build up over 12 switches. Fps at night in heavy traffic at ten places: 120 to 158.
 ## Stage 4: Rain
 - [ ] 4.1. Rain switch, falling rain and overcast sky
 - [ ] 4.2. Wet roads

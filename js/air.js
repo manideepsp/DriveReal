@@ -1,0 +1,152 @@
+// Time of day: sky, sun or moon, haze, street lamps, lit windows and signs, and the lights of the vehicles.
+// All street lamps are painted once into one map seen from above; every lit material reads it, so thousands of lamps cost one texture lookup.
+(function () {
+  'use strict';
+  const T = THREE, X = window.Air = { time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
+  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 } };
+
+  // ------------------------------------------------------------------ what every lit material learns
+  const C = T.ShaderChunk;
+  C.shadowmap_pars_vertex += '\n#ifdef STANDARD\nvarying vec3 vNW;\n#endif\n';
+  C.shadowmap_vertex += '\n#ifdef STANDARD\n{ vec4 nw = vec4(transformed, 1.);\n#ifdef USE_BATCHING\nnw = batchingMatrix * nw;\n#endif\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvNW = (modelMatrix * nw).xyz; }\n#endif\n';
+  C.shadowmap_pars_fragment += `
+#ifdef STANDARD
+  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir;
+  float ah(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float an(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); }
+  vec3 roomLight(float r){ return r < .5 ? vec3(1., .56, .25) : r < .78 ? vec3(1., .74, .46) : r < .93 ? vec3(.7, .85, 1.) : vec3(.35, .5, 1.); }
+#endif
+`;
+  C.emissivemap_fragment += `
+#ifdef STANDARD
+  vec3 nN = inverseTransformDirection(normal, viewMatrix);
+  if (nNight > 0.) {
+  #ifdef AIR_FACADE
+    { float kind = floor(vF.z + .5); vec2 g = vF.xy * 4., cell = floor(g), id = floor(vColor.rg * 255. + .5) * .37 + floor(vAcc.bg * 255. + .5) * .61 + kind; float r1 = ah(cell * .731 + id), r2 = ah(cell * 1.37 + id + 9.1), fl = ah(vec2(cell.y * .77, id.x + id.y));
+      float want = kind < 8.5 ? (fl < .4 ? .8 : .1) : kind < 24.5 ? .42 : kind < 32.5 ? .3 : kind < 40.5 ? .4 : kind < 43.5 ? .24 : kind < 44.5 ? 0. : kind < 45.5 ? .86 : kind < 46.5 ? .5 : .96;
+      want *= mix(.55, 1., nNight); vec2 fw = fwidth(g); float on = mix(step(r1, want), want, smoothstep(.35, 1.1, max(fw.x, fw.y)));
+      vec3 lc = kind < 8.5 || kind > 46.5 ? mix(vec3(.66, .82, 1.), vec3(1., .74, .46), step(.5, ah(vec2(id.y, floor(cell.y * .34))))) : kind > 44.5 ? vec3(1., .7, .38) : roomLight(r2);
+      totalEmissiveRadiance += lc * on * fr.a * (.1 + dot(fa.rgb, vec3(.62))) * mix(.35, 1.15, fract(g.y)) * (kind > 44.5 ? 1.5 : .55 + r1 / max(want, .05) * .75) * nNight; }
+  #elif !defined(AIR_DARK)
+    if (metalnessFactor > .28 && roughnessFactor < .3 && abs(nN.y) < .35 && vNW.y > .4) { // glass of the hand-made buildings: floors and rooms marked out in world space
+      vec2 g = vec2(dot(vNW.xz, normalize(vec2(-nN.z, nN.x) + 1e-4)) / 2.6, vNW.y / 3.7), cell = floor(g + .001); float fl = ah(vec2(cell.y * .77, 4.2)), r1 = ah(cell * .531), r2 = ah(cell * 1.7 + 3.); vec2 fw = fwidth(g); float want = fl < .45 ? .78 : .12, on = mix(step(r1, want), want, smoothstep(.35, 1.1, max(fw.x, fw.y)));
+      totalEmissiveRadiance += mix(vec3(.66, .82, 1.), vec3(1., .74, .46), step(.5, ah(vec2(floor(cell.y * .34), 7.)))) * on * (.14 + .26 * r2) * mix(.4, 1.1, fract(g.y)) * smoothstep(.02, .06, fract(g.x)) * nNight; }
+  #endif
+  #ifdef AIR_SIGN
+    totalEmissiveRadiance += diffuseColor.rgb * nNight * AIR_SIGN;
+  #endif
+  #ifdef AIR_LETTERS
+    totalEmissiveRadiance += mix(vec3(1., .93, .8), normalize(diffuseColor.rgb + .02), .5) * nNight * 1.3; diffuseColor.rgb *= 1. - .8 * nNight;
+  #endif
+  #ifdef AIR_TRAIN
+    totalEmissiveRadiance += vec3(1., .93, .8) * step(vColor.b, .028) * nNight * .95;
+  #endif
+  }
+#endif
+`;
+  C.aomap_fragment += `
+#ifdef STANDARD
+  if (nNight > 0.) {
+    vec3 base = diffuseColor.rgb * (1. - metalnessFactor * .7), sum = vec3(0.);
+    vec2 q = (vNW.xz + nN.xz * 2.5 - nBox.xy) * nBox.zw;
+  #ifdef AIR_DECK
+    float reach = 1.;
+  #else
+    float reach = 1. - smoothstep(4.5, 13., vNW.y);
+  #endif
+    if (reach > 0.) { vec3 l = texture2D(nMap, q).rgb; sum += l * l * reach * (nN.y < -.3 ? .3 : mix(.7, 1., max(nN.y, 0.))) * 2.6; }
+    vec3 d = vNW - nCar.xyz; float f = dot(d.xz, nDir.xy), s = d.x * nDir.y - d.z * nDir.x;
+    if (nCar.w > 0. && f > .2 && f < 95.) { float a = s / (f + 1.2), h = d.y / (f + 1.), len = length(d); float c = exp(-a * a * 9.) * (1. - smoothstep(.02, .2, h)) * smoothstep(.2, 3., f) * (1. - smoothstep(55., 95., f)); vec3 to = -d / max(len, .01); sum += vec3(1., .93, .8) * c * 62. / (9. + f * f * .055) * mix(.3, 1., max(dot(nN, to), 0.)) * nCar.w; }
+    reflectedLight.directDiffuse += base * sum * nNight;
+    float gl = max(0., 1. - roughnessFactor); reflectedLight.directSpecular += sum * gl * gl * .06 * nNight;
+  }
+#endif
+`;
+  const P = T.MeshStandardMaterial.prototype, hook = s => { Object.assign(s.uniforms, U); };
+  Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { const f = this._obc; if (!f) return hook; return this._obw || (this._obw = (s, r) => { hook(s); f.call(this, s, r); }); }, set(f) { this._obc = f; this._obw = null; } });
+  P.customProgramCacheKey = function () { return this._obc ? this._obc.toString() : 'air'; };
+  X.flag = (m, name, v = '') => { m.defines[name] = v; return m; }; // AIR_SIGN n: glows with its own colours, AIR_LETTERS, AIR_TRAIN, AIR_DECK, AIR_DARK: glass that is not a building
+
+  // ------------------------------------------------------------------ glows: soft round points, for lamp heads and vehicle lights
+  const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.12, 'rgba(255,255,255,.75)'); q.addColorStop(.35, 'rgba(255,255,255,.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const gu = { map: { value: dot }, scale: { value: 500 }, power: { value: 1 }, haze: { value: .0012 } };
+  const gm = new T.ShaderMaterial({ uniforms: gu, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vC; uniform float scale, haze; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); float d = -p.z; p.xyz *= 1. - .35 / max(d, 1.); vC = color * exp(-d * haze); gl_Position = projectionMatrix * p; float s = size * scale / max(d, .1); vC *= min(1., s / 2.); gl_PointSize = clamp(s, 2., 220.); }',
+    fragmentShader: 'uniform sampler2D map; uniform float power; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * texture2D(map, gl_PointCoord).a * power, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  function points(n) { const g = new T.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['size', 1]]) { const a = new T.BufferAttribute(new Float32Array(n * s), s); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); } const p = new T.Points(g, gm); p.frustumCulled = false; p.renderOrder = 400; p.n = 0; p.max = n; return p; }
+  const put = (p, x, y, z, r, g, b, s) => { if (p.n >= p.max) return; const i = p.n++, a = p.geometry.attributes; a.position.array[i * 3] = x; a.position.array[i * 3 + 1] = y; a.position.array[i * 3 + 2] = z; a.color.array[i * 3] = r; a.color.array[i * 3 + 1] = g; a.color.array[i * 3 + 2] = b; a.size.array[i] = s; };
+  const done = p => { p.geometry.setDrawRange(0, p.n); for (const k in p.geometry.attributes) { const a = p.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, p.n * a.itemSize); a.needsUpdate = true; } p.visible = p.n > 0; };
+
+  // ------------------------------------------------------------------ street lamps
+  let fixed, moving, pools, renderer, scene, sun, skies = {};
+  function lamps() {
+    const W = window.World, S = window.Street.items, L = [], b = W.bounds, w = b.x1 - b.x0, h = b.z1 - b.z0, N = window.MOBILE ? 1024 : 2048;
+    for (const l of W.lamps) { const x = l.x - Math.cos(l.r) * 2.2, z = l.z + Math.sin(l.r) * 2.2; L.push([x, l.y ? l.y + 8.75 : 8.75, z, 17, 1, .74, .44, 1]); }
+    for (const p of W.medians) L.push([p[0], 9.5, p[1], 19, 1, .8, .55, .85]); // tubes under the metro line
+    S.poles.forEach((p, i) => { if (i % 2 === 0) L.push([p.x, 5.6, p.z, 10, .8, .9, 1, .6]); });
+    for (const p of S.stalls) L.push([p.x + Math.sin(p.r) * .9, 2.2, p.z + Math.cos(p.r) * .9, 6.5, 1, .8, .5, .95]);
+    for (const p of window.Facades.shops) L.push([p[0], 0, p[1], 6.5, 1, .78, .5, .5]);
+    for (const p of window.Metro.lights()) L.push(p); for (const b2 of W.buildings) if (b2.custom && !b2.skip) b2.o.forEach((p, i) => { const e = b2.o[(i + 1) % b2.o.length], n = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; for (let d = 7; d < n; d += 14) L.push([p[0] + (e[0] - p[0]) * d / n + (e[1] - p[1]) / n * 3, 0, p[1] + (e[1] - p[1]) * d / n - (e[0] - p[0]) / n * 3, 11, 1, .82, .58, .7]); }); // soft light round the landmarks
+    const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.globalCompositeOperation = 'lighter';
+    const dots = {}; for (const [x, , z, r, R, G, B, k] of L) { const key = [r, R, G, B, k].join(); let d = dots[key]; if (!d) { d = dots[key] = document.createElement('canvas'); d.width = d.height = 64; const q = d.getContext('2d'), a = q.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const t = i / 8, v = Math.pow(1 - t * t, 1.3) * .66 * Math.sqrt(k); a.addColorStop(t, `rgb(${255 * Math.sqrt(R) * v},${255 * Math.sqrt(G) * v},${255 * Math.sqrt(B) * v})`); } q.fillStyle = a; q.beginPath(); q.arc(32, 32, 32, 0, 7); q.fill(); } g.drawImage(d, (x - r - b.x0) / w * N, (z - r - b.z0) / h * N, r * 2 / w * N, r * 2 / h * N); }
+    const t = new T.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = T.LinearFilter; U.nMap.value = t; U.nBox.value.set(b.x0, b.z0, 1 / w, 1 / h);
+    const lit = L.filter(l => l[1] > 0); fixed = points(lit.length); for (const l of lit) put(fixed, l[0], l[1], l[2], l[4] * l[7], l[5] * l[7], l[6] * l[7], l[1] > 7 ? 3.2 : 1.6); done(fixed); X.lampCount = lit.length;
+  }
+
+  // ------------------------------------------------------------------ skies
+  // sun: where the light comes from. lamps: how far the street lights are on.
+  const TIMES = {
+    day: { sun: [-.5, .62, .42], haze: '#d3d5d0', top: '#4d86c2', envTop: '#8ea3b5', envLow: '#8a7f68', light: '#fff0d6', power: 3.3, env: .95, exp: 1.2, disc: 7, cloud: [1, .985, .96], glow: [1, .85, .6], lamps: 0, stars: 0 },
+    evening: { sun: [-.8, .2, .42], haze: '#e3a67c', top: '#3f5f98', envTop: '#6f7da6', envLow: '#5b4a44', light: '#ff9f5c', power: 2.7, env: .6, exp: 1.15, disc: 9, cloud: [1, .66, .5], glow: [1, .55, .25], lamps: .5, stars: 0 },
+    night: { sun: [.42, .7, -.36], haze: '#2c2c3a', top: '#070c1e', envTop: '#26325a', envLow: '#2a211a', light: '#93aae0', power: .55, env: .8, exp: 1.25, disc: 2.2, cloud: [.09, .1, .14], glow: [.35, .42, .6], lamps: 1, stars: 1 }
+  };
+  X.state = () => { const t = Object.assign({}, TIMES[X.time]); if (X.wet) { const n = X.time === 'night'; Object.assign(t, { haze: n ? '#191b22' : X.time === 'evening' ? '#77706f' : '#a3aaae', top: n ? '#0a0c13' : X.time === 'evening' ? '#4b4f5c' : '#7d878e', envTop: n ? '#141a28' : '#8d979d', power: t.power * .2, disc: 0, stars: 0, cover: 1, cloud: n ? [.07, .075, .095] : X.time === 'evening' ? [.5, .46, .46] : [.66, .69, .71], glow: [0, 0, 0], lamps: Math.max(t.lamps, .45), env: t.env * (n ? 1 : .9) }); } return t; };
+  function bake(size, t, disc, top, low) {
+    const s = new T.Scene(), mat = new T.ShaderMaterial({ side: T.BackSide, uniforms: { sun: { value: new T.Vector3(...t.sun).normalize() }, haze: { value: new T.Color(t.haze) }, top: { value: new T.Color(top) }, low: { value: new T.Color(low) }, disc: { value: disc }, cc: { value: new T.Vector3(...t.cloud) }, gl: { value: new T.Vector3(...t.glow) }, cover: { value: t.cover || 0 }, stars: { value: disc ? t.stars : 0 } },
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 sun, haze, top, low, cc, gl; uniform float disc, cover, stars; varying vec3 d;
+        float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+        float fbm(vec2 p){ float a = .5, r = 0.; for (int i = 0; i < 6; i++) { r += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return r; }
+        void main(){ vec3 v = normalize(d); float h = max(v.y, 0.), s = max(dot(v, sun), 0.);
+          vec3 c = mix(haze, top, 1. - exp(-h * 3.4));
+          vec2 p = v.xz / (h + .16) * 1.5 + 7.; float n = fbm(p), cv = mix(smoothstep(.5, .78, n) * smoothstep(.03, .22, h) * .85, smoothstep(.0, .3, h) * .92, cover);
+          float lit = clamp(.75 + (n - fbm(p + sun.xz * .18)) * 2.2, .5, 1.15) * mix(1., .72 + n * .5, cover); // brighter on the side facing the sun
+          vec2 q = vec2(atan(v.z, v.x) * 130., v.y * 190.), qi = floor(q); float st = hash(qi); if (stars > 0. && st > .985) c += vec3(.9, .95, 1.) * smoothstep(.16, .0, length(fract(q) - .5)) * (st - .985) * 90. * smoothstep(.08, .4, h) * stars;
+          c = mix(c, cc * lit, cv);
+          c += gl * (pow(s, 12.) * .16 * (1. - cover) + pow(s, mix(1400., 5000., stars)) * disc * (1. - cv * .8));
+          gl_FragColor = vec4(mix(c, low, smoothstep(0., .06, -v.y)), 1.); }` });
+    s.add(new T.Mesh(new T.SphereGeometry(50, 48, 32), mat)); const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); new T.CubeCamera(.1, 100, rt).update(renderer, s); s.children[0].geometry.dispose(); mat.dispose(); return rt;
+  }
+  function sky(t) { const k = X.time + (X.wet ? ' wet' : ''); if (!skies[k]) { const bg = bake(window.MOBILE ? 512 : 1024, t, t.disc, t.top, t.haze), e = bake(256, t, 0, t.envTop, t.envLow), pm = new T.PMREMGenerator(renderer); skies[k] = { bg: bg.texture, env: pm.fromCubemap(e.texture).texture }; pm.dispose(); e.dispose(); } return skies[k]; } // each sky is made once
+
+  X.apply = function () {
+    const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = t.exp;
+    X.night = t.lamps; U.nNight.value = t.lamps; U.nWet.value = X.wet ? 1 : 0; gu.power.value = t.lamps; gu.haze.value = X.wet ? .003 : .0012; if (X.aim) X.aim(new T.Vector3(...t.sun).normalize()); fixed.visible = t.lamps > 0; if (!t.lamps) { moving.visible = pools.visible = false; } if (X.changed) X.changed();
+  };
+  X.setTime = t => { X.time = t; X.apply(); };
+
+  // ------------------------------------------------------------------ vehicle lights, refreshed every frame
+  const m = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ'), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1);
+  X.begin = () => { moving.n = 0; pools.count = 0; };
+  // x, y, z: middle of the vehicle on the road; hl: half length; two: how far the lamps are from the middle; big: lamp height
+  X.vehicle = function (x, y, z, yaw, slope, hl, two, high, brake, d) {
+    const sx = Math.sin(yaw), cz = Math.cos(yaw), e = X.eye, dx = e.x - x, dz = e.z - z, l = Math.hypot(dx, dz) || 1, face = (dx * sx + dz * cz) / l, k = 1 - clamp((d - 170) / 90, 0, 1); if (k <= 0) return;
+    if (face > -.1) { const q = Math.min(1, .25 + face) * k; for (const s of two ? [-1, 1] : [0]) put(moving, x + sx * (hl + .05) + cz * two * s, y + high, z + cz * (hl + .05) - sx * two * s, 1.1 * q, 1.02 * q, .85 * q, two ? 1.5 : 1.25); }
+    if (face < .15) { const q = (brake ? 1.2 : .5) * k; for (const s of two ? [-1, 1] : [0]) put(moving, x - sx * (hl + .05) + cz * two * s, y + high + .08, z - cz * (hl + .05) - sx * two * s, q, .07 * q, .04 * q, brake ? 1.1 : .7); }
+    if (d < 150 && pools.count < pools.instanceMatrix.count) { eu.set(slope, yaw, 0); qt.setFromEuler(eu); const a = hl + 5.6; v3.set(x + sx * a, y + .07 - Math.sin(slope) * a, z + cz * a); one.set(two ? 1 : .75, 1, 1); m.compose(v3, qt, one); pools.setMatrixAt(pools.count++, m); }
+  };
+  X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
+  X.draw = function (camera, car, dt) {
+    U.nTime.value = (U.nTime.value + dt) % 1000; gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nDir.value.set(fx, fz, 0, 0);
+  };
+  X.eye = { x: 0, z: 0 };
+
+  X.init = function (r, s, light) {
+    renderer = r; scene = s; sun = light; lamps(); moving = points(900); X.group = new T.Group(); const g = new T.PlaneGeometry(4.6, 11, 1, 1); g.rotateX(-Math.PI / 2);
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), im = q.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const f = y / 127, u = (x - 31.5) / 32, w = .5 + f * .6, v = Math.exp(-(u * u) / (w * w * .42)) * Math.pow(1 - f, 1.5) * Math.min(1, f * 9) * (1 - Math.pow(Math.abs(u), 4)), i = (y * 64 + x) * 4; im.data[i] = 255 * v; im.data[i + 1] = 238 * v; im.data[i + 2] = 205 * v; im.data[i + 3] = 255; } q.putImageData(im, 0, 0);
+    const tx = new T.CanvasTexture(c); tx.flipY = false; tx.colorSpace = T.SRGBColorSpace; const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, (g.attributes.position.getZ(i) + 5.5) / 11);
+    pools = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: tx, color: '#8a8478', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 180); pools.count = 0; pools.frustumCulled = false; pools.renderOrder = 160; X.group.add(fixed, moving, pools); scene.add(X.group); X.apply();
+  };
+})();

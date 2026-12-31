@@ -70,44 +70,45 @@
   <div id="fps"></div>
   <div id="toast" hidden></div>
   <div id="match" hidden><div id="matchrows"></div><div id="ahead"></div></div>
-  <div id="help"><kbd>↑</kbd> accelerate &nbsp; <kbd>↓</kbd> brake / reverse &nbsp; <kbd>←</kbd> <kbd>→</kbd> steer<br><kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> map &nbsp; <kbd>R</kbd> back to road &nbsp; <kbd>B</kbd> building data &nbsp; <kbd>T</kbd> traffic off / light / heavy<br><kbd>1</kbd>–<kbd>6</kbd> landmarks: Cyber Towers, Cyber Gateway, cable bridge, metro station, Inorbit Mall, Shilparamam<br><kbd>7</kbd> IKEA &nbsp; <kbd>8</kbd> Mindspace Social &nbsp; <kbd>9</kbd> Mercedes-Benz &nbsp; <kbd>L</kbd> next landmark &nbsp; <kbd>O</kbd> Cognine lane, again for the hostel &nbsp; <kbd>N</kbd> metro stations</div>
+  <div id="help"><kbd>↑</kbd> accelerate &nbsp; <kbd>↓</kbd> brake / reverse &nbsp; <kbd>←</kbd> <kbd>→</kbd> steer<br><kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> map &nbsp; <kbd>R</kbd> back to road &nbsp; <kbd>B</kbd> building data &nbsp; <kbd>T</kbd> traffic off / light / heavy<br><kbd>1</kbd>–<kbd>6</kbd> landmarks: Cyber Towers, Cyber Gateway, cable bridge, metro station, Inorbit Mall, Shilparamam<br><kbd>7</kbd> IKEA &nbsp; <kbd>8</kbd> Mindspace Social &nbsp; <kbd>9</kbd> Mercedes-Benz &nbsp; <kbd>L</kbd> next landmark &nbsp; <kbd>O</kbd> Cognine lane, again for the hostel &nbsp; <kbd>N</kbd> metro stations<br><kbd>K</kbd> day / evening / night &nbsp; <kbd>H</kbd> hide or show this help</div>
   <div id="speed"><div id="kmh">0</div><small>km/h</small><small id="gear">D</small></div>
   <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Building heights: Google Open Buildings 2.5D Temporal, CC BY 4.0</a></div>
   <div id="touch" hidden>
     <div id="dpad" role="group" aria-label="Steering and direction"><svg data-k="up" viewBox="0 0 24 24"><path d="M12 4 21 19H3z"/></svg><svg data-k="down" viewBox="0 0 24 24"><path d="M12 20 3 5h18z"/></svg><svg data-k="left" viewBox="0 0 24 24"><path d="M4 12 19 3v18z"/></svg><svg data-k="right" viewBox="0 0 24 24"><path d="M20 12 5 21V3z"/></svg></div>
     <div id="pedals"><div data-k="down">Brake</div><div data-k="up">Accelerate</div></div>
     <div id="tbar"><button id="cam">Camera</button><button id="back">Reset</button><button id="menub" aria-expanded="false">Menu</button></div>
-    <div id="menu" hidden><button data-code="KeyL">Next place</button><button data-code="KeyN">Metro</button><button data-code="KeyM">Map</button><button data-code="KeyT" data-stay="1">Traffic</button><button data-code="KeyB">Building data</button><button id="full">Full screen</button></div>
+    <div id="menu" hidden><button data-code="KeyL">Next place</button><button data-code="KeyN">Metro</button><button data-code="KeyM">Map</button><button data-code="KeyT" data-stay="1">Traffic</button><button data-code="KeyK" data-stay="1">Day / night</button><button data-code="KeyB">Building data</button><button id="full">Full screen</button></div>
   </div>
   <div id="mapwrap" hidden><canvas id="big"></canvas><p>Click anywhere to jump to the nearest road <button id="close">Close</button></p></div>
 </div>
 <script>window.MOBILE = /[?&]touch/.test(location.search) || matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;</script>
-<script src="lib/three.js"></script>
-<script src="data/map.js"></script>
-<script src="data/heights.js"></script>
-<script src="data/places.js"></script>
-<script src="data/metro.js"></script>
-<script src="js/world.js"></script>
-<script src="js/facades.js"></script>
-<script src="js/landmarks.js"></script>
-<script src="js/metro.js"></script>
-<script src="js/landmarks/ikea.js"></script>
-<script src="js/landmarks/mindspace-social.js"></script>
-<script src="js/landmarks/mercedes-benz.js"></script>
-<script src="js/landmarks/cafe-niloufer.js"></script>
-<script src="js/landmarks/itc-kohenur.js"></script>
-<script src="js/landmarks/my-home-bhooja.js"></script>
-<script src="js/landmarks/cognine-lane.js"></script>
-<script src="js/landmarks/t-hub.js"></script>
-<script src="js/landmarks/mindspace-gate.js"></script>
-<script src="js/landmarks/t-works.js"></script>
-<script src="js/landmarks/knowledge-city.js"></script>
-<script src="js/landmarks/red-building.js"></script>
+<script src="lib/three.js?v=c2f120e6"></script>
+<script src="js/air.js?v=ffaf8c32"></script>
+<script src="data/map.js?v=a8dc2014"></script>
+<script src="data/heights.js?v=4e812363"></script>
+<script src="data/places.js?v=f2847721"></script>
+<script src="data/metro.js?v=bef9d812"></script>
+<script src="js/world.js?v=4d14bfe6"></script>
+<script src="js/facades.js?v=50b373b7"></script>
+<script src="js/landmarks.js?v=aa8fcb85"></script>
+<script src="js/metro.js?v=7c2504ac"></script>
+<script src="js/landmarks/ikea.js?v=0f704c7d"></script>
+<script src="js/landmarks/mindspace-social.js?v=f0a1b769"></script>
+<script src="js/landmarks/mercedes-benz.js?v=54698a71"></script>
+<script src="js/landmarks/cafe-niloufer.js?v=133965b9"></script>
+<script src="js/landmarks/itc-kohenur.js?v=26e486a7"></script>
+<script src="js/landmarks/my-home-bhooja.js?v=59fdb430"></script>
+<script src="js/landmarks/cognine-lane.js?v=3f833fdc"></script>
+<script src="js/landmarks/t-hub.js?v=143851a9"></script>
+<script src="js/landmarks/mindspace-gate.js?v=97016955"></script>
+<script src="js/landmarks/t-works.js?v=d5cca720"></script>
+<script src="js/landmarks/knowledge-city.js?v=7169521e"></script>
+<script src="js/landmarks/red-building.js?v=9220f45d"></script>
 <script>Metro.add()</script>
-<script src="js/street.js"></script>
-<script src="js/traffic.js"></script>
-<script src="js/car.js"></script>
-<script src="js/main.js"></script>
-<script src="js/touch.js"></script>
+<script src="js/street.js?v=7f75bde4"></script>
+<script src="js/traffic.js?v=9028602f"></script>
+<script src="js/car.js?v=778949e7"></script>
+<script src="js/main.js?v=89c91423"></script>
+<script src="js/touch.js?v=ca24122d"></script>
 </body>
 </html>

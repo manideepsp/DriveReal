@@ -80,7 +80,7 @@
         g.globalCompositeOperation = 'destination-out'; for (const x of [62, 268, 390, 640, 762, 1000, 1250, 1640, 1832]) g.fillRect(x, 0, 9, 262); g.globalCompositeOperation = 'source-over'; // stencil bridges
         g.font = '600 120px "Nirmala UI", Gautami, "Noto Sans Telugu", sans-serif'; g.strokeStyle = '#8d7a72'; g.lineWidth = 7; g.strokeText('మైండ్‌స్పేస్ సోషల్', 1010, 372);
         const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const s = G(), half = 7.4 / (r0 - .2) / rad, n = 18, mid = 124; for (let i = 0; i < n; i++) { const d0 = mid - half + 2 * half * i / n, d1 = d0 + 2 * half / n, a = at(r0 - .2, d0), b = at(r0 - .2, d1), m = (d0 + d1) / 2 * rad; s.wall(a[0], a[2], b[0], b[2], .66, 3.61, .66, 3.61, -Math.cos(m), -Math.sin(m), i / n, (i + 1) / n, 0, 1, [1, 1, 1]); }
-        W.group.add(s.mesh(new T.MeshStandardMaterial({ map: t, alphaTest: .45, vertexColors: true, roughness: .5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .12 })));
+        W.group.add(s.mesh(window.Air.flag(new T.MeshStandardMaterial({ map: t, alphaTest: .45, vertexColors: true, roughness: .5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .12 }), 'AIR_SIGN', '1.')));
       }
 
       // 4. pavilion: a row of gables in copper and violet glass, set on the bridge level

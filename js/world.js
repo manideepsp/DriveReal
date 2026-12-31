@@ -173,7 +173,7 @@
 
     M.ground = flat(soil); M.area = flat(soil); M.road = flat(asphalt); M.mark = flat({ roughness: .6 });
     M.water = flat({ roughness: .06, metalness: .35 });
-    M.deck = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt));
+    M.deck = window.Air.flag(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, asphalt)), 'AIR_DECK');
     M.concrete = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, concrete));
     M.solid = new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, soil, { roughness: .9 }));
 
@@ -422,7 +422,7 @@
     }
     W.group.add(paths.mesh(M.area, 118), curb.mesh(M.area, 120), road.mesh(M.road, 130), mark.mesh(M.mark, 140));
     const dm = deck.mesh(M.deck); W.group.add(dm);
-    const mm = dmark.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); mm.castShadow = false; W.group.add(mm);
+    const mm = dmark.mesh(window.Air.flag(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'AIR_DECK')); mm.castShadow = false; W.group.add(mm);
     return conc;
   }
 
@@ -641,7 +641,7 @@
   W.lods = []; let shown = null;
   W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); if (l.to <= 400 && l.cast) l.m.castShadow = d < 55; l.m.visible = d >= l.from && d < l.to && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } if (shown) shown.children = W.lods.filter(l => l.own && l.m.visible).map(l => l.m); }; // only what is visible stays in the scene, so hidden tiles cost nothing per frame // block: a bigger tile that stands in for this one once all of it is far
   const own = new Map(); // one copy of a material for tinted and one for plain instances: sharing it makes the renderer look its shader up again at every switch
-  function copyOf(mat, tint) { let c = own.get(mat); if (!c) own.set(mat, c = {}); const k = tint ? 't' : 'p'; if (!c[k]) { c[k] = mat.clone(); if (Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile')) c[k].onBeforeCompile = mat.onBeforeCompile; } return c[k]; }
+  function copyOf(mat, tint) { let c = own.get(mat); if (!c) own.set(mat, c = {}); const k = tint ? 't' : 'p'; if (!c[k]) { c[k] = mat.clone(); if (mat._obc) c[k].onBeforeCompile = mat._obc; Object.assign(c[k].defines, mat.defines); } return c[k]; }
   function scatter(geo, mat, items, tint, { tile = 500, from = 0, to = 0, shadow = true, block = 0 } = {}) {
     mat = copyOf(mat, tint); const t = new Map(), o = new T.Object3D(), c = new T.Color();
     for (const i of items) { const k = Math.floor(i.x / tile) + ',' + Math.floor(i.z / tile); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
@@ -682,6 +682,7 @@
     // tree = trunk + a few lumpy crowns, coloured per vertex
     const g = new Geo(), bark = col('#6b5640');
     const add = (geo, f, q = g) => { geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position, m = geo.attributes.normal; for (let i = 0; i < p.count; i++) q.v(p.getX(i), p.getY(i), p.getZ(i), m.getX(i), m.getY(i), m.getZ(i), 0, 0, f(p.getY(i))); };
+    for (const r of roads) if (r.bridge && r.raised && r.rank >= 3) { let l = 20; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; l += L; if (l < 32 || r.h[i] < 2) continue; const x = b[0] + uz * (r.hw + .15), z = b[1] - ux * (r.hw + .15); if (onOtherDeck(r, x, z, r.h[i])) continue; lamps.push({ x, z, y: r.h[i], s: 1, r: Math.atan2(uz, -ux) + Math.PI / 2 }); l = 0; } } // flyovers: on the left parapet
     const tr = new T.CylinderGeometry(.13, .22, 2.8, 6); tr.translate(0, 1.4, 0); add(tr, () => mul(bark, 2.2));
     for (const [x, y, z, r] of [[0, 4.3, 0, 1.9], [1.1, 3.6, .5, 1.3], [-.9, 3.7, -.8, 1.35]]) {
       const ic = new T.IcosahedronGeometry(r, r > 1.5 ? 1 : 0), p = ic.attributes.position;
@@ -694,7 +695,7 @@
     const fm = fg.mesh(tm.material); const far = { from: TREES, to: 2600, shadow: false }; scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 200, block: 600 }); scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 600 }); // one lump per tree in the distance
     const lg = new Geo(), steel = col('#8b9094'); lg.box(0, 0, 0, 9, .08, .08, 1, 0, steel); lg.box(-1.1, 0, 8.9, 9.02, 1.2, .05, 1, 0, steel); lg.box(-2.2, 0, 8.8, 8.95, .4, .14, 1, 0, col('#e8e6da'));
     const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps, false, { tile: 250, to: 700 });
-    W.stats.trees = trees.length; W.stats.lamps = lamps.length;
+    W.lamps = lamps; W.medians = medians; W.stats.trees = trees.length; W.stats.lamps = lamps.length;
   }
 
   // ------------------------------------------------------------------ 2D map for the HUD

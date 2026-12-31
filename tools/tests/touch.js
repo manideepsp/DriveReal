@@ -1,6 +1,6 @@
 // Touch controls, driven with made-up pointers: direction pad, both pedals at once with steering, the menu, and letting go.
 (async () => { const o = {}, $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), g = Game, c = g.car;
-  if (!Touch.on) Touch.enable(true); Traffic.setLevel(0);
+  if (!TouchPad.on) TouchPad.enable(true); Traffic.setLevel(0);
   const at = (el, x, y) => { const r = el.getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; }, ev = (el, t, id, p) => el.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: p[0], clientY: p[1], bubbles: true, cancelable: true, pointerType: 'touch' }));
   const keys = () => Object.keys(g.inp).filter(k => g.inp[k]).join('+'), pad = $('dpad'), ped = $('pedals'), A = document.querySelector('#pedals [data-k=up]'), B = document.querySelector('#pedals [data-k=down]');
   for (const [n, x, y] of [['up', .5, .1], ['down', .5, .9], ['left', .1, .5], ['right', .9, .5], ['up-left', .2, .2], ['middle', .5, .5]]) { ev(pad, 'pointerdown', 5, at(pad, x, y)); o['pad ' + n] = keys(); ev(pad, 'pointerup', 5, at(pad, x, y)); } o.released = keys() || 'nothing held';
