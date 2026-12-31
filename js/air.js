@@ -238,7 +238,7 @@
   function sky(t) { const k = X.time + (X.wet ? ' wet' : ''); if (!skies[k]) { const bg = bake(window.MOBILE ? 512 : 1024, t, t.disc, t.top, t.haze), e = bake(256, t, 0, t.envTop, t.envLow), pm = new T.PMREMGenerator(renderer); skies[k] = { bg: bg.texture, env: pm.fromCubemap(e.texture).texture }; pm.dispose(); e.dispose(); } return skies[k]; } // each sky is made once
 
   X.apply = function () {
-    const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = t.exp;
+    const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = X.expo = t.exp;
     X.night = t.lamps; U.nNight.value = t.lamps; U.nWet.value = X.wet ? 1 : 0; X.tone.set(...(X.time === 'night' ? [.035, .04, .055] : X.time === 'evening' ? X.wet ? [.3, .27, .27] : [.55, .38, .28] : X.wet ? [.56, .61, .65] : [.8, .76, .68])); gu.power.value = t.lamps; gu.haze.value = X.wet ? .003 : .0012; if (X.aim) X.aim(new T.Vector3(...t.sun).normalize()); fixed.visible = t.lamps > 0; if (!t.lamps) { moving.visible = pools.visible = false; } if (X.changed) X.changed();
   };
   X.setTime = t => { X.time = t; X.apply(); }; X.setWet = v => { X.wet = v ? 1 : 0; X.apply(); };

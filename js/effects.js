@@ -3,13 +3,16 @@
 (function () {
   'use strict';
   const T = THREE, A = window.Air, LEVELS = 5, BEAMS = 7, LAMPS = 20, BOXES = 12, X = window.Effects = { names: ['low', 'medium', 'high'], level: window.MOBILE ? 0 : 2, chosen: -1 };
-  // from: how bright something must be to glow. cool / warm: tint of the dark and bright parts.
+  // One look for each time of day, dry and wet. from: how bright something must be to glow. white: white balance. expo: exposure. con, sat: contrast and colour strength.
+  // dark, light: tint of shadows and highlights. leaf: how far pure greens go towards olive. key: the brightness the eye settles on, give: how far it may go down and up. edge: darker corners. low: exposure on low quality, which has no grade.
   const LOOK = {
-    day: { from: 1.7, glow: .05, cool: [.985, 1, 1.02], warm: [1.02, 1.005, .975], sat: 1.1, con: 1.05, edge: .16 },
-    evening: { from: 1.3, glow: .1, cool: [.97, .985, 1.05], warm: [1.03, 1, .96], sat: 1.08, con: 1.05, edge: .22 },
-    night: { from: 1.35, glow: .15, cool: [.95, 1, 1.07], warm: [1.02, 1, .97], sat: 1.06, con: 1.03, edge: .26 }
-  };
-  let renderer, scene, rt, mips = [], quad, stage, flat, first, down, up, last, air, soft, fog = [], speed, tile, around, vel = [], seen = null, can = true;
+    day: { from: 1.7, glow: .05, white: [1.035, 1, .955], expo: 1.2, con: 1.2, sat: 1.06, dark: [-.004, .001, .008], light: [.014, .006, -.014], leaf: .55, key: 0.13, give: [.8, 1.25], edge: .15, low: 1.12, grain: .012 },
+    'day wet': { from: 1.3, glow: .07, white: [.965, 1, 1.035], expo: 1.2, con: 1.16, sat: .84, dark: [-.006, .002, .012], light: [-.004, .002, .006], leaf: .5, key: 0.0917, give: [.8, 1.25], edge: .2, low: 1.12, grain: .014 },
+    evening: { from: 1.3, glow: .1, white: [1.04, 1, .93], expo: 1.08, con: 1.22, sat: 1.02, dark: [-.014, .004, .016], light: [.022, .006, -.026], leaf: .85, key: 0.0642, give: [.8, 1.25], edge: .22, low: 1.02, grain: .016 },
+    'evening wet': { from: 1.25, glow: .11, white: [.95, 1, 1.05], expo: 1.244, con: 1.18, sat: .88, dark: [-.012, .002, .018], light: [.012, .004, -.008], leaf: .55, key: 0.0527, give: [.8, 1.25], edge: .24, low: 1.02, grain: .018 },
+    night: { from: 1.35, glow: .14, white: [1.02, 1, .97], expo: 0.924, con: 1.24, sat: .98, dark: [-.008, .001, .018], light: [.018, .005, -.02], leaf: .95, key: 0.0301, give: [.7, 1.25], edge: .3, low: .66, grain: .022 },
+    'night wet': { from: 1.3, glow: .16, white: [.985, 1, 1.02], expo: 0.99, con: 1.24, sat: .92, dark: [-.01, .002, .02], light: [.014, .004, -.014], leaf: .95, key: 0.0264, give: [.7, 1.25], edge: .3, low: .66, grain: .022 }
+  };  let renderer, scene, rt, mips = [], quad, stage, flat, first, down, up, last, air, soft, fog = [], speed, tile, around, vel = [], eye, seenLight = [], lookNow = '', seen = null, can = true;
   const V = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', size = new T.Vector2(), pass = (uniforms, f, o) => new T.ShaderMaterial(Object.assign({ uniforms, vertexShader: V, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false }, o));
 
   X.init = function (r, s) {
@@ -44,8 +47,11 @@
         vec4 q = was * vec4(r + m, 1.); vec2 v = q.w > .05 ? (u - (q.xy / q.w * .5 + .5)) * amount : vec2(0.); gl_FragColor = vec4(v * min(1., .035 / max(length(v), 1e-6)), 0., min(L, 4000.)); }`);
     tile = pass(tex(), 'uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ vec2 b = vec2(0.); float l = 0.; for (int y = 0; y < 6; y++) for (int x = 0; x < 6; x++) { vec2 v = texture2D(t, u + (vec2(x, y) - 2.5) * 2. * px).xy; float k = dot(v, v); if (k > l) { l = k; b = v; } } gl_FragColor = vec4(b, 0., 1.); }');
     around = pass(tex(), 'uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ vec2 b = vec2(0.); float l = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 v = texture2D(t, u + vec2(x, y) * px).xy; float k = dot(v, v); if (k > l) { l = k; b = v; } } gl_FragColor = vec4(b, 0., 1.); }');
-    last = pass({ tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, cool: { value: new T.Vector3() }, warm: { value: new T.Vector3() }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, eyeY: { value: 1 }, amount: { value: 0 }, tM: { value: null }, tN: { value: null }, res: { value: new T.Vector2() }, tpx: { value: new T.Vector2() } }, `
-      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 cool, warm; uniform mat4 inv; uniform vec2 res, tpx; uniform sampler2D tM, tN; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol;
+    // The eye: average brightness of the picture (r, as a logarithm) and the exposure that follows from it (g), in one pixel that moves slowly to its new value
+    eye = pass({ t: { value: null }, tO: { value: null }, k: { value: 1 }, key: { value: .2 }, give: { value: new T.Vector2(1, 1) }, sh: { value: 0 } }, 'uniform sampler2D t, tO; uniform float k, key, sh; uniform vec2 give; varying vec2 u; void main(){ float s = 0., n = 0.; for (int y = 0; y < 12; y++) for (int x = 0; x < 16; x++) { vec2 p = (vec2(x, y) + .5 + .4 * vec2(sin(sh + float(y)), cos(sh + float(x)))) / vec2(16., 12.); float w = 1.2 - length(p - vec2(.5, .45)); s += log(clamp(dot(texture2D(t, p).rgb, vec3(.2126, .7152, .0722)), .004, 4.)) * w; n += w; } s /= n; float o = texture2D(tO, vec2(.5)).r; if (k < 1.) s = mix(o, s, k); gl_FragColor = vec4(s, clamp(pow(key / exp(s), .4), give.x, give.y), 0., 1.); }');
+    { const o = { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }; if (!r.extensions.has('EXT_color_buffer_float')) o.type = T.HalfFloatType; seenLight = [new T.WebGLRenderTarget(1, 1, o), new T.WebGLRenderTarget(1, 1, o)]; }
+    last = pass({ tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, tE: { value: null }, white: { value: new T.Vector3() }, dark: { value: new T.Vector3() }, light: { value: new T.Vector3() }, expo: { value: 1 }, leaf: { value: 0 }, grain: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, eyeY: { value: 1 }, amount: { value: 0 }, tM: { value: null }, tN: { value: null }, res: { value: new T.Vector2() }, tpx: { value: new T.Vector2() } }, `
+      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 white, dark, light; uniform float expo, leaf, grain; uniform sampler2D tE; uniform mat4 inv; uniform vec2 res, tpx; uniform sampler2D tM, tN; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol;
       ${AT}
       float h(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
       void main(){ vec3 c = texture2D(t, u).rgb;
@@ -57,13 +63,15 @@
     #endif
         if (vol > 0.) { float L = length(at(u)), n = 1e-7; vec3 a = vec3(0.); vec2 g = u * vpx - .5, i0 = floor(g), fr = g - i0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1); vec4 q = textureLod(tV, (i0 + o + .5) / vpx, 0.); float w = mix(1. - fr.x, fr.x, o.x) * mix(1. - fr.y, fr.y, o.y) * exp(-abs(q.a - min(L, 4000.)) / (.3 + L * .06)) + 1e-4; a += q.rgb * w; n += w; } c += a / n; } // light in the air, brought up to full size without crossing edges
         c += texture2D(tB, u).rgb * glow; vec2 e = u - .5; c *= 1. - edge * smoothstep(.12, .62, dot(e, e) * 1.25);
-        gl_FragColor = vec4(max(c, 0.), 1.);
+        vec3 v = c * white; float leafy = clamp((v.g - max(v.r, v.b)) / max(v.g, .001), 0., 1.) * leaf; v = vec3(v.r + v.g * leafy * .34, v.g * (1. - leafy * .2), v.b + v.g * leafy * .1);
+        gl_FragColor = vec4(max(v, 0.) * expo * texture2D(tE, vec2(.5)).g, 1.);
         #include <tonemapping_fragment>
-        c = gl_FragColor.rgb; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, sat), 0.) * mix(cool, warm, smoothstep(.02, .55, l)); c = pow(c / .18, vec3(con)) * .18; gl_FragColor = vec4(min(c, 1.), 1.);
         #include <colorspace_fragment>
-        gl_FragColor.rgb += (h(gl_FragCoord.xy + seed) - .5) / 255.; // hides steps in the night sky
-      }`, { toneMapped: true });
-    X.set(X.level);
+        c = gl_FragColor.rgb; vec3 k = clamp(c, 0., 1.); c = mix(k, mix(k * k * (3. - 2. * k), k, .35), (con - 1.) * 3.); // contrast: an S curve, which never cuts off the ends
+        float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, sat); c += dark * (1. - smoothstep(0., .5, l)) + light * smoothstep(.45, .95, l);
+        c += (h(gl_FragCoord.xy + seed) + h(gl_FragCoord.yx * 1.37 + seed * 1.7 + 31.) - 1.) * grain * (1. - .75 * l) * smoothstep(0., .06, l + .02) + (h(gl_FragCoord.xy + seed) - .5) / 255.;
+        gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
+      }`, { toneMapped: true });    X.set(X.level);
   };
   function fit() {
     renderer.getDrawingBufferSize(size); const w = size.x, h = size.y; if (rt && rt.width === w && rt.height === h) return; free();
@@ -75,7 +83,7 @@
   X.set = function (l) { X.level = can ? l : 0; window.Rain.mirror = X.level > 0; window.Rain.size = X.level > 1 ? .5 : .32; const b = X.level === 2; if (!!last.defines.BLUR !== b) { if (b) last.defines.BLUR = 1; else delete last.defines.BLUR; last.needsUpdate = true; } const st = X.level === 2 ? 18 : 10; if (air.defines.STEPS !== st) { air.defines.STEPS = st; air.needsUpdate = true; free(); } if (!X.level) free(); };
   X.lower = function () { if (X.chosen >= 0 || X.level === 0) return false; X.set(X.level - 1); return true; }; // only when the player has not picked a level
   X.choose = function (q) { X.chosen = q; X.set(q < 0 ? window.MOBILE ? 0 : 2 : q); }; // -1: automatic
-  function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
+  function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; if (m.uniforms.px) m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
 
   // Before driving starts: prepare every shader the city can need, hidden things included, and send the pictures to the graphics card. Otherwise each costs a pause the first time it comes into view.
   X.warm = function (camera) {
@@ -110,12 +118,14 @@
 
   const now = new T.Matrix4(), turn = new T.Matrix4();
   X.draw = function (camera, car, dt) {
-    if (!X.level) { renderer.render(scene, camera); X.calls = renderer.info.render.calls; return; }
+    renderer.toneMappingExposure = A.expo * (X.level ? 1 : LOOK[A.time + (A.wet ? ' wet' : '')].low); if (!X.level) { renderer.render(scene, camera); X.calls = renderer.info.render.calls; return; }
     fit(); renderer.setRenderTarget(rt); renderer.render(scene, camera); X.calls = renderer.info.render.calls;
-    const k = LOOK[A.time], n = last.uniforms, clear = renderer.autoClear; renderer.autoClear = false; first.uniforms.from.value = A.wet && A.time === 'day' ? 1.3 : k.from;
+    const name = A.time + (A.wet ? ' wet' : ''), k = LOOK[name], n = last.uniforms, clear = renderer.autoClear; renderer.autoClear = false; first.uniforms.from.value = k.from;
     run(first, rt, mips[0]); for (let i = 1; i < LEVELS; i++) run(down, mips[i - 1], mips[i]); for (let i = LEVELS - 1; i > 0; i--) run(up, mips[i], mips[i - 1]);
-    n.t.value = rt.texture; n.tB.value = mips[0].texture; n.glow.value = k.glow; n.cool.value.set(...k.cool); n.warm.value.set(...k.warm); n.sat.value = k.sat * (A.wet ? .94 : 1); n.con.value = k.con; n.edge.value = k.edge; n.seed.value = (n.seed.value + 5.588) % 64;
+    n.t.value = rt.texture; n.tB.value = mips[0].texture; n.glow.value = k.glow; for (const q of ['white', 'dark', 'light']) n[q].value.set(...k[q]); for (const q of ['expo', 'leaf', 'grain', 'sat', 'con', 'edge']) n[q].value = k[q];
+    { const e = eye.uniforms, cut = lookNow !== name || !seen || seen.p.distanceTo(camera.position) > 6; lookNow = name; e.tO.value = seenLight[0].texture; e.k.value = cut ? 1 : dt > 0 ? 1 - Math.exp(-dt * 1.3) : 1e-6; e.key.value = k.key; e.give.value.set(...k.give); e.sh.value = (e.sh.value + .7) % 62.8; run(eye, rt, seenLight[1]); seenLight.reverse(); n.tE.value = seenLight[0].texture; X.eye = seenLight[0]; } n.seed.value = (n.seed.value + 5.588) % 64;
     { const p = camera.position; turn.copy(camera.matrixWorldInverse).setPosition(0, 0, 0); now.multiplyMatrices(camera.projectionMatrix, turn); n.tD.value = rt.depthTexture; n.inv.value.copy(now).invert(); n.eyeY.value = p.y; volume(p, car, n); }
+    if (X.level < 2) { seen = seen || { m: new T.Matrix4(), p: new T.Vector3(), c: new T.Vector3() }; seen.p.copy(camera.position); }
     if (X.level === 2) { // where each point was on screen a moment ago, for a shutter open 1/80 s
       const p = camera.position;
       const far = !seen || seen.p.distanceTo(p) > 6; n.amount.value = far || dt <= 0 ? 0 : Math.min(1.5, .0125 / dt); if (n.amount.value > 0) speeds(p, car, dt, n); seen = seen || { m: new T.Matrix4(), p: new T.Vector3(), c: new T.Vector3() }; seen.m.copy(now); seen.p.copy(p); seen.c.copy(car); X.blur = n.amount.value;

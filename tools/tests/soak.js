@@ -18,7 +18,7 @@
   }
   let sx = c.x, sz = c.z, place = -1, worst = 0, over = 0, inb = 0, longest = new Map(); const T0 = performance.now(), it = setInterval(() => { steer(); const q = Math.hypot(c.x - sx, c.z - sz); if (q < 20) dist += q; sx = c.x; sz = c.z; }, 50); let run = true; (function f() { frames++; if (run) requestAnimationFrame(f); })();
   const st0 = X.stats.stuck; let f0 = 0, t0 = T0;
-  for (let s = 0; s < SEC; s++) {
+  for (let s = 0; s < SEC; s++) { document.title = 'soak ' + s + ' s, place ' + place + ', stage ' + (window.STAGE || '');
     if (Math.floor(s / 75) !== place) { place = Math.floor(s / 75); spots[place % spots.length](); begin(); }
     await new Promise(r => setTimeout(r, Math.max(0, T0 + (s + 1) * 1000 - performance.now())));
     for (const v of X.vehicles) { if (v.stuck > 45) longest.set(v.id, v.stuck); worst = Math.max(worst, v.stuck); for (let k = 0; k < v.cx.length; k++) if (s % 3 === 0 && X.blocked(v.cx[k], v.cz[k], v.y, 0)) inb++; for (const w of X.vehicles) if (w.id < v.id && Math.abs(w.x - v.x) < 14 && Math.abs(w.z - v.z) < 14 && Math.abs(w.y - v.y) < 2 && X.overlap(v, w) > .08) over++; }

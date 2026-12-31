@@ -19,7 +19,7 @@ Work through the stages in order. For each: build it, test it, measure the frame
 
 ## Stage 6: Interface and controls (done, see PLAN.md)
 
-## Stage 7: GPU particles and reflections
+## Stage 7: GPU particles and reflections (items 1 and 2 done, 3 and 5 partly, see PLAN.md stage 7; item 4 open)
 1. A particle system that runs on the graphics card, with one shared pool: positions are worked out in the shader or in float textures, never one by one in JavaScript. Move rain, splashes and tyre spray to it.
 2. New particles: tyre smoke when sliding or braking hard, dust on dirt and dry verges, exhaust, sparks when scraping walls, leaves under trees.
 3. Particles fade softly where they meet walls and the ground, and are lit by lamps and headlights at night.

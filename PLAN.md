@@ -315,7 +315,7 @@ Finished on 31 December 2026. In `js/effects.js`. Key **V** (or Quality in the t
 
 **Levels:** high has everything, medium has no motion blur, low has no effects and no mirrored puddles. Automatic starts at high (low on phones). After about 4 seconds below 57 fps it goes one level down, and after low it lowers the resolution. It never goes back up by itself; pressing V does that. A level picked by hand is kept, but the resolution can still drop.
 
-**Limits:** motion blur follows the camera only, so a vehicle driving beside the player is blurred too. The first seconds after loading are slower while the graphics card prepares.
+**Limits:** the first seconds after loading are slower while the graphics card prepares.
 
 **Checks** (`tools/tests/effects.js`): with a computer slowed down on purpose, quality went high, medium, low, then lower resolution; one hitch of 0.4 seconds changed nothing. Fps with every effect and heavy traffic, day, all 30 places: 75 to 132. Night, ten places: 84 to 114. Rain at night, ten places: 74 to 99, except the start point, which gave 58 to 63 right after loading and 90 once warm.
 ## Stage 6: Interface and controls
@@ -330,6 +330,25 @@ Finished on 31 December 2026. In `css/ui.css`, `js/ui.js`, `js/touch.js` and `js
 **Limits:** iPhones may not give web pages full screen. There the title screen explains how to add the game to the Home Screen, which opens it without browser bars. Phones were imitated on the PC, **not tested for real**.
 
 **Checks:** `tools/tests/ui.js` goes through every screen with buttons and keys. `tools/tests/touch.js` ran at four device sizes from 640x320 to 1080x810, and nothing overlaps.
+
+## Stage 7: Ten graphics steps
+Finished on 31 December 2026. Each step has its own prompt with goal, limits and result in `prompts/`, and before and after pictures in `screenshots/steps/`.
+- [x] 7.1. Procedural modeling
+- [x] 7.2. PBR materials
+- [x] 7.3. Shadow mapping
+- [x] 7.4. GPU instancing
+- [x] 7.5. Emissive materials: vehicle lamps, indicators, rooms behind windows, lit signs
+- [x] 7.6. Planar reflection: wet roads, flyover decks, the lake
+- [x] 7.7. Volumetric light: sun shafts, lamp cones, headlight beams
+- [x] 7.8. Rain and GPU particles
+- [x] 7.9. Motion blur by each vehicle's own movement
+- [x] 7.10. Color grading: film curve, six looks, automatic exposure
+
+**Speed at the end** (GTX 1650, 1080p window, heavy traffic, high quality, ten places): day 116 fps on average, evening 98 to 105, night 113, rainy night 87. The lowest single place was 69 in rain at night. One evening run gave 55 at T-Hub, two repeats gave 113 and 111.
+
+**Checks:** all tests in `tools/tests` listed in the step files pass. Eight automatic drives of five minutes: seven finished clean, with steady memory. One stopped answering and could not be reproduced. The likely cause is an extra browser tab that pushed the game into the background, but this is **not proven**.
+
+**Limits:** phones were imitated only. Low quality has no mirror, light in the air, motion blur or looks.
 
 ## How the work is split
 - The orchestrator alone edits shared files: `index.html`, `js/world.js`, `js/street.js`, `js/main.js`, `js/car.js`, `data/` and this plan.

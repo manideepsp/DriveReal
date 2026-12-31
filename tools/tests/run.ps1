@@ -1,8 +1,9 @@
+# Private window with sync off: a normal new profile signs itself in with the Windows account and copies the owner's browser data.
 # Opens the game in a hidden Edge window on the GTX 1650, runs one JavaScript file in it and prints the result.
 # Several checks belong in one file: loading the city is the slow part. -profile lists the functions that cost the most.
 param([string]$js,[string]$tag='test',[string]$out=$env:TEMP,[string]$dir=(Resolve-Path "$PSScriptRoot\..\.."),[int]$port=9351,[int]$wait=300,[switch]$profile,[switch]$noshot,[string]$size='1920,1080',[string]$query='',[string]$base='',[string]$pre='',[string]$device='',[string[]]$states=@())
 $url='file:///'+($dir -replace '\\','/')+'/index.html'; if($base){ $url=$base+'index.html' }; $url+=$query
-$a=@('--headless=new','--no-first-run',"--user-data-dir=$out\edge-$tag","--remote-debugging-port=$port","--window-size=$size",'--force-device-scale-factor=1','--force_high_performance_gpu','--disable-gpu-vsync','--disable-frame-rate-limit','--enable-precise-memory-info','--js-flags=--expose-gc')
+$a=@('--headless=new','--no-first-run','--inprivate','--disable-sync','--disable-features=msImplicitSignin,msEdgeSyncWelcomePage','--no-default-browser-check',"--user-data-dir=$out\edge-$tag","--remote-debugging-port=$port","--window-size=$size",'--force-device-scale-factor=1','--force_high_performance_gpu','--disable-gpu-vsync','--disable-frame-rate-limit','--enable-precise-memory-info','--js-flags=--expose-gc')
 $p=Start-Process 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' -PassThru -ArgumentList ($a+$url)
 try {
   $t=$null; for($i=0;$i -lt 60 -and -not $t;$i++){ Start-Sleep -Milliseconds 250; try{ $t=(Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 2) | ? {$_.type -eq 'page' -and $_.url -like '*index.html*'} | select -First 1 }catch{} }
