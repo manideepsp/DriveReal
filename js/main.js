@@ -44,6 +44,7 @@
     if (e.code === 'KeyT') { const X = window.Traffic; X.setLevel((X.level + 1) % 3); toast('Traffic: ' + X.names[X.level]); }
     if (e.code === 'KeyK') { const l = ['day', 'evening', 'night']; Air.setTime(l[(l.indexOf(Air.time) + 1) % 3]); toast('Time: ' + Air.names[Air.time]); }
     if (e.code === 'KeyU') { Air.setWet(!Air.wet); toast(Air.wet ? 'Rain: the road is slippery' : 'Rain: off'); }
+    if (e.code === 'KeyV') { toast('Picture quality: ' + window.Effects.next()); if (window.Effects.chosen < 0 || window.Effects.chosen === 2) { ratio = full; renderer.setPixelRatio(ratio); } steady(); }
     if (e.code === 'KeyH') $('help').classList.toggle('gone');
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
@@ -124,22 +125,23 @@
     const f = Math.round(fpsN * 1000 / (t - fpsT)); setText('fps', f + ' fps' + (ratio < full ? ' at ' + Math.round(ratio / full * 100) + '% resolution' : '')); fpsN = 0; fpsT = t;
   }
   // ---------------------------------------------------------------- loop
-  const H = 1 / 120; let acc = 0, last = 0, slow = 0, frames = 0;
+  const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0; const steady = () => { sum = frames = 0; bad = -1; };
   function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
-  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); aimSun(); window.Rain.draw(camera, car); renderer.render(scene, camera); hud(dt); }
+  function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); lod(); aimSun(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
+  function easier() { if (window.Effects.lower()) toast('Picture quality lowered to ' + window.Effects.names[window.Effects.level] + ' to keep the game smooth'); else if (ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); } steady(); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
     if (!bigMap) advance(dt);
     draw(dt); countFps(t);
-    // Sustained drop below about 57 fps: lower the render resolution a step.
-    if (raw < .5 && ++frames > 60) { slow = slow ? slow * .98 + raw * .02 : raw; if (frames > 70 && slow > .0175 && ratio > full * .55 && !window.LOCK_RESOLUTION) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); frames = 0; slow = 0; } }
+    // Below about 57 fps for two spells of 2 seconds in a row: fewer effects, and after that a lower resolution. One hitch counts little.
+    if (raw < .5) { frames++; sum += Math.min(raw, .05); if (sum > 2) { bad = sum / frames > .0175 ? bad + 1 : Math.min(bad, 0); sum = frames = 0; if (bad >= 2 && !window.LOCK_RESOLUTION) easier(); } }
   }
 
   setTimeout(() => {
     W.build(); scene.add(W.group, window.Traffic.group, window.Metro.group);
-    window.Rain.init(renderer, scene); Air.init(renderer, scene, sunLight);
+    window.Rain.init(renderer, scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene);
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);

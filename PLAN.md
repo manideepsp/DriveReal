@@ -307,11 +307,17 @@ Finished on 31 December 2026. In `js/rain.js` and `js/air.js`. Key **U** (or Rai
 
 **Checks** (`tools/tests/rain.js`): switching weather and time 22 times leaves no extra textures behind; driving, traffic and wall tests pass in the rain at night with no overlaps. Fps in rain at night with heavy traffic at ten places: 68 to 117.
 ## Stage 5: Camera effects
-- [ ] 5.1. Bloom
-- [ ] 5.2. Motion blur
-- [ ] 5.3. Colour grading
-- [ ] 5.4. Quality setting that turns effects down when fps drops below 60
+Finished on 31 December 2026. In `js/effects.js`. Key **V** (or Quality in the touch menu) goes from automatic to high, medium and low.
+- [x] 5.1. Bloom: lamps, vehicle lights and glints glow
+- [x] 5.2. Motion blur: the roadside streaks with speed, the player's car stays sharp
+- [x] 5.3. Colour grading for each time of day, slightly darker corners, and no visible steps in the night sky
+- [x] 5.4. Quality setting that turns effects down when fps drops below 60
 
+**Levels:** high has everything, medium has no motion blur, low has no effects and no mirrored puddles. Automatic starts at high (low on phones). After about 4 seconds below 57 fps it goes one level down, and after low it lowers the resolution. It never goes back up by itself; pressing V does that. A level picked by hand is kept, but the resolution can still drop.
+
+**Limits:** motion blur follows the camera only, so a vehicle driving beside the player is blurred too. The first seconds after loading are slower while the graphics card prepares.
+
+**Checks** (`tools/tests/effects.js`): with a computer slowed down on purpose, quality went high, medium, low, then lower resolution; one hitch of 0.4 seconds changed nothing. Fps with every effect and heavy traffic, day, all 30 places: 75 to 132. Night, ten places: 84 to 114. Rain at night, ten places: 74 to 99, except the start point, which gave 58 to 63 right after loading and 90 once warm.
 ## How the work is split
 - The orchestrator alone edits shared files: `index.html`, `js/world.js`, `js/street.js`, `js/main.js`, `js/car.js`, `data/` and this plan.
 - At most 3 subagents run at once, on photo research and landmarks. Each writes only its own `js/landmarks/<name>.js` and `reference/<name>/`.

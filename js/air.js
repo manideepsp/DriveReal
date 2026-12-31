@@ -71,7 +71,7 @@
   #else
     float reach = 1. - smoothstep(4.5, 13., vNW.y);
   #endif
-    if (reach > 0.) { vec3 l = texture2D(nMap, q).rgb; sum += l * l * reach * (nN.y < -.3 ? .3 : mix(.7, 1., max(nN.y, 0.))) * 2.6; }
+    if (reach > 0.) { vec3 l = texture2D(nMap, q).rgb; sum += l * l * reach * (nN.y < -.3 ? .3 : mix(.7, 1., max(nN.y, 0.))) * 2.15; }
     vec3 d = vNW - nCar.xyz; float f = dot(d.xz, nDir.xy), s = d.x * nDir.y - d.z * nDir.x;
     if (nCar.w > 0. && f > .2 && f < 95.) { float a = s / (f + 1.2), h = d.y / (f + 1.), len = length(d); float c = exp(-a * a * 9.) * (1. - smoothstep(.02, .2, h)) * smoothstep(.2, 3., f) * (1. - smoothstep(55., 95., f)); vec3 to = -d / max(len, .01); sum += vec3(1., .93, .8) * c * 62. / (9. + f * f * .055) * mix(.3, 1., max(dot(nN, to), 0.)) * nCar.w; }
     reflectedLight.directDiffuse += base * sum * nNight;
@@ -155,7 +155,7 @@
   };
   X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
   X.draw = function (camera, car, dt) {
-    U.nTime.value = (U.nTime.value + dt) % 1000; gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nDir.value.set(fx, fz, 0, 0);
+    U.nTime.value = (U.nTime.value + dt) % 1000; gu.power.value = X.night * (window.Effects.level ? 2.3 : 1); gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nDir.value.set(fx, fz, 0, 0);
   };
   X.eye = { x: 0, z: 0 };
 
