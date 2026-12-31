@@ -102,7 +102,7 @@
   F.kinds = ['office', 'flat', 'hostel', 'shop', 'house']; F.counts = () => Object.fromEntries(F.kinds.map(n => [n, STY[n].length]));
 
   function sheets(U) {
-    const all = Object.entries(STY).flatMap(([n, l]) => l.map((s, i) => [n, i, s])), D = all.length, B = N * N * 4, A = new Uint8Array(B * D), R = new Uint8Array(B * D), P = new Uint8Array(B * D), grain = new Int8Array(N * N);
+    const all = Object.entries(STY).flatMap(([n, l]) => l.map((s, i) => [n, i, s])), D = all.length, B = N * N * 4, HALF = !!window.MOBILE, NN = HALF ? N / 2 : N, BB = NN * NN * 4, OUT = HALF ? [0, 1, 2].map(() => new Uint8Array(BB * D)) : null, A = new Uint8Array(HALF ? B : B * D), R = new Uint8Array(A.length), P = new Uint8Array(A.length), grain = new Int8Array(N * N);
     for (let i = 0; i < grain.length; i++) grain[i] = (rnd() - .5) * 13;
     const LUT = new Uint8Array(1024 * 1024 * 2), LZ = new Uint8Array(1024 * 1024), K = 3.4 / 510; for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const nx = (x - 512) * K, ny = (y - 512) * K, l = 127.5 / Math.sqrt(nx * nx + ny * ny + 1), q = y * 1024 + x; LUT[q * 2] = 127.5 + nx * l; LUT[q * 2 + 1] = 127.5 + ny * l; LZ[q] = 127.5 + l; } // slope to normal, worked out once
     g = ctx(); o = ctx(); k = ctx(); m = ctx();
@@ -110,15 +110,16 @@
       const [opt, paint] = s; rough = opt.r || 225; log = {}; panes = []; s.layer = d; col = row = 0; for (const [q, c] of [[g, '#f2f1ee'], [o, `rgb(0,${rough},0)`], [k, '#808080'], [m, '#f00']]) { q.fillStyle = c; q.fillRect(0, 0, N, N); }
       for (row = 0; row < 4; row++) for (col = 0; col < 4; col++) { for (const q of [g, o, k, m]) { q.save(); q.beginPath(); q.rect(col * S, row * S, S, S); q.clip(); } paint(col); for (const q of [g, o, k, m]) q.restore(); }
       col = row = 0; if (rough > 150) for (let j = 0; j < 9; j++) { const x = rnd() * N, y = rnd() * N, r = 40 + rnd() * 90, q = g.createRadialGradient(x, y, 0, x, y, r), a = .03 + rnd() * .05; q.addColorStop(0, `rgba(60,50,35,${a})`); q.addColorStop(1, 'rgba(60,50,35,0)'); g.fillStyle = q; g.fillRect(0, 0, N, N); }
-      s.log = log; const a = g.getImageData(0, 0, N, N).data, b = o.getImageData(0, 0, N, N).data, h = k.getImageData(0, 0, N, N).data, e = m.getImageData(0, 0, N, N).data, off = d * B, cut = v => v < 0 ? 0 : v > 255 ? 255 : v;
+      s.log = log; const a = g.getImageData(0, 0, N, N).data, b = o.getImageData(0, 0, N, N).data, h = k.getImageData(0, 0, N, N).data, e = m.getImageData(0, 0, N, N).data, off = HALF ? 0 : d * B, cut = v => v < 0 ? 0 : v > 255 ? 255 : v;
       for (let y = 0; y < N; y++) { const up = ((y + N - 1) % N) * N, dn = ((y + 1) % N) * N, r0 = y * N, w0 = off + (N - 1 - y) * N * 4;
         for (let x = 0; x < N; x++) { const p = (r0 + x) * 4, q = w0 + x * 4, gl = e[p + 2] > 127, v = gl ? 0 : grain[r0 + x]; A[q] = cut(a[p] + v); A[q + 1] = cut(a[p + 1] + v); A[q + 2] = cut(a[p + 2] + v); A[q + 3] = e[p + 1];
           R[q] = e[p]; R[q + 1] = b[p + 1]; R[q + 2] = b[p + 2]; R[q + 3] = e[p + 2];
           const n = (h[(dn + x) * 4] - h[(up + x) * 4] + v + 512) * 1024 + h[(r0 + (x + N - 1 & N - 1)) * 4] - h[(r0 + (x + 1 & N - 1)) * 4] + v + 512; P[q] = LUT[n * 2]; P[q + 1] = LUT[n * 2 + 1]; P[q + 2] = LZ[n]; P[q + 3] = 255; } }
       for (const [x, y, w, hh, tx, ty] of panes) for (let v = Math.ceil(y) + 2; v < Math.min(N, y + hh) - 2; v++) for (let u = Math.ceil(x) + 2; u < Math.min(N, x + w) - 2; u++) { if (e[(v * N + u) * 4 + 2] < 128) continue; const q = off + ((N - 1 - v) * N + u) * 4; P[q] = 127.5 + tx * 127; P[q + 1] = 127.5 + ty * 127; }
+      if (HALF) [A, R, P].forEach((a, i) => { const t = OUT[i]; for (let y = 0; y < NN; y++) for (let x = 0; x < NN; x++) for (let c = 0; c < 4; c++) { const p = (y * 2 * N + x * 2) * 4 + c; t[d * BB + (y * NN + x) * 4 + c] = (a[p] + a[p + 4] + a[p + N * 4] + a[p + N * 4 + 4]) / 4; } }); // phones get a quarter of the texture memory
     });
-    const tex = (data, srgb, an) => { const t = new T.DataArrayTexture(data, N, N, D); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
-    const tA = tex(A, true, 8), tR = tex(R, false, 4), tP = tex(P, false, 4); g = o = k = m = null;
+    const tex = (data, srgb, an) => { const t = new T.DataArrayTexture(data, NN, NN, D); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
+    const [a1, r1, p1] = OUT || [A, R, P], tA = tex(a1, true, HALF ? 2 : 8), tR = tex(r1, false, HALF ? 1 : 4), tP = tex(p1, false, HALF ? 1 : 4); g = o = k = m = null;
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.1 }); mat.customProgramCacheKey = () => 'facade-sheet';
     mat.onBeforeCompile = s => {
       s.uniforms.fA = { value: tA }; s.uniforms.fR = { value: tR }; s.uniforms.fP = { value: tP };
@@ -137,7 +138,7 @@
   const PAINT = [['#f0dfba', '#a4503a'], ['#efc29a', '#8d3f2c'], ['#aecfe0', '#f6f5f0'], ['#bfdcb8', '#3f7a5a'], ['#eab0aa', '#a63d4e'], ['#f3da80', '#c8742c'], ['#cdbede', '#6c4b8a'], ['#f3f1ea', '#686e74'], ['#f4f2ec', '#b5651d'], ['#c6cacb', '#3c4349'], ['#d08258', '#f3e6cf'], ['#88bcbe', '#f4f2ea'], ['#d6c29e', '#6b4a34'], ['#f2f1ec', '#2b6c9b'], ['#eca25e', '#fbf3e0'], ['#7ea8d0', '#f1f3f4'], ['#a5cc84', '#f6f0d8'], ['#ede6d6', '#7c2f33']];
   const CALM = [['#efe6cf', '#a08a6c'], ['#f1efe8', '#a6a49c'], ['#e9dcc0', '#8a4a3c'], ['#dcd8cc', '#7f8a8c'], ['#ece6d8', '#8a5a40'], ['#dfe2e3', '#4b5258'], ['#f3f1ea', '#7a6a58'], ['#d9cdb8', '#5b4a3c'], ['#f4f3ef', '#35586f'], ['#e4d2bd', '#8d4a36'], ['#cfd6d6', '#f3f3f0'], ['#f0e4cc', '#64705a']];
   const ACP = [['#eceff0', '#b3332c'], ['#dfe3e6', '#2a5a94'], ['#f3f3f1', '#d2741f'], ['#cfd4d8', '#3a4046'], ['#e9e4da', '#1f6f63'], ['#f1f1ee', '#7d2f45'], ['#e0e4e6', '#c9a227'], ['#c9ced1', '#23364d']];
-  let U, mat, walls, details; const NEAR = 170, MID = 700, TILE = 160;
+  let U, mat, walls, details; const NEAR = window.MOBILE ? 90 : 170, MID = window.MOBILE ? 380 : 700, TILE = 160;
   F.init = function (kit) {
     U = kit; walls = new Map(); details = new Map(); F.tiles = []; F.stats = {}; const t0 = performance.now(); mat = sheets(U); F.ms = { sheets: performance.now() - t0, buildings: 0, finish: 0 };
     F.Wall = class extends U.Geo { constructor() { super(); this.l = []; this.a = []; } v(x, y, z, nx, ny, nz, u, v, c) { super.v(x, y, z, nx, ny, nz, u, v, c); this.l.push(this.layer); this.a.push(this.acc[0], this.acc[1], this.acc[2]); } mesh(mt) { const l = this.l, a = this.a, q = super.mesh(mt); q.geometry.setAttribute('layer', new T.Float32BufferAttribute(l, 1)); q.geometry.setAttribute('accent', new T.Float32BufferAttribute(a, 3)); return q; } };

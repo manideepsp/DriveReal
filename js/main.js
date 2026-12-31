@@ -8,7 +8,7 @@
   let renderer;
   try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { $('load').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings and reload.'; return; }
-  const full = Math.min(window.devicePixelRatio || 1, 1.75); let ratio = full;
+  const full = Math.min(window.devicePixelRatio || 1, window.MOBILE ? 1.3 : 1.75); let ratio = full;
   renderer.setPixelRatio(ratio); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   document.body.prepend(renderer.domElement);
@@ -38,7 +38,7 @@
   }
 
   // Sun shadows. The map covers SPAN metres, is shifted ahead of the car, and fades out at its rim instead of ending in a line.
-  const SPAN = 230, SHADOW = 2048;
+  const SPAN = window.MOBILE ? 150 : 230, SHADOW = window.MOBILE ? 1024 : 2048;
   T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
     'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );');
   const sunLight = new T.DirectionalLight('#fff0d6', 3.3); sunLight.castShadow = true; sunLight.shadow.mapSize.set(SHADOW, SHADOW);
@@ -97,7 +97,7 @@
     }
     camera.lookAt(look);
     if (car.hit > .05 && view !== 2) camera.position.y += Math.sin(performance.now() * .06) * car.hit * .06;
-    const fov = 62 + Math.min(12, Math.abs(v) * .3); if (Math.abs(fov - camera.fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    let fov = 62 + Math.min(12, Math.abs(v) * .3); if (camera.aspect < .95) fov = Math.max(fov, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.75, .95 / camera.aspect)) * 180 / Math.PI * .92); /* upright phones see more road */ if (Math.abs(fov - camera.fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
     snap = false;
   }
 
@@ -162,7 +162,7 @@
     pm.dispose();
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
-    car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
+    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
     $('load').remove(); $('hud').hidden = false;
     window.Game = { goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
     if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); });

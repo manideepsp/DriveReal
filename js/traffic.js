@@ -176,7 +176,7 @@
     const e = s.e, S = clamp((s.i + rnd() * 4) * e.ds, 0, e.len), x = e.x[s.i], z = e.z[s.i]; if (first ? s.d < 13 : s.d < 45 || s.d < 185 && seen(x, z)) return false;
     let tot = 0; const ok = MIX.filter(([k]) => e.alive[KIND[k].c] && !(e.rank < 3 && k === 'van' && rnd() < .5)); for (const m of ok) tot += m[1]; q = rnd() * tot; let kind = ok[0][0]; for (const m of ok) if ((q -= m[1]) <= 0) { kind = m[0]; break; }
     if (KIND[kind].hl * 2 + 2 > e.len) return false; const v = make(kind, e, clamp(S, KIND[kind].hl, e.len - KIND[kind].hl)); if (!v.mv && !e.sink) return false;
-    for (const o of list) if (Math.abs(o.x - v.x) < 16 && Math.abs(o.z - v.z) < 16 && Math.abs(o.y - v.y) < 3) { const along = Math.abs((o.x - v.x) * v.hx + (o.z - v.z) * v.hz) - o.k.hl - v.k.hl, side = Math.abs((o.x - v.x) * v.hz - (o.z - v.z) * v.hx) - o.k.r - v.k.r; if (along < 2.5 && side < .4) return false; }
+    for (const o of list) if (Math.abs(o.x - v.x) < 16 && Math.abs(o.z - v.z) < 16 && Math.abs(o.y - v.y) < 3) { const al = Math.abs(o.hx * v.hx + o.hz * v.hz), ac = Math.abs(o.hx * v.hz - o.hz * v.hx), along = Math.abs((o.x - v.x) * v.hx + (o.z - v.z) * v.hz) - o.k.hl * al - o.k.r * ac - v.k.hl, side = Math.abs((o.x - v.x) * v.hz - (o.z - v.z) * v.hx) - o.k.r * al - o.k.hl * ac - v.k.r; if (along < 2.5 && side < .4) return false; }
     if (Math.abs(me.y - v.y) < 3 && Math.hypot(me.x - v.x, me.z - v.z) < v.k.hl + 6) return false;
     v.v = Math.min(e.vm[s.i], e.v) * .7 * (first ? .6 : 1); list.push(v); X.stats.spawned++; return true;
   }
@@ -248,7 +248,7 @@
     if (!v.on && v.mv) {
       const left = e.len - v.s - k.hl, back = e.back && left > e.back - .6 ? e.back : 0; if (left < back + Math.max(5, v.v * v.v / 5 + v.v * .4 + 2)) {
         const c = e.b.c, every = md > 90 ? 12 : 6, look = (v.id + tickN) % every === 0; if (look) v.clear = exitClear(v); if (!v.grant) { if (look && v.v < 1 && left < 3 && Math.abs(v.o - v.oa) > .3 && tickN - (v.planned || -99) > 45) { v.planned = tickN; plan(v); } if (!c.wait.includes(v)) c.wait.push(v); if (v.v < 2) v.wait += dt; if (look && v.clear && (!lead || v.hg > left - .4 || lead.v > .5 && (lead.on || lead.grant && lead.e === e)) && !((v.rest = (v.rest || 0) - every * dt) > 0) && ask(v)) { v.grant = true; v.gone = false; v.held = c; c.hold.push(v); const i = c.wait.indexOf(v); if (i >= 0) c.wait.splice(i, 1); } }
-        else if (light(e) === 0 && left > .2 && left > v.v * v.v / 7) release(v); else if (v.v < .3 && left > -.3 && (v.idle = (v.idle || 0) + dt) > 2) { release(v); v.idle = 0; v.rest = 2.5; }
+        else if (light(e) !== 2 && (left > .2 && left > v.v * v.v / (light(e) ? 6 : 9) || left > -.8 && v.v < 1.2)) release(v); else if (v.v < .3 && left > -.3 && (v.idle = (v.idle || 0) + dt) > 2) { release(v); v.idle = 0; v.rest = 2.5; }
         if (!v.grant && left - back < gap) { gap = Math.max(0, left - back); lv = 0; if (v.wait > 28) { v.wait = 5; const old = v.mv; release(v); route(v, old); } }
       }
     }
@@ -285,7 +285,7 @@
     if (worse(v, old, all) || v.cx.some((x, i) => blocked(x, v.cz[i], v.y, v.k.r))) { v.kx = a; v.kz = b; pose(v); }
   }
   function advance(v, dt, all) {
-    const e = v.e, s = v.s, o = v.o, on = v.on, dr = v.drift, k = v.k, old = [v.x, v.y, v.z, v.hx, v.hz], kx = v.kx, kz = v.kz, { mv, path, ob, oa, held, gone, grant, pv, mv0 } = v; let step = v.v * dt;
+    const e = v.e, s = v.s, o = v.o, on = v.on, dr = v.drift, k = v.k, old = [v.x, v.y, v.z, v.hx, v.hz], kx = v.kx, kz = v.kz, kr = v.kr, { mv, path, ob, oa, held, gone, grant, pv, mv0 } = v; let step = v.v * dt;
     if (v.kvx || v.kvz || v.kvr) { v.kx += v.kvx * dt; v.kz += v.kvz * dt; v.kr += v.kvr * dt; const q = Math.hypot(v.kvx, v.kvz), f = Math.max(0, q - 7.5 * dt) / (q || 1); v.kvx *= f; v.kvz *= f; v.kvr *= Math.exp(-4 * dt); if (q < .05) v.kvx = v.kvz = v.kvr = 0; } // sliding after a bump
     else if (v.kt <= 0 && (v.kx || v.kz || v.kr)) { const q = Math.hypot(v.kx, v.kz), f = Math.max(0, q - 1.1 * dt) / (q || 1); v.kx *= f; v.kz *= f; v.kr -= clamp(v.kr, -.7 * dt, .7 * dt); if (q < .01) v.kx = v.kz = 0; } // and back into line
     if (!v.on && (v.kx || v.kz)) { // a knocked vehicle carries on from where it ended up
@@ -306,9 +306,9 @@
     let bad = !!by; if (!bad && (v.kvx || v.kvz || v.kx || v.kz)) for (let i = 0; i < v.cx.length && !bad; i++) bad = blocked(v.cx[i], v.cz[i], v.y, k.r * .9) && Math.hypot(v.kx, v.kz) > Math.hypot(kx, kz) - .001;
     if (!bad && (v.x !== old[0] || v.z !== old[2])) for (let i = 0; i < v.cx.length && !bad; i++) { const a = k.at[i]; bad = blocked(v.cx[i], v.cz[i], v.y, .02, true) && !blocked(old[0] + old[3] * a, old[2] + old[4] * a, old[1], .02, true); } // whatever the reason, never into a wall, pier or building
     if (bad) {
-      v.kx = kx; v.kz = kz; v.kvx = v.kvz = v.kvr = 0;
+      v.kx = kx; v.kz = kz; v.kr = kr; v.kvx = v.kvz = v.kvr = 0; // back to exactly where it was
       if (v.e === e && v.on === on) { v.s = s; v.o = o; v.drift = dr; v.v = Math.min(v.v, .2) * .5; pose(v); }
-      else { Object.assign(v, { e, on, mv, path, ob, oa, held, gone, grant, pv, mv0, s: (on ? path.len : e.len) - .01, o }); v.v = 0; pose(v); }
+      else { Object.assign(v, { e, on, mv, path, ob, oa, held, gone, grant, pv, mv0, s, o, drift: dr }); v.v = Math.min(v.v, .2) * .5; pose(v); }
       if (by && !by.player && v.kt <= 0) { v.wedge = (v.wedge || 0) + dt; if (v.wedge > .7) { edgeAway(v, by, dt, all); if (by.v < .3 && by.kt <= 0 && !by.on) edgeAway(by, v, dt, list); } }
     }
     const y = Math.atan2(v.hx, v.hz); let d = y - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.yaw += d * Math.min(1, 12 * dt); if (v.was && Math.abs(v.yaw - v.was[3]) > 3.2) v.was[3] += Math.PI * 2 * Math.sign(v.yaw - v.was[3]); v.a = d;
@@ -322,7 +322,7 @@
       for (const o of [1.25, 0, -1.25]) for (let i = 0; i < v.cx.length; i++) { const dx = c.x + fx * o - v.cx[i], dz = c.z + fz * o - v.cz[i], d = Math.hypot(dx, dz) || .001, q = .88 + k.r - d; if (q > p) { p = q; nx = dx / d; nz = dz / d; off = o; vo = k.at[i]; } }
       if (p <= 0) continue; const m = k.m, vx = v.v * v.hx + v.kvx, vz = v.v * v.hz + v.kvz, vn = (c.vx - vx) * nx + (c.vz - vz) * nz;
       let share = m / (m + M); const ox = v.kx, oz = v.kz, was = list.map(j => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 ? overlap(v, j) : 0); v.kx -= nx * p * (1 - share); v.kz -= nz * p * (1 - share); pose(v);
-      if (v.cx.some((x, i) => blocked(x, v.cz[i], v.y, k.r)) || list.some((j, i) => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 && overlap(v, j) > was[i] + .005)) { v.kx = ox; v.kz = oz; pose(v); share = 1; } // nowhere to go, so it acts like a wall
+      if (v.cx.some((x, i) => blocked(x, v.cz[i], v.y, k.r)) || list.some((j, i) => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 && overlap(v, j) > Math.max(was[i], .03) + 1e-4)) { v.kx = ox; v.kz = oz; pose(v); share = 1; } // nowhere to go, so it acts like a wall
       c.x += nx * p * share; c.z += nz * p * share;
       if (vn < -.05) {
         const J = -1.22 * vn * m * M / (m + M), hit = Math.min(1, -vn / 11 * (.35 + .65 * share)); c.vx += J / M * nx; c.vz += J / M * nz; const lim = 9 / Math.max(9, J / m); v.kvx -= J / m * nx * lim; v.kvz -= J / m * nz * lim; v.v *= .35; v.kt = Math.max(v.kt, 1.2 + hit * 2.5);
