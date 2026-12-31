@@ -492,7 +492,7 @@
       ribbon(conc, p, n, 2.3, r.h, .2, CONC);
       for (let i = 1; i < p.length; i++) {
         const a = p[i - 1], b = p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, na = n[i - 1], nb = n[i];
-        for (const s of [-1, 1]) {
+        for (const s of [-1, 1]) { if (L < 1 || window.Metro.open((a[0] + b[0]) / 2 - uz * 2.3 * s, (a[1] + b[1]) / 2 + ux * 2.3 * s, -uz * s, ux * s)) continue;
           const x0 = a[0] + na[0] * 2.3 * s, z0 = a[1] + na[1] * 2.3 * s, x1 = b[0] + nb[0] * 2.3 * s, z1 = b[1] + nb[1] * 2.3 * s;
           conc.wall(x0, z0, x1, z1, Y - 1.8, Y + 1, Y - 1.8, Y + 1, -uz * s, ux * s, 0, L * .2, 0, .5, CONC); conc.wall(x0, z0, x1, z1, Y, Y + 1, Y, Y + 1, uz * s, -ux * s, 0, L * .2, 0, .2, CONC);
         }
@@ -531,14 +531,16 @@
   }
 
   // ------------------------------------------------------------------ buildings
-  const buildings = [];
+  const buildings = [], GONE = new Set([26]); // GONE: map rows whose real building was demolished, so they get no name (26 is Mindspace Building 7, once Qualcomm)
   function parseBuildings() {
-    for (const [h, lv, type, name, ring, ...holes] of D.buildings) {
+    const HT = window.HEIGHTS && window.HEIGHTS.length === D.buildings.length ? window.HEIGHTS : []; // measured heights, row for row with the map
+    for (const [row, [tag, lv, type, name, ring, ...holes]] of D.buildings.entries()) {
+      const src = tag ? 1 : lv ? 2 : HT[row] ? HT[row][0] : 0, h = tag || (src >= 3 ? HT[row][1] : 0);
       const o = toRing(ring, true); if (o.length < 3) continue;
       const A = area(o); if (A < 6) continue;
       let cx = 0, cz = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const p of o) { cx += p[0]; cz += p[1]; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      const b = { type, name, o, hs: holes.map(q => toRing(q, false)), A, cx: cx / o.length, cz: cz / o.length, solid: true, skip: false };
+      const b = { type, name: GONE.has(row) ? '' : name, o, hs: holes.map(q => toRing(q, false)), A, cx: cx / o.length, cz: cz / o.length, solid: true, skip: false };
       const R = rnd(), work = /commercial|office|retail|hospital|government|warehouse/.test(type), home = /residential|apartments|house/.test(type);
       let f = lv;
       if (!f) {
@@ -551,7 +553,7 @@
       }
       b.style = type === 'construction' ? 'frame' : (work && A > 500) || (!home && A > 900) ? (R * 97 % 1 < .5 ? 'glass' : 'office') : 'home';
       const fh = b.style === 'home' || b.style === 'frame' ? 3.2 : 3.9;
-      b.h = h ? h / 10 : f * fh + .5; b.f = h && !lv ? Math.max(1, Math.round(h / 10 / fh)) : f; b.est = !h && !lv;
+      b.h = h ? h / 10 : f * fh + .5; b.f = h && !lv ? Math.max(1, Math.round(h / 10 / fh)) : f; b.src = src; b.osmName = b.name; b.gone = GONE.has(row);
       buildings.push(b); bldGrid.add(x0, z0, x1, z1, 4, b);
     }
     // Footprints that OSM has lying across a public carriageway would block it, so they are left out.
@@ -574,13 +576,14 @@
   const ROOF = ['#b4afa5', '#a39d92', '#c4beb2', '#9d8f83'].map(col);
   const tanks = [], awnings = []; // awnings: shop walls that face a busy street
   function meshBuildings(M, conc) {
-    const TILE = 320, tiles = new Map();
+    const TILE = 640, tiles = new Map();
     const geo = (b, mat) => { const k = Math.floor(b.cx / TILE) + ',' + Math.floor(b.cz / TILE) + ',' + mat; let g = tiles.get(k); if (!g) { tiles.set(k, g = new Geo()); g.mat = mat; } return g; };
     let n = 0;
     for (const b of buildings) {
       if (b.skip) continue; n++;
       if (b.custom) { if (b.solid) for (const q of [b.o, ...b.hs]) q.forEach((p, i) => { const e = q[(i + 1) % q.length]; solid(p[0], p[1], e[0], e[1], 0, b.h, 'wall'); }); continue; } // modelled in landmarks.js
       const rings = [b.o, ...b.hs], roof = geo(b, 'solid'), rc = pick(ROOF);
+      if (b.type !== 'roof' && b.type !== 'train_station' && window.Facades.covers(b)) { window.Facades.building(b, roof); continue; } // js/facades.js
       if (b.type === 'roof' || b.type === 'train_station') { // canopies and the elevated metro station stand on air
         const y0 = b.type === 'roof' ? 4.7 : 10.5, y1 = b.type === 'roof' ? 5.1 : 22, c = col('#c8ccce'); b.solid = false; b.h = y1;
         for (const q of rings) q.forEach((p, i) => { const e = q[(i + 1) % q.length], L = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; roof.wall(p[0], p[1], e[0], e[1], y0, y1, y0, y1, (e[1] - p[1]) / L, -(e[0] - p[0]) / L, 0, L * .1, 0, .5, c); });
@@ -610,18 +613,41 @@
         }
       }
     }
+    window.Facades.finish();
     for (const g of tiles.values()) W.group.add(g.mesh(M[g.mat]));
     const cg = new T.CylinderGeometry(.62, .68, 1.5, 10); cg.translate(0, .75, 0); // rooftop water tanks
-    scatter(cg, new T.MeshStandardMaterial({ color: '#1d1e20', roughness: .6 }), tanks.map(t => ({ x: t[0], y: t[1], z: t[2], s: 1, r: 0 })));
-    W.stats.buildings = n; W.stats.skipped = buildings.length - n; W.stats.estimated = buildings.filter(b => !b.skip && b.est).length;
+    scatter(cg, new T.MeshStandardMaterial({ color: '#1d1e20', roughness: .6 }), tanks.map(t => ({ x: t[0], y: t[1], z: t[2], s: 1, r: 0 })), false, { tile: 400, to: 900 });
+    W.stats.buildings = n; W.stats.skipped = buildings.length - n; W.stats.estimated = buildings.filter(b => !b.skip && W.match(b) === 'guessed').length;
   }
 
-  // Instances split into tiles so off-screen ones are culled.
-  function scatter(geo, mat, items, tint) {
-    const t = new Map(), o = new T.Object3D(), c = new T.Color();
-    for (const i of items) { const k = Math.floor(i.x / 500) + ',' + Math.floor(i.z / 500); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
-    for (const l of t.values()) {
-      const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = m.receiveShadow = true;
+  // ------------------------------------------------------------------ how well each building is matched to real data
+  W.SOURCES = ['guessed', 'OpenStreetMap height', 'OpenStreetMap floor count', 'Open Buildings 2023 satellite estimate', 'Open Buildings 2022 satellite estimate, low confidence because 2023 disagrees'];
+  W.match = b => b.photo ? 'photo' : b.src === 4 ? 'low' : b.src ? 'data' : 'guessed'; // low is never counted as matched; b.photo is set only for landmarks that passed a review against their photos
+  W.matchColours = { photo: '#2f7fe0', data: '#2fa866', low: '#e3bd2f', guessed: '#e0662f' };
+  W.matchCounts = () => { const n = { photo: 0, data: 0, low: 0, guessed: 0, total: 0, src: [0, 0, 0, 0, 0] }; for (const b of buildings) if (!b.skip) { n[W.match(b)]++; n.total++; n.src[b.src]++; } return n; };
+  W.matchView = function () { // a coloured skin over every building, made the first time it is asked for
+    const tiles = new Map(), group = new T.Group(), mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    for (const b of buildings) {
+      if (b.skip) continue; const k = Math.floor(b.cx / 320) + ',' + Math.floor(b.cz / 320), c = col(W.matchColours[W.match(b)]); let g = tiles.get(k); if (!g) tiles.set(k, g = new Geo());
+      const y0 = b.type === 'roof' ? 4.7 : b.type === 'train_station' ? 10.5 : 0;
+      for (const q of [b.o, ...b.hs]) q.forEach((p, i) => { const e = q[(i + 1) % q.length], L = Math.hypot(e[0] - p[0], e[1] - p[1]); if (L > .05) g.wall(p[0], p[1], e[0], e[1], y0, b.h, y0, b.h, (e[1] - p[1]) / L, -(e[0] - p[0]) / L, 0, 1, 0, 1, c); });
+      fill(g, b.o, b.hs, b.h, .1, c);
+    }
+    for (const g of tiles.values()) group.add(g.mesh(mat)); return group;
+  };
+  W.buildingAhead = function (x, z, yaw) { for (let d = 2; d < 120; d += 1.5) { const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d; for (const b of bldGrid.at(px, pz)) if (!b.skip && inPoly(b.o, px, pz)) return b; } return null; };
+
+  // Instances split into tiles so off-screen ones are culled. from and to: only drawn when the tile is that far from the camera, in metres.
+  W.lods = []; let shown = null;
+  W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); if (l.to <= 400 && l.cast) l.m.castShadow = d < 55; l.m.visible = d >= l.from && d < l.to && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } if (shown) shown.children = W.lods.filter(l => l.own && l.m.visible).map(l => l.m); }; // only what is visible stays in the scene, so hidden tiles cost nothing per frame // block: a bigger tile that stands in for this one once all of it is far
+  const own = new Map(); // one copy of a material for tinted and one for plain instances: sharing it makes the renderer look its shader up again at every switch
+  function copyOf(mat, tint) { let c = own.get(mat); if (!c) own.set(mat, c = {}); const k = tint ? 't' : 'p'; if (!c[k]) { c[k] = mat.clone(); if (Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile')) c[k].onBeforeCompile = mat.onBeforeCompile; } return c[k]; }
+  function scatter(geo, mat, items, tint, { tile = 500, from = 0, to = 0, shadow = true, block = 0 } = {}) {
+    mat = copyOf(mat, tint); const t = new Map(), o = new T.Object3D(), c = new T.Color();
+    for (const i of items) { const k = Math.floor(i.x / tile) + ',' + Math.floor(i.z / tile); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
+    for (const [k, l] of t) {
+      const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = shadow; m.receiveShadow = true;
+      if (to) { const [i, j] = k.split(',').map(Number); W.lods.push({ m, x: (i + .5) * tile, z: (j + .5) * tile, half: tile / 2, from, to, cast: shadow, block: block && [(Math.floor(i * tile / block) + .5) * block, (Math.floor(j * tile / block) + .5) * block, block / 2] }); }
       l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.c ? c.set(i.c) : c.setHSL(.23 + i.k * .08, .34 + i.k * .14, .2 + i.k * .12)); });
       m.computeBoundingSphere(); W.group.add(m);
     }
@@ -655,7 +681,7 @@
     }
     // tree = trunk + a few lumpy crowns, coloured per vertex
     const g = new Geo(), bark = col('#6b5640');
-    const add = (geo, f) => { geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position, m = geo.attributes.normal; for (let i = 0; i < p.count; i++) g.v(p.getX(i), p.getY(i), p.getZ(i), m.getX(i), m.getY(i), m.getZ(i), 0, 0, f(p.getY(i))); };
+    const add = (geo, f, q = g) => { geo = geo.index ? geo.toNonIndexed() : geo; const p = geo.attributes.position, m = geo.attributes.normal; for (let i = 0; i < p.count; i++) q.v(p.getX(i), p.getY(i), p.getZ(i), m.getX(i), m.getY(i), m.getZ(i), 0, 0, f(p.getY(i))); };
     const tr = new T.CylinderGeometry(.13, .22, 2.8, 6); tr.translate(0, 1.4, 0); add(tr, () => mul(bark, 2.2));
     for (const [x, y, z, r] of [[0, 4.3, 0, 1.9], [1.1, 3.6, .5, 1.3], [-.9, 3.7, -.8, 1.35]]) {
       const ic = new T.IcosahedronGeometry(r, r > 1.5 ? 1 : 0), p = ic.attributes.position;
@@ -663,9 +689,11 @@
       ic.translate(x, y, z); add(ic, h => { const k = clamp((h - 2) / 4, .35, 1.1); return [k, k, k]; });
     }
     const tm = g.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
-    scatter(tm.geometry, tm.material, trees, true);
+    const TREES = 220; scatter(tm.geometry, tm.material, trees, true, { tile: 200, to: TREES });
+    const fg = new Geo(); { const t3 = new T.CylinderGeometry(.13, .22, 2.8, 3); t3.translate(0, 1.4, 0); add(t3, () => mul(bark, 2.2), fg); const ic = new T.IcosahedronGeometry(2.35, 0); ic.scale(1, .85, 1); ic.translate(.05, 4.1, -.05); add(ic, h => { const k = clamp((h - 2) / 4, .35, 1.1); return [k, k, k]; }, fg); }
+    const fm = fg.mesh(tm.material); const far = { from: TREES, to: 2600, shadow: false }; scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 200, block: 600 }); scatter(fm.geometry, tm.material, trees, true, { ...far, tile: 600 }); // one lump per tree in the distance
     const lg = new Geo(), steel = col('#8b9094'); lg.box(0, 0, 0, 9, .08, .08, 1, 0, steel); lg.box(-1.1, 0, 8.9, 9.02, 1.2, .05, 1, 0, steel); lg.box(-2.2, 0, 8.8, 8.95, .4, .14, 1, 0, col('#e8e6da'));
-    const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps);
+    const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps, false, { tile: 250, to: 700 });
     W.stats.trees = trees.length; W.stats.lamps = lamps.length;
   }
 
@@ -689,14 +717,14 @@
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
     const kit = { Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
-    W.initLandmarks(kit, M);
+    W.initLandmarks(kit, M); window.Facades.init(kit);
     meshAreas(M); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
-    for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; }
+    for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); drawMap();
+    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
-    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+    W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
   };
   W.util = { cross, inPoly, roadGrid };

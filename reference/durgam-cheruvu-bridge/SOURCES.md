@@ -11,3 +11,11 @@ All from Wikimedia Commons, resized to 1280 px. Used only as modelling reference
 | durgam-cheruvu-cable-bridge.jpg | https://commons.wikimedia.org/wiki/File:Durgam_Cheruvu_Cable_Bridge.jpg | Mohammad Anees Qamar | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | durgam-cheruvu-cable-bridge-02102020.jpg | https://commons.wikimedia.org/wiki/File:Durgam_Cheruvu_Cable_bridge_02102020.jpg | Nikhil B | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) |
 | durgam-cheruvu-rope-bridge.jpg | https://commons.wikimedia.org/wiki/File:Durgam_cheruvu_rope_bridge.jpg | Nskjnv.indicwiki | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+
+## Review and guesses (30 December 2026)
+
+Position and deck come from OpenStreetMap. The 42 m pylon height, 3.4 m thickness and 13 stays each way are estimated from the photos (about 10 to 15% error). The 2 October 2020 photo shows the bridge just after opening.
+
+Simplified or guessed: the pylon foot is narrower so that it fits between the mapped carriageways, the girder is plain, and night lighting is left out.
+
+durgam-cheruvu-cable-bridge-hyderabad.jpg is 987 x 1097 px, not 1280.

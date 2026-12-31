@@ -46,7 +46,7 @@
       this.x = this.y = this.z = this.yaw = this.vx = this.vz = this.vy = this.steer = this.speed = this.pitch = this.roll = this.slope = this.bank = 0;
       this.road = null; this.deck = false; this.hit = 0;
     }
-    place(x, z, dx, dz) { this.x = x; this.z = z; this.y = this.vx = this.vz = this.vy = this.steer = this.slope = 0; this.yaw = Math.atan2(-dx, -dz); this.deck = false; this.sync(0); }
+    place(x, z, dx, dz) { this.x = x; this.z = z; this.y = this.vx = this.vz = this.vy = this.steer = this.slope = 0; this.yaw = Math.atan2(-dx, -dz); this.deck = false; this.sync(0); window.Traffic.moved(this); }
     // Puts the car in the left-hand lane of the nearest road, pointing the legal way.
     toRoad(x, z, minRank) {
       const n = W.nearestRoad(x, z, minRank), o = n.r.one ? 0 : n.r.hw * .45; let dx = n.dx, dz = n.dz;
@@ -74,7 +74,7 @@
       const rx = -fz, rz = fx, f = this.vx * fx + this.vz * fz, l = (this.vx * rx + this.vz * rz) * Math.exp(-(inp.hand ? 2.2 : rough ? 6 : 10) * dt);
       this.vx = fx * f + rx * l; this.vz = fz * f + rz * l;
       this.x += this.vx * dt; this.z += this.vz * dt;
-      this.collide(fx, fz);
+      this.collide(fx, fz); window.Traffic.collide(this);
 
       const b = W.bounds, ex = clamp(this.x, b.x0 - 60, b.x1 + 60), ez = clamp(this.z, b.z0 - 60, b.z1 + 60);
       this.edge = ex !== this.x || ez !== this.z; if (this.edge) { this.x = ex; this.z = ez; this.vx = this.vz = 0; }
