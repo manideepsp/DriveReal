@@ -3,85 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b6b3f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b6b3f'/%3E%3Cpath d='M12 27 15 5h2l3 22z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HITEC Drive"><meta name="theme-color" content="#0d1217">
+<meta name="description" content="Drive through HITEC City and Madhapur, Hyderabad, built from open map data.">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>HITEC City Drive</title>
-<style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #cdd3d3; font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
-  canvas { display: block; }
-  [hidden] { display: none !important; }
-  #load { position: fixed; inset: 0; display: grid; place-items: center; color: #2b2a26; font-size: 18px; padding: 24px; text-align: center; }
-  #hud { position: fixed; inset: 0; pointer-events: none; }
-  /* styled after Hyderabad's green overhead direction signs */
-  #sign { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); background: #0b6b3f; border: 2px solid #fff; outline: 3px solid #0b6b3f; border-radius: 6px; padding: 7px 20px 8px; text-align: center; }
-  #road { font-size: 20px; font-weight: 600; line-height: 1.25; }
-  #near { font-size: 14px; opacity: .92; }
-  #near:empty { display: none; }
-  #speed { position: absolute; right: 24px; bottom: 34px; text-align: right; background: rgba(22, 24, 26, .72); border-radius: 8px; padding: 8px 16px 10px; min-width: 128px; }
-  #kmh { font-size: 50px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-  #speed small { font-size: 14px; } #gear { font-weight: 700; margin-left: 6px; }
-  #mini { position: absolute; left: 20px; bottom: 34px; width: 220px; height: 170px; border: 3px solid #fff; border-radius: 8px; pointer-events: auto; cursor: pointer; overflow: hidden; background: #d8d3c5; contain: strict; }
-  #mapbox { position: absolute; left: 50%; top: 50%; } #mapbox canvas { transform-origin: 0 0; will-change: transform; }
-  #me { position: absolute; left: calc(50% - 9px); top: calc(50% - 9px); }
-  #fps { position: absolute; top: 18px; right: 24px; background: rgba(22, 24, 26, .72); border-radius: 6px; padding: 4px 12px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  #match { position: absolute; left: 20px; top: 18px; width: 290px; background: rgba(22, 24, 26, .82); border-radius: 8px; padding: 10px 14px; font-size: 14px; line-height: 1.6; }
-  #match i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; } #match .sum { font-weight: 600; } #ahead { margin-top: 6px; line-height: 1.35; }
-  #fps:empty { display: none; }
-  #toast { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); background: rgba(22, 24, 26, .82); border-radius: 6px; padding: 6px 18px; font-size: 17px; font-weight: 600; }
-  #help { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); background: rgba(22, 24, 26, .72); border-radius: 8px; padding: 10px 18px; font-size: 15px; line-height: 1.7; text-align: center; transition: opacity .8s 3s; }
-  #help.gone { opacity: 0; }
-  kbd { font: inherit; font-weight: 600; background: rgba(255, 255, 255, .18); border-radius: 4px; padding: 1px 7px; }
-  #credit { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; color: #1d1d1b; }
-  #credit a { color: inherit; pointer-events: auto; background: rgba(255, 255, 255, .72); padding: 2px 8px; border-radius: 4px; }
-  #mapwrap { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; background: rgba(22, 24, 26, .78); pointer-events: auto; }
-  #big { max-width: 94vw; max-height: 82vh; border-radius: 6px; cursor: crosshair; }
-  #mapwrap p { margin: 0; font-size: 15px; }
-  #close { font: inherit; color: inherit; background: none; border: 1px solid rgba(255, 255, 255, .6); border-radius: 6px; padding: 3px 12px; margin-left: 10px; cursor: pointer; }
-  /* touch controls */
-  #touch button, #pedals div { font: inherit; color: #fff; background: rgba(22, 24, 26, .62); border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 14px; touch-action: none; }
-  body.touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; position: fixed; inset: 0; }
-  body.touch canvas { touch-action: none; }
-  #dpad { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); width: min(174px, 44vw); aspect-ratio: 1; pointer-events: auto; touch-action: none; border-radius: 50%; background: rgba(22, 24, 26, .34); border: 1.5px solid rgba(255, 255, 255, .35); }
-  #dpad svg { position: absolute; width: 34%; height: 34%; padding: 9%; border-radius: 16px; background: rgba(22, 24, 26, .6); fill: #fff; }
-  #dpad .on, #pedals .on { background: #0b6b3f; border-color: #fff; }
-  #dpad [data-k=up] { left: 33%; top: 1%; } #dpad [data-k=down] { left: 33%; bottom: 1%; } #dpad [data-k=left] { left: 1%; top: 33%; } #dpad [data-k=right] { right: 1%; top: 33%; }
-  #pedals { position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; pointer-events: auto; touch-action: none; }
-  #pedals div { width: min(78px, 19vw); display: grid; place-items: center; font-size: 13px; font-weight: 600; }
-  #pedals [data-k=down] { height: 96px; border-color: rgba(255, 120, 105, .9); } #pedals [data-k=up] { height: 138px; border-color: rgba(120, 230, 160, .9); }
-  #tbar { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); display: flex; gap: 8px; pointer-events: auto; }
-  #touch #tbar button { min-width: 46px; height: 42px; padding: 0 12px; font-size: 14px; font-weight: 600; border-radius: 10px; }
-  #menu { position: absolute; top: calc(62px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); width: 230px; max-height: calc(100% - 80px); overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; background: rgba(22, 24, 26, .9); border-radius: 14px; pointer-events: auto; z-index: 3; }
-  #touch #menu button { min-height: 44px; padding: 4px 8px; font-size: 14px; border-radius: 10px; touch-action: manipulation; }
-  body.touch #help { display: none; } body.touch #mini { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); bottom: auto; width: 128px; height: 100px; border-width: 2px; }
-  body.touch #sign { top: calc(12px + env(safe-area-inset-top)); max-width: calc(100% - 480px); padding: 4px 14px 5px; } body.touch #road { font-size: 15px; } body.touch #near { font-size: 12px; }
-  body.touch #speed { right: auto; left: 50%; bottom: 34px; transform: translateX(-50%); min-width: 0; padding: 4px 14px 6px; } body.touch #kmh { font-size: 32px; display: inline-block; margin-right: 4px; }
-  body.touch #fps { top: calc(118px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); right: auto; font-size: 12px; padding: 2px 8px; } body.touch #credit { font-size: 9px; bottom: 3px; } body.touch #match { top: 150px; width: 250px; font-size: 12px; }
-  @media (orientation: portrait) { body.touch #sign { top: calc(122px + env(safe-area-inset-top)); max-width: calc(100% - 24px); } body.touch #toast { top: 190px; width: max-content; max-width: 92vw; text-align: center; } body.touch #speed { bottom: calc(60px + min(174px, 44vw)); } body.touch #credit { display: flex; flex-direction: column; gap: 1px; align-items: center; } body.touch #dpad, body.touch #pedals { bottom: 52px; } }
-  #load { background: linear-gradient(#7fa9cf, #dfe2da 62%, #c2b08a 62%, #b3a17b); } #load b { display: block; font-size: clamp(30px, 6vw, 54px); margin-bottom: 8px; } #load span { opacity: .8; }
-  @media (max-width: 760px) { #help { bottom: 225px; width: calc(100% - 32px); } #mini { width: 150px; height: 120px; } #fps { top: 92px; right: 16px; } }
-</style>
+<link rel="stylesheet" href="css/ui.css?v=e124ac5d">
 </head>
 <body>
-<div id="load"><div><b>HITEC City Drive</b>Building the city from OpenStreetMap…<br><span>This takes about 10 seconds on a computer and longer on a phone.</span></div></div>
-<div id="hud" hidden>
+<div id="load"><h1>HITEC City<br>Drive</h1><p id="loadt">Building the city. This can take a minute on a phone.</p><div class="bar"><i></i></div></div>
+
+<div id="hud">
   <div id="sign"><div id="road"></div><div id="near"></div></div>
-  <div id="mini" title="Open map"><div id="mapbox"></div><svg id="me" viewBox="-10 -10 20 20" width="18" height="18"><path d="M0-8 6 7 0 3.5-6 7Z" fill="#b3161b" stroke="#fff" stroke-width="2" paint-order="stroke"/></svg></div>
+  <div id="mini" title="Open map" data-open="map"><div id="mapbox"></div><svg id="me" viewBox="-10 -10 20 20" width="18" height="18"><path d="M0-8 6 7 0 3.5-6 7Z" fill="#0d1217" stroke="#ffc425" stroke-width="2.5" paint-order="stroke"/></svg></div>
   <div id="fps"></div>
-  <div id="toast" hidden></div>
   <div id="match" hidden><div id="matchrows"></div><div id="ahead"></div></div>
-  <div id="help"><kbd>↑</kbd> accelerate &nbsp; <kbd>↓</kbd> brake / reverse &nbsp; <kbd>←</kbd> <kbd>→</kbd> steer<br><kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> map &nbsp; <kbd>R</kbd> back to road &nbsp; <kbd>B</kbd> building data &nbsp; <kbd>T</kbd> traffic off / light / heavy<br><kbd>1</kbd>–<kbd>6</kbd> landmarks: Cyber Towers, Cyber Gateway, cable bridge, metro station, Inorbit Mall, Shilparamam<br><kbd>7</kbd> IKEA &nbsp; <kbd>8</kbd> Mindspace Social &nbsp; <kbd>9</kbd> Mercedes-Benz &nbsp; <kbd>L</kbd> next landmark &nbsp; <kbd>O</kbd> Cognine lane, again for the hostel &nbsp; <kbd>N</kbd> metro stations<br><kbd>K</kbd> day / evening / night &nbsp; <kbd>U</kbd> rain &nbsp; <kbd>V</kbd> picture quality &nbsp; <kbd>H</kbd> hide or show this help</div>
-  <div id="speed"><div id="kmh">0</div><small>km/h</small><small id="gear">D</small></div>
-  <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Building heights: Google Open Buildings 2.5D Temporal, CC BY 4.0</a></div>
+  <div id="help"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to drive</span><span><kbd>Space</kbd> handbrake</span><span><kbd>H</kbd> all controls</span></div>
+  <div id="speed"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44" pathLength="360" stroke-dasharray="270 360"/><circle id="arc" cx="50" cy="50" r="44" pathLength="360" stroke-dasharray="0 360"/></svg><div id="kmh">0</div><div><small>km/h</small><small id="gear">D</small></div></div>
+  <div id="tbar"><button data-do="camera" aria-label="Change camera"><svg class="i" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button data-do="pause" aria-label="Pause"><svg class="i" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button></div>
   <div id="touch" hidden>
-    <div id="dpad" role="group" aria-label="Steering and direction"><svg data-k="up" viewBox="0 0 24 24"><path d="M12 4 21 19H3z"/></svg><svg data-k="down" viewBox="0 0 24 24"><path d="M12 20 3 5h18z"/></svg><svg data-k="left" viewBox="0 0 24 24"><path d="M4 12 19 3v18z"/></svg><svg data-k="right" viewBox="0 0 24 24"><path d="M20 12 5 21V3z"/></svg></div>
-    <div id="pedals"><div data-k="down">Brake</div><div data-k="up">Accelerate</div></div>
-    <div id="tbar"><button id="cam">Camera</button><button id="back">Reset</button><button id="menub" aria-expanded="false">Menu</button></div>
-    <div id="menu" hidden><button data-code="KeyL">Next place</button><button data-code="KeyN">Metro</button><button data-code="KeyM">Map</button><button data-code="KeyT" data-stay="1">Traffic</button><button data-code="KeyK" data-stay="1">Day / night</button><button data-code="KeyU" data-stay="1">Rain</button><button data-code="KeyV" data-stay="1">Quality</button><button data-code="KeyB">Building data</button><button id="full">Full screen</button></div>
+    <div id="steer" role="group" aria-label="Steering"><div data-k="left"><svg viewBox="0 0 24 24"><path d="M3 12 18 3v18z"/></svg></div><div data-k="right"><svg viewBox="0 0 24 24"><path d="M21 12 6 21V3z"/></svg></div></div>
+    <div id="hand" role="group" aria-label="Handbrake"><div data-k="hand">Handbrake</div></div>
+    <div id="pedals" role="group" aria-label="Brake and accelerator"><div data-k="down"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 3v8h2V8Zm5 0v8h2V8Zm5 0v8h2V8Z"/></svg></div><div data-k="up"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 1h8a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Zm1 4v2h6V5Zm0 4v2h6V9Zm0 4v2h6v-2Zm0 4v2h6v-2Z"/></svg></div></div>
   </div>
-  <div id="mapwrap" hidden><canvas id="big"></canvas><p>Click anywhere to jump to the nearest road <button id="close">Close</button></p></div>
 </div>
-<script>window.MOBILE = /[?&]touch/.test(location.search) || matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;</script>
+<div id="toast" role="status" hidden></div>
+
+<div id="title" class="screen" hidden>
+  <h1>HITEC City<br>Drive</h1>
+  <div class="menu"><button class="first" data-do="play">Drive</button><button data-open="places">Places</button><button data-open="settings">Settings</button><button data-open="controls">Controls</button></div>
+  <p id="install" hidden>For full screen on an iPhone, tap Share, then Add to Home Screen, and open the game from there.</p>
+  <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Building heights: Google Open Buildings 2.5D Temporal, CC BY 4.0</a></div>
+</div>
+<div id="pause" class="screen modal" hidden><div class="card small"><header><h2>Paused</h2></header><div class="menu"><button class="first" data-do="play">Resume</button><button data-do="road">Back to the road</button><button data-open="places">Places</button><button data-open="map">Map</button><button data-open="settings">Settings</button><button data-open="controls">Controls</button><button data-do="exit">Exit</button></div></div></div>
+<div id="places" class="screen modal" hidden><div class="card"><header><h2>Places</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body"><h3>Landmarks</h3><div class="grid" id="sights"></div><h3>Metro stations</h3><div class="grid" id="stations"></div></div></div></div>
+<div id="settings" class="screen modal" hidden><div class="card"><header><h2>Settings</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body" id="setrows"></div></div></div>
+<div id="controls" class="screen modal" hidden><div class="card"><header><h2>Controls</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body">
+  <h3>Touch</h3><dl class="keys"><div><dt>Steer</dt><dd>Arrows, left thumb</dd></div><div><dt>Accelerate, brake</dt><dd>Pedals, right thumb</dd></div><div><dt>Reverse</dt><dd>Hold the brake</dd></div><div><dt>Handbrake</dt><dd>Bar in the middle</dd></div></dl>
+  <h3>Keyboard</h3><dl class="keys"><div><dt>Accelerate</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div><div><dt>Brake, reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div><div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Map</dt><dd><kbd>M</kbd></dd></div><div><dt>Camera</dt><dd><kbd>C</kbd></dd></div><div><dt>Back to the road</dt><dd><kbd>R</kbd></dd></div><div><dt>Next place</dt><dd><kbd>L</kbd></dd></div><div><dt>Metro stations</dt><dd><kbd>N</kbd></dd></div><div><dt>Time of day</dt><dd><kbd>K</kbd></dd></div><div><dt>Rain</dt><dd><kbd>U</kbd></dd></div><div><dt>Traffic</dt><dd><kbd>T</kbd></dd></div><div><dt>Picture quality</dt><dd><kbd>V</kbd></dd></div><div><dt>Full screen</dt><dd><kbd>F</kbd></dd></div><div><dt>Building data</dt><dd><kbd>B</kbd></dd></div></dl></div></div></div>
+<div id="map" class="screen modal" hidden><div class="card" id="mapcard"><header><h2>Map</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><canvas id="big"></canvas><p>Choose a spot to drive from the nearest road.</p></div></div>
+<div id="rotate"><svg viewBox="0 0 24 24"><rect class="ph" x="7" y="2.5" width="10" height="19" rx="2"/></svg><h2>Turn your phone sideways</h2><p>The game is played in landscape. If the picture does not turn, switch off the rotation lock.</p><button id="turn" data-do="turn" hidden>Turn it for me</button></div>
+<script src="js/device.js?v=f69e2abd"></script>
 <script src="lib/three.js?v=c2f120e6"></script>
 <script src="js/air.js?v=9472ce81"></script>
 <script src="data/map.js?v=a8dc2014"></script>
@@ -107,10 +68,11 @@
 <script>Metro.add()</script>
 <script src="js/street.js?v=7f75bde4"></script>
 <script src="js/rain.js?v=83300300"></script>
-<script src="js/effects.js?v=5aca179c"></script>
+<script src="js/effects.js?v=cb35110b"></script>
 <script src="js/traffic.js?v=13423d4e"></script>
 <script src="js/car.js?v=7fd31a01"></script>
-<script src="js/main.js?v=2d481b80"></script>
-<script src="js/touch.js?v=ca24122d"></script>
+<script src="js/main.js?v=998d5ce3"></script>
+<script src="js/touch.js?v=8b527701"></script>
+<script src="js/ui.js?v=b4d80a41"></script>
 </body>
 </html>

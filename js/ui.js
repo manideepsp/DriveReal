@@ -1,0 +1,68 @@
+// Screens and menus. The open screens are a stack: empty means driving, 'title' at the bottom means the game has not started.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement, KEY = 'hitec-drive';
+  const X = window.UI = { stack: ['title'], ready: false, saving: true }; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* private window */ }
+  const turned = matchMedia('(orientation: portrait)');
+  Object.defineProperties(X, { playing: { get: () => X.ready && !X.stack.length && !X.blocked }, title: { get: () => X.stack[0] === 'title' }, blocked: { get: () => window.MOBILE && turned.matches } });
+
+  function show(focus = true) {
+    const top = X.stack[X.stack.length - 1]; for (const s of $$('.screen')) s.hidden = !X.ready || s.id !== top;
+    document.body.classList.toggle('play', X.ready && !X.stack.length); if (X.stack.length) { window.TouchPad.drop(); for (const k in Game.inp) Game.inp[k] = false; }
+    if (top === 'settings') marks(); if (top === 'map') Game.drawMap();
+    if (focus && top) { const b = $(top).querySelector('.first, .body button, button'); if (b) b.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
+  }
+  X.open = n => { if (X.stack[X.stack.length - 1] !== n) X.stack.push(n); show(); };
+  X.back = () => { if (X.stack.length > 1 || !X.title) { X.stack.pop(); show(); if (X.playing) full(true); } };
+  X.play = () => { const t = X.title; X.stack = []; if (t) Game.snap(); show(); full(true); };
+  X.pause = () => { if (X.ready && !X.stack.length) X.open('pause'); };
+  X.exit = () => { X.stack = ['title']; show(); if (window.MOBILE) full(false); };
+  X.skip = () => { X.saving = false; X.stack = []; show(); Game.snap(); }; // for the tests: straight to driving, and nothing is remembered
+
+  // ---------------------------------------------------------------- full screen; a browser allows it only from a tap or key press
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen); let leaving = false, line = Promise.resolve();
+  const full = (on, any) => (line = line.then(() => change(on, any))); // one after another, so a quick Drive and Exit ends as asked
+  async function change(on, any) {
+    if (!any && !window.MOBILE) return;
+    try { if (on && !isFull() && canFull) await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); if (!on && isFull()) { leaving = true; await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } } catch (_) { /* refused: play in the window */ }
+    if (on && window.MOBILE) try { await screen.orientation.lock('landscape'); } catch (_) { /* iPhones and computers do not allow it */ }
+  }
+  X.full = full;
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { if (!isFull() && window.MOBILE && !leaving) X.pause(); leaving = false; if (!$('settings').hidden) marks(); });
+  turned.addEventListener('change', () => { if (X.blocked) X.pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && X.saving) X.pause(); });
+
+  // ---------------------------------------------------------------- settings
+  const FULL = canFull && !window.MOBILE;
+  const SET = [
+    { id: 'time', name: 'Time of day', of: [['day', 'Day'], ['evening', 'Evening'], ['night', 'Night']], get: () => Air.time, set: v => Air.setTime(v) },
+    { id: 'rain', name: 'Weather', of: [[0, 'Clear'], [1, 'Rain']], get: () => Air.wet, set: v => Air.setWet(v) },
+    { id: 'traffic', name: 'Traffic', of: [[0, 'Off'], [1, 'Light'], [2, 'Heavy']], get: () => Traffic.level, set: v => Traffic.setLevel(v) },
+    { id: 'quality', name: 'Picture quality', of: [[-1, 'Auto'], [0, 'Low'], [1, 'Medium'], [2, 'High']], get: () => Effects.chosen, set: v => Game.setQuality(v) },
+    { id: 'view', name: 'Camera', of: [[0, 'Behind'], [1, 'Bonnet'], [2, 'Above']], get: () => Game.view, set: v => Game.setView(v) },
+    { id: 'size', name: 'Button size', touch: true, of: [[.85, 'Small'], [1, 'Normal'], [1.18, 'Large']], get: () => +(root.style.getPropertyValue('--size') || 1), set: v => root.style.setProperty('--size', v) },
+    { id: 'fps', name: 'Show frame rate', of: [[0, 'Off'], [1, 'On']], get: () => +document.body.classList.contains('fps'), set: v => document.body.classList.toggle('fps', !!v) },
+    { id: 'full', name: 'Full screen', skip: !FULL, of: [[0, 'Off'], [1, 'On']], get: () => +isFull(), set: v => full(!!v, true), forget: true }
+  ];
+  X.save = () => { if (!X.saving) return; for (const s of SET) if (!s.forget) saved[s.id] = s.get(); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) { /* private window */ } };
+  function marks() { for (const s of SET) for (const b of $$('#set-' + s.id + ' button')) b.setAttribute('aria-pressed', String(s.get()) === b.dataset.v); }
+  X.init = function () { // the city is built
+    const box = $('setrows'); for (const s of SET) { if (s.skip || s.touch && !window.MOBILE) continue; const r = document.createElement('div'), g = document.createElement('div'); r.className = 'row'; r.append(s.name, g); g.className = 'seg'; g.id = 'set-' + s.id; g.setAttribute('role', 'group'); g.setAttribute('aria-label', s.name); for (const [v, t] of s.of) { const b = document.createElement('button'); b.textContent = t; b.dataset.v = v; b.onclick = () => { s.set(v); X.save(); marks(); }; g.append(b); } box.append(r); }
+    for (const s of SET) if (!s.forget && s.of.some(o => o[0] === saved[s.id]) && saved[s.id] !== s.get()) s.set(saved[s.id]);
+    const add = (id, name, go) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { go(); X.play(); }; $(id).append(b); };
+    for (const l of [...window.Landmarks].sort((a, b) => a.name.localeCompare(b.name))) add(l.metro ? 'stations' : 'sights', l.name, () => Game.goTo(l));
+    $('install').hidden = !(Device.ios && Device.phone && !Device.installed);
+    if (window.MOBILE && !Device.phone) $('rotate').querySelector('h2').textContent = 'Turn your tablet sideways'; X.ready = true; $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 500); show(!window.MOBILE);
+  };
+
+  // ---------------------------------------------------------------- buttons and keys
+  const DO = { play: X.play, pause: X.pause, back: X.back, exit: X.exit, camera: () => Game.press('KeyC'), road: () => { Game.press('KeyR'); X.play(); }, turn: () => full(true) };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-do], [data-open]'); if (!b) return; if (b.dataset.open) X.open(b.dataset.open); else DO[b.dataset.do](); });
+  if (window.MOBILE && screen.orientation && screen.orientation.lock && canFull) $('turn').hidden = false;
+  addEventListener('keydown', e => {
+    if (!X.ready || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!X.stack.length) { if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') X.open('pause'); else if (e.code === 'KeyH') X.open('controls'); else if (e.code === 'KeyM') X.open('map'); else if (e.code === 'KeyF') full(!isFull(), true); return; }
+    if (e.repeat && e.code === 'Escape') return; const top = X.stack[X.stack.length - 1];
+    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyM' && top === 'map' || e.code === 'KeyH' && top === 'controls') { X.back(); return; }
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code]; if (d) { const l = [...$(top).querySelectorAll('button, a')].filter(b => b.offsetParent), i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length].focus(); e.preventDefault(); }
+  });
+})();

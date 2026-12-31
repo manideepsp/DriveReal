@@ -48,7 +48,7 @@
   function free() { if (!rt) return; rt.depthTexture.dispose(); rt.dispose(); for (const m of mips) m.dispose(); rt = null; mips = []; seen = null; }
   X.set = function (l) { X.level = can ? l : 0; window.Rain.mirror = X.level > 0; const b = X.level === 2; if (!!last.defines.BLUR !== b) { if (b) last.defines.BLUR = 1; else delete last.defines.BLUR; last.needsUpdate = true; } if (!X.level) free(); };
   X.lower = function () { if (X.chosen >= 0 || X.level === 0) return false; X.set(X.level - 1); return true; }; // only when the player has not picked a level
-  X.next = function () { X.chosen = X.chosen < 0 ? 2 : X.chosen - 1; X.set(X.chosen < 0 ? window.MOBILE ? 0 : 2 : X.chosen); return X.chosen < 0 ? 'automatic' : X.names[X.chosen]; }; // automatic, high, medium, low
+  X.choose = function (q) { X.chosen = q; X.set(q < 0 ? window.MOBILE ? 0 : 2 : q); }; // -1: automatic
   function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
 
   const now = new T.Matrix4(), turn = new T.Matrix4();

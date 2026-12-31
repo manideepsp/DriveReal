@@ -9,7 +9,7 @@ const S={
   drive(0.02,{});const x0=c.x,z0=c.z;drive(3,{up:true});out.up3s={kmh:c.speed*3.6,dist:Math.hypot(c.x-x0,c.z-z0)};
   const y0=c.yaw;drive(.5,{up:true,left:true});out.leftYaw=c.yaw-y0;drive(3,{down:true});out.brake=c.speed*3.6;drive(2,{down:true});out.rev=c.speed*3.6;
  },
- jump(){dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));const b=document.getElementById('big'),q=b.getBoundingClientRect(),B=World.bounds;b.dispatchEvent(new MouseEvent('click',{clientX:q.left+(672-B.x0)/(B.x1-B.x0)*q.width,clientY:q.top+(-386-B.z0)/(B.z1-B.z0)*q.height}));Game.draw(.2);out.jump=[Game.car.x|0,Game.car.z|0,document.getElementById('mapwrap').hidden]},
+ jump(){dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));const b=document.getElementById('big'),q=b.getBoundingClientRect(),B=World.bounds;b.dispatchEvent(new MouseEvent('click',{clientX:q.left+(672-B.x0)/(B.x1-B.x0)*q.width,clientY:q.top+(-386-B.z0)/(B.z1-B.z0)*q.height}));Game.draw(.2);out.jump=[Game.car.x|0,Game.car.z|0,document.getElementById('map').hidden]},
  clear(){const c=Game.car;
   // bridges: ends stats & clearance over ground roads
   const comps={};for(const r of World.roads)if(r.bridge){const k=r.name||r.type;(comps[k]=comps[k]||[]).push(Math.max(...r.h).toFixed(1)+'/'+r.pts.length)}out.bridges=comps;

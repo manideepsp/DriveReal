@@ -7,7 +7,7 @@
 
   let renderer;
   try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
-  catch (e) { $('load').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings and reload.'; return; }
+  catch (e) { $('loadt').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings and reload.'; return; }
   const full = Math.min(window.devicePixelRatio || 1, window.MOBILE ? 1.3 : 1.75); let ratio = full;
   renderer.setPixelRatio(ratio); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
@@ -34,9 +34,10 @@
   // ---------------------------------------------------------------- input
   const inp = { up: false, down: false, left: false, right: false, hand: false };
   const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'hand' };
-  let view = 0, car, bigMap = false;
+  let view = 0, car;
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!window.UI.playing) return;
     if (KEYS[e.code]) { inp[KEYS[e.code]] = true; e.preventDefault(); $('help').classList.add('gone'); return; }
     if (e.repeat || !car) return;
     if (e.code === 'KeyC') { view = (view + 1) % 3; snap = true; }
@@ -44,23 +45,23 @@
     if (e.code === 'KeyT') { const X = window.Traffic; X.setLevel((X.level + 1) % 3); toast('Traffic: ' + X.names[X.level]); }
     if (e.code === 'KeyK') { const l = ['day', 'evening', 'night']; Air.setTime(l[(l.indexOf(Air.time) + 1) % 3]); toast('Time: ' + Air.names[Air.time]); }
     if (e.code === 'KeyU') { Air.setWet(!Air.wet); toast(Air.wet ? 'Rain: the road is slippery' : 'Rain: off'); }
-    if (e.code === 'KeyV') { toast('Picture quality: ' + window.Effects.next()); if (window.Effects.chosen < 0 || window.Effects.chosen === 2) { ratio = full; renderer.setPixelRatio(ratio); } steady(); }
-    if (e.code === 'KeyH') $('help').classList.toggle('gone');
+    if (e.code === 'KeyV') { const q = window.Effects.chosen; setQuality(q < 0 ? 2 : q - 1); toast('Picture quality: ' + (window.Effects.chosen < 0 ? 'automatic' : window.Effects.names[window.Effects.chosen])); }
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
     const lm = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (lm && window.Landmarks[lm[2] - 1]) goTo(window.Landmarks[lm[2] - 1]);
     const own = window.Landmarks.filter(l => l.key === e.code); if (own.length) goTo(own[(own.indexOf(window.Landmarks[lastLm]) + 1) % own.length]); // places with their own key take turns
     if (e.code === 'KeyL') goTo(window.Landmarks[(lastLm + (e.shiftKey ? window.Landmarks.length - 1 : 1)) % window.Landmarks.length]); // next one, Shift for the one before
-    if (e.code === 'KeyM' || (e.code === 'Escape' && bigMap)) toggleMap();
+    window.UI.save();
   });
+  function setQuality(q) { window.Effects.choose(q); if (q < 0 || q === 2) { ratio = full; renderer.setPixelRatio(ratio); } steady(); }
   addEventListener('keyup', e => { if (KEYS[e.code]) inp[KEYS[e.code]] = false; });
   addEventListener('blur', () => { for (const k in inp) inp[k] = false; });
 
   let toastT = 0; function toast(s) { const e = $('toast'); e.textContent = s; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 1800); }
   let lastLm = -1;
-  function goTo(l) { lastLm = window.Landmarks.indexOf(l); const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (bigMap) toggleMap(); if (l.metro) { const n = window.Metro.next(l.metro), f = s => s < 1 ? 'now' : s > 1e6 ? '-' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); toast(l.metro.en + ': next train ' + (l.metro.en === 'Raidurg' ? f(n[1]) : 'to Raidurg ' + f(n[0]) + ', to Madhapur side ' + f(n[1]))); } }
+  function goTo(l) { lastLm = window.Landmarks.indexOf(l); const s = l.spot, dx = s.face[0] - s.x, dz = s.face[1] - s.z; car.place(s.x, s.z, dx, dz); if (s.y) { car.y = s.y; car.deck = true; } snap = true; if (l.metro) { const n = window.Metro.next(l.metro), f = s => s < 1 ? 'now' : s > 1e6 ? '-' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); toast(l.metro.en + ': next train ' + (l.metro.en === 'Raidurg' ? f(n[1]) : 'to Raidurg ' + f(n[0]) + ', to Madhapur side ' + f(n[1]))); } }
 
   // ---------------------------------------------------------------- camera
-  let snap = true; const cam = { x: 0, y: 0, z: 0, yaw: 0 }, look = new T.Vector3();
+  let snap = true, spin = 0; const cam = { x: 0, y: 0, z: 0, yaw: 0 }, look = new T.Vector3();
   function clearDistance(x, z, dx, dz, d, y) { // pull the chase camera in front of walls
     const ray = { ax: x, az: z, bx: x + dx * d, bz: z + dz * d }; let t = 1;
     for (const k of [0, .5, 1]) for (const s of W.solidAt(x + dx * d * k, z + dz * d * k)) { if (s.kind !== 'wall' || s.top < y) continue; const h = W.util.cross(ray, s); if (h >= 0 && h < t) t = h; }
@@ -68,7 +69,9 @@
   }
   function moveCamera(dt) {
     const v = car.speed, k = snap ? 1 : 1 - Math.exp(-5 * dt);
-    if (view === 1) { // bonnet
+    if (window.UI.title) { // behind the menu: slowly round the car, which stands to the right of the buttons
+      spin += dt * .07; const a = car.yaw + 2.5 + spin, bx = Math.sin(a), bz = Math.cos(a), d = clearDistance(car.x, car.z, bx, bz, 7.2, car.y + 2); camera.position.set(car.x + bx * d, car.y + 1.75, car.z + bz * d); look.set(car.x - bz * d * .28, car.y + 1, car.z + bx * d * .28);
+    } else if (view === 1) { // bonnet
       const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); camera.position.set(car.x + fx * .35, car.y + 1.32, car.z + fz * .35);
       look.set(car.x + fx * 20, car.y + 1.1 + Math.sin(car.slope) * 20, car.z + fz * 20);
     } else if (view === 2) { camera.position.set(car.x, car.y + 85, car.z + 30); look.set(car.x, car.y, car.z); }
@@ -85,7 +88,7 @@
   }
 
   // ---------------------------------------------------------------- HUD
-  const mini = $('mini'), big = $('big'), bg = big.getContext('2d');
+  const big = $('big'), bg = big.getContext('2d');
   function arrow(g, x, y, r) { g.save(); g.translate(x, y); g.rotate(-car.yaw); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .7, r * .8); g.lineTo(0, r * .4); g.lineTo(-r * .7, r * .8); g.closePath(); g.fillStyle = '#b3161b'; g.strokeStyle = '#fff'; g.lineWidth = r * .22; g.stroke(); g.fill(); g.restore(); }
   const MINI = .39 / W.mapScale; // css pixels per map pixel
   function drawMini() { // the map canvas is slid around by the compositor; nothing is redrawn
@@ -98,9 +101,7 @@
     for (const [n, x, z] of [['HITEC City', -65, -550], ['Madhapur', 800, 561], ['Kondapur', -1160, -1410], ['Ayyappa Society', 672, -386], ['Kavuri Hills', 1100, 825], ['Durgam Cheruvu', 640, 1250]]) { const X = (x - W.bounds.x0) * s, Y = (z - W.bounds.z0) * s; bg.strokeStyle = 'rgba(255,255,255,.9)'; bg.lineWidth = 10; bg.strokeText(n, X, Y); bg.fillStyle = '#2b2a26'; bg.fillText(n, X, Y); }
     arrow(bg, (car.x - W.bounds.x0) * s, (car.z - W.bounds.z0) * s, 36);
   }
-  function toggleMap() { bigMap = !bigMap; $('mapwrap').hidden = !bigMap; if (bigMap) drawBig(); }
-  mini.addEventListener('click', toggleMap); $('close').addEventListener('click', toggleMap);
-  big.addEventListener('click', e => { const r = big.getBoundingClientRect(); car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; toggleMap(); });
+  big.addEventListener('click', e => { const r = big.getBoundingClientRect(); car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; window.UI.play(); });
   // Debug view: which buildings rest on real data
   let skin = null;
   function toggleMatch() {
@@ -111,9 +112,9 @@
     }
     skin.visible = !skin.visible; window.Facades.hidden = skin.visible; seen.x = 1e9; $('match').hidden = !skin.visible; hudT = 0;
   }
-  let hudT = 0, fpsN = 0, fpsT = 0;
+  let shown = -1, hudT = 0, fpsN = 0, fpsT = 0;
   function hud(dt) {
-    setText('kmh', String(Math.round(Math.abs(car.speed) * 3.6))); drawMini();
+    const v = Math.round(Math.abs(car.speed) * 3.6); if (v !== shown) { shown = v; setText('kmh', String(v)); $('arc').setAttribute('stroke-dasharray', Math.min(270, v * 1.5) + ' 360'); } drawMini();
     if ((hudT -= dt) > 0) return; hudT = .15;
     setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
@@ -125,7 +126,7 @@
     const f = Math.round(fpsN * 1000 / (t - fpsT)); setText('fps', f + ' fps' + (ratio < full ? ' at ' + Math.round(ratio / full * 100) + '% resolution' : '')); fpsN = 0; fpsT = t;
   }
   // ---------------------------------------------------------------- loop
-  const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0; const steady = () => { sum = frames = 0; bad = -1; };
+  const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0, idle = 0; const steady = () => { sum = frames = 0; bad = -1; };
   function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Rain.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
@@ -133,8 +134,8 @@
   function easier() { if (window.Effects.lower()) toast('Picture quality lowered to ' + window.Effects.names[window.Effects.level] + ' to keep the game smooth'); else if (ratio > full * .55) { ratio = Math.max(full * .55, ratio * .85); renderer.setPixelRatio(ratio); } steady(); }
   function frame(t) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(raw, .1); last = t;
-    if (!bigMap) advance(dt);
-    draw(dt); countFps(t);
+    const UI = window.UI, live = UI.playing || UI.title; if (UI.blocked || !live && ++idle % 6) return; // paused: the picture is redrawn now and then, to spare the battery
+    if (live) advance(dt); draw(live ? dt : 0); if (!UI.playing) { steady(); fpsT = 0; return; } countFps(t);
     // Below about 57 fps for two spells of 2 seconds in a row: fewer effects, and after that a lower resolution. One hitch counts little.
     if (raw < .5) { frames++; sum += Math.min(raw, .05); if (sum > 2) { bad = sum / frames > .0175 ? bad + 1 : Math.min(bad, 0); sum = frames = 0; if (bad >= 2 && !window.LOCK_RESOLUTION) easier(); } }
   }
@@ -145,8 +146,8 @@
     $('mapbox').append(W.map);
     big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5);
-    $('load').remove(); $('hud').hidden = false;
-    window.Game = { goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
+    window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
+    window.UI.init();
     if (!window.MANUAL_LOOP) requestAnimationFrame(t => { last = t; frame(t); });
   }, 60);
 })();

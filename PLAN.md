@@ -318,6 +318,19 @@ Finished on 31 December 2026. In `js/effects.js`. Key **V** (or Quality in the t
 **Limits:** motion blur follows the camera only, so a vehicle driving beside the player is blurred too. The first seconds after loading are slower while the graphics card prepares.
 
 **Checks** (`tools/tests/effects.js`): with a computer slowed down on purpose, quality went high, medium, low, then lower resolution; one hitch of 0.4 seconds changed nothing. Fps with every effect and heavy traffic, day, all 30 places: 75 to 132. Night, ten places: 84 to 114. Rain at night, ten places: 74 to 99, except the start point, which gave 58 to 63 right after loading and 90 once warm.
+## Stage 6: Interface and controls
+Finished on 31 December 2026. In `css/ui.css`, `js/ui.js`, `js/touch.js` and `js/device.js`. The stages after this one are described in `PROMPT.md`.
+- [x] 6.1. New look: title screen over the live city, pause menu, places, settings, controls and map, all usable with touch, mouse or keyboard
+- [x] 6.2. New driving display: road name, round map, speed dial, pause and camera buttons
+- [x] 6.3. Phones and tablets are recognised and play only in landscape. Held upright, the game stops and asks to be turned
+- [x] 6.4. Full screen starts with the tap on Drive, and Exit in the pause menu leaves it
+- [x] 6.5. Thumb controls: left and right, brake and accelerator, and a handbrake bar between them. They follow the screen height, with three sizes to choose from
+- [x] 6.6. Settings are remembered on the device
+
+**Limits:** iPhones may not give web pages full screen. There the title screen explains how to add the game to the Home Screen, which opens it without browser bars. Phones were imitated on the PC, **not tested for real**.
+
+**Checks:** `tools/tests/ui.js` goes through every screen with buttons and keys. `tools/tests/touch.js` ran at four device sizes from 640x320 to 1080x810, and nothing overlaps.
+
 ## How the work is split
 - The orchestrator alone edits shared files: `index.html`, `js/world.js`, `js/street.js`, `js/main.js`, `js/car.js`, `data/` and this plan.
 - At most 3 subagents run at once, on photo research and landmarks. Each writes only its own `js/landmarks/<name>.js` and `reference/<name>/`.
