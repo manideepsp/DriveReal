@@ -51,6 +51,13 @@
   X.choose = function (q) { X.chosen = q; X.set(q < 0 ? window.MOBILE ? 0 : 2 : q); }; // -1: automatic
   function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
 
+  // Before driving starts: prepare every shader the city can need, hidden things included, and send the pictures to the graphics card. Otherwise each costs a pause the first time it comes into view.
+  X.warm = function (camera) {
+    const t0 = performance.now(), before = renderer.info.programs.length; if (X.level) { fit(); renderer.setRenderTarget(rt); } renderer.compile(scene, camera); renderer.setRenderTarget(null); const t1 = performance.now(), done = new Set();
+    if (!window.MOBILE) scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) { const t = m[k]; if (t && t.image && !t.isRenderTargetTexture && !done.has(t)) { done.add(t); renderer.initTexture(t); } } }); // phones load pictures as they come, to save memory
+    X.warmed = { programs: renderer.info.programs.length - before, ms: Math.round(t1 - t0), textures: done.size, textureMs: Math.round(performance.now() - t1) };
+  };
+
   const now = new T.Matrix4(), turn = new T.Matrix4();
   X.draw = function (camera, car, dt) {
     if (!X.level) { renderer.render(scene, camera); X.calls = renderer.info.render.calls; return; }

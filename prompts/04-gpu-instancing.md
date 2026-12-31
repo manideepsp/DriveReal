@@ -14,3 +14,11 @@
 **Limits:** no visible jump when a model changes, at most three extra draw calls for grass, no hitch while driving fast.
 
 **Accept when:** triangles per frame fall by at least a third at the heavy places, fps returns to at least the level before step 3, no grass grows on any road, and the traffic tests still pass.
+
+## Result
+- **Triangles** in view fell by 28 to 48% at the three places counted (1.39M to 1.00M, 2.31M to 1.21M, 1.44M to 1.01M), with the grass included. So the "at least a third" goal was met at one place and just missed at the other two (28% and 30%).
+- **Speed goal not met.** Average of ten heavy places: dry day 113 fps, rainy night 93. That is level with step 3 (117 and 91), not back to step 2 (130 and 100). The limit is now the script and the number of draw calls, not triangles. Single places differ by 10 to 20% between runs.
+- **Grass:** about 98,000 tufts checked at 34 places, none on a road or in a building. One draw call. At 108 km/h the cells keep up (at most 3 waiting).
+- **Rounds:** first tiles were too small (more draw calls, so slower) and were made larger. Grass was too regular and turned grey in rain. Palm fronds looked like planks and are now folded, arching fronds with separate leaflets.
+- **Hitches:** `tools/tests/hitch.js` found a one-time stop of 307 ms when a new material first came into view. Shaders and pictures are now prepared while loading (about half a second), and the longest stop there is 39 ms.
+- Traffic, metro, driving, walls, night and rain tests passed with 0 errors.

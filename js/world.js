@@ -712,6 +712,17 @@
 
   W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2 - (b.custom ? 40 : 0); if (q < d) { d = q; n = b.name; } } return n; };
 
+  // City-wide meshes are cut into tiles, so the parts off screen are skipped in the picture, the shadows and the reflection alike.
+  function split() {
+    let n = 0; for (const m of W.group.children.slice()) {
+      if (!m.isMesh || m.isInstancedMesh || m.children.length || Array.isArray(m.material)) continue; let g = m.geometry; const tris = (g.index ? g.index.count : g.attributes.position.count) / 3; if (tris < 20000) continue; g.computeBoundingSphere(); const R = g.boundingSphere.radius; if (R < 700) continue;
+      if (g.index) g = g.toNonIndexed(); const T0 = R > 5000 ? 2200 : 1100, A = Object.entries(g.attributes), p = g.attributes.position.array, cells = new Map(); for (let i = 0; i < p.length / 9; i++) { const k = Math.floor((p[i * 9] + p[i * 9 + 3] + p[i * 9 + 6]) / 3 / T0) + ',' + Math.floor((p[i * 9 + 2] + p[i * 9 + 5] + p[i * 9 + 8]) / 3 / T0); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i); }
+      for (const l of cells.values()) { const q = new T.BufferGeometry(); for (const [k, a] of A) { const w = a.itemSize * 3, o = new a.array.constructor(l.length * w); l.forEach((t, i) => o.set(a.array.subarray(t * w, t * w + w), i * w)); q.setAttribute(k, new T.BufferAttribute(o, a.itemSize, a.normalized)); } const c = new T.Mesh(q, m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; c.name = m.name; W.group.add(c); n++; } W.group.remove(m);
+    } W.stats.tiles = n;
+    // small things are left out once they are about four pixels tall
+    const known = new Set(W.lods.map(l => l.m)); let few = 0; for (const m of W.group.children) { if (!m.isMesh && !m.isLineSegments || known.has(m) || m.children.length || m.renderOrder) continue; m.updateMatrix(); const g = m.geometry; let b; if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); b = m.boundingSphere; } else { if (!g.boundingSphere) g.computeBoundingSphere(); b = g.boundingSphere; } const R = b.radius * m.scale.x, to = R / .0045; if (!(to < 2400)) continue; const c = b.center.clone().applyMatrix4(m.matrix); W.lods.push({ m, x: c.x, z: c.z, half: R * .7, from: 0, to, cast: m.castShadow }); few++; } W.stats.small = few;
+  }
+
   W.build = function () {
     const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
@@ -721,7 +732,7 @@
     const conc = meshRoads(M); meshRails(M, conc); meshBuildings(M, conc);
     for (const l of window.Landmarks) { const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); drawMap();
+    W.group.add(conc.mesh(M.concrete)); plant(); window.Street.names(kit, M); window.Street.life(kit, M); window.Traffic.init(kit); window.Grass.init(kit); split(); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);

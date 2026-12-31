@@ -79,7 +79,10 @@
     rip = (rings(vNW.xz * 1.7) + rings(vNW.xz * 2.6 + 4.3)) * .16 * far; vec3 level = normalize((viewMatrix * vec4(rip.x, 1., rip.y, 0.)).xyz); normal = normalize(mix(normal, level, max(pud, .5)));
     roughnessFactor = mix(clamp(roughnessFactor * .42, .2, .5), .03, pud); diffuseColor.rgb *= mix(.6, .36, pud);
   #else
-    roughnessFactor = mix(roughnessFactor, roughnessFactor * .55, .3 + .7 * up); diffuseColor.rgb *= 1. - .22 * nWet;
+    diffuseColor.rgb *= 1. - .22 * nWet;
+  #ifndef AIR_LEAF
+    roughnessFactor = mix(roughnessFactor, roughnessFactor * .55, .3 + .7 * up);
+  #endif
   #endif
     nN = inverseTransformDirection(normal, viewMatrix); }
   { vec3 e0 = dFdx(normal), e1 = dFdy(normal); roughnessFactor = sqrt(min(1., roughnessFactor * roughnessFactor + min(.16, .35 * (dot(e0, e0) + dot(e1, e1))))); } // relief finer than a pixel spreads the highlight, so it does not sparkle
