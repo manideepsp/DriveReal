@@ -4,7 +4,7 @@
   'use strict';
   const T = THREE, X = window.Air = { time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
-  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 } };
+  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 } };
 
   // ------------------------------------------------------------------ what every lit material learns
   const C = T.ShaderChunk;
@@ -12,10 +12,19 @@
   C.shadowmap_vertex += '\n#ifdef STANDARD\n{ vec4 nw = vec4(transformed, 1.);\n#ifdef USE_BATCHING\nnw = batchingMatrix * nw;\n#endif\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvNW = (modelMatrix * nw).xyz; }\n#endif\n';
   C.shadowmap_pars_fragment += `
 #ifdef STANDARD
-  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn;
+  varying vec3 vNW; uniform float nNight, nWet, nTime; uniform sampler2D nMap; uniform vec4 nBox, nCar, nDir; uniform sampler2D nMir; uniform mat4 nMirM; uniform float nMirOn, nBrk;
   float ah(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float an(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ah(i), ah(i + vec2(1., 0.)), f.x), mix(ah(i + vec2(0., 1.)), ah(i + 1.), f.x), f.y); }
   vec2 rings(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float r = ah(i), t = fract(nTime * 1.3 + r); vec2 o = vec2(ah(i + 3.7), ah(i + 8.3)) * .5 - .25; f -= o; float d = length(f), w = sin((d - t * .42) * 44.) * smoothstep(.07, .0, abs(d - t * .42)) * (1. - t); return d > .001 ? f / d * w : vec2(0.); } // raindrop rings spreading on water
+  // a room seen through a lit pane: p is the place on the pane, d the view direction in room lengths with z going in, r a number of its own
+  vec3 room(vec2 p, vec3 d, float r, float office, vec3 lc){
+    d = mix(d, vec3(.001), vec3(lessThan(abs(d), vec3(.001)))); vec3 t = (step(0., d) - vec3(p, 0.)) / d; float m = min(t.x, min(t.y, t.z)); vec3 h = vec3(p, 0.) + d * m, wall = mix(vec3(.92, .84, .7), mix(vec3(.6, .74, .7), vec3(.78, .66, .62), step(.5, fract(r * 17.))), step(.45, fract(r * 7.3))) * (1. - .25 * office), c; float lamp = 0.;
+    if (m == t.y) { c = d.y > 0. ? vec3(.95) : vec3(.34, .27, .21); if (d.y > 0.) lamp = office > .5 ? step(abs(h.x - .5), .3) * step(abs(fract(h.z * 2.) - .5), .07) : 1. - smoothstep(.05, .09, length(h.xz - .5)); }
+    else if (m == t.z) { c = wall; float f = fract(r * 31.), top = office > .5 ? .34 : .3 + .3 * step(.6, f); if (h.y < top && abs(h.x - .2 - f * .6) < .22 + .2 * office) c = mix(vec3(.3, .2, .13), vec3(.2, .22, .26), office); else if (abs(h.x - .85 + f * .6) < .1 && abs(h.y - .62) < .1) c = mix(vec3(.25, .4, .5), vec3(.7, .3, .2), f); }
+    else c = wall * .82;
+    vec3 q = h - vec3(.5, .97, .5); return c * lc * (.2 + .5 / (.4 + dot(q, q) * 2.4)) + lc * lamp * 3.;
+  }
+  vec3 curtain(vec3 base, vec2 p, float r, vec3 lc){ float w = .1 + .55 * fract(r * 29.), a = step(p.x, w * .5) + step(1. - w * .5, p.x); return mix(base, lc * mix(vec3(.75, .5, .36), vec3(.6, .62, .45), step(.5, fract(r * 11.))) * (.34 + .12 * sin(p.x * 75.)), min(a, 1.) * step(fract(r * 13.7), .6)); }
   vec3 roomLight(float r){ return r < .5 ? vec3(1., .56, .25) : r < .78 ? vec3(1., .74, .46) : r < .93 ? vec3(.7, .85, 1.) : vec3(.35, .5, 1.); }
 #endif
 `;
@@ -92,11 +101,15 @@
       float want = kind < 8.5 ? (fl < .4 ? .8 : .1) : kind < 24.5 ? .42 : kind < 32.5 ? .3 : kind < 40.5 ? .4 : kind < 43.5 ? .24 : kind < 44.5 ? 0. : kind < 45.5 ? .86 : kind < 46.5 ? .5 : .96;
       want *= mix(.55, 1., nNight); vec2 fw = fwidth(g); float on = mix(step(r1, want), want, smoothstep(.35, 1.1, max(fw.x, fw.y)));
       vec3 lc = kind < 8.5 || kind > 46.5 ? mix(vec3(.66, .82, 1.), vec3(1., .74, .46), step(.5, ah(vec2(id.y, floor(cell.y * .34))))) : kind > 44.5 ? vec3(1., .7, .38) : roomLight(r2);
-      totalEmissiveRadiance += lc * on * fr.a * (.1 + dot(fa.rgb, vec3(.62))) * mix(.35, 1.15, fract(g.y)) * (kind > 44.5 ? 1.5 : .55 + r1 / max(want, .05) * .75) * nNight; }
+      vec3 flat_ = lc * (.1 + dot(fa.rgb, vec3(.62))) * mix(.35, 1.15, fract(g.y)) * (kind > 44.5 ? 1.5 : .55 + r1 / max(want, .05) * .75);
+      float deep = kind < 44.5 ? on * (1. - smoothstep(.05, .13, max(fw.x, fw.y))) : 0.; if (deep > 0.) { vec3 vd = normalize(-vViewPosition), rd = vec3(dot(vd, ft) * inversesqrt(max(dot(ft, ft), 1e-12)) / 3.6, dot(vd, fb) * inversesqrt(max(dot(fb, fb), 1e-12)) / 3.1, max(.02, -dot(vd, nonPerturbedNormal)) / 4.2); float r3 = ah(cell * .917 + id + 4.7), of = step(kind, 8.5); vec3 rm = room(fract(g), rd, r3, of, lc); if (of < .5) rm = curtain(rm, fract(g), r3, lc); flat_ = mix(flat_, rm * (.5 + .4 * r2), deep); }
+      totalEmissiveRadiance += flat_ * on * fr.a * nNight; diffuseColor.rgb *= 1. - .6 * deep * fr.a * nNight; }
   #elif !defined(AIR_DARK)
     if (metalnessFactor > .28 && roughnessFactor < .3 && abs(nN.y) < .35 && vNW.y > .4) { // glass of the hand-made buildings: floors and rooms marked out in world space
       vec2 g = vec2(dot(vNW.xz, normalize(vec2(-nN.z, nN.x) + 1e-4)) / 2.6, vNW.y / 3.7), cell = floor(g + .001); float fl = ah(vec2(cell.y * .77, 4.2)), r1 = ah(cell * .531), r2 = ah(cell * 1.7 + 3.); vec2 fw = fwidth(g); float want = fl < .45 ? .78 : .12, on = mix(step(r1, want), want, smoothstep(.35, 1.1, max(fw.x, fw.y)));
-      totalEmissiveRadiance += mix(vec3(.66, .82, 1.), vec3(1., .74, .46), step(.5, ah(vec2(floor(cell.y * .34), 7.)))) * on * (.14 + .26 * r2) * mix(.4, 1.1, fract(g.y)) * smoothstep(.02, .06, fract(g.x)) * nNight; }
+      vec3 lc = mix(vec3(.66, .82, 1.), vec3(1., .74, .46), step(.5, ah(vec2(floor(cell.y * .34), 7.)))), flat_ = lc * (.14 + .26 * r2) * mix(.4, 1.1, fract(g.y)); float deep = on * (1. - smoothstep(.05, .13, max(fw.x, fw.y)));
+      if (deep > 0.) { vec3 vd = normalize(vNW - cameraPosition); flat_ = mix(flat_, room(fract(g), vec3(dot(vd.xz, normalize(vec2(-nN.z, nN.x) + 1e-4)) / 2.6, vd.y / 3.7, max(.02, -dot(vd, nN)) / 5.), r2, 1., lc) * (.35 + .3 * r2), deep); }
+      totalEmissiveRadiance += flat_ * on * smoothstep(.02, .06, fract(g.x)) * nNight; }
   #endif
   #ifdef AIR_SIGN
     totalEmissiveRadiance += diffuseColor.rgb * nNight * AIR_SIGN;
@@ -135,9 +148,14 @@
   #else
     float reach = 1. - smoothstep(4.5, 13., vNW.y);
   #endif
-    if (reach > 0.) { vec3 l = texture2D(nMap, q).rgb; sum += l * l * reach * (nN.y < -.3 ? .3 : mix(.7, 1., max(nN.y, 0.))) * 2.15; }
+    if (reach > 0.) { vec3 l = texture2D(nMap, q).rgb; sum += l * l * reach * (nN.y < -.3 ? .3 : mix(.5, 1., max(nN.y, 0.))) * 2.15; }
     vec3 d = vNW - nCar.xyz; float f = dot(d.xz, nDir.xy), s = d.x * nDir.y - d.z * nDir.x;
-    if (nCar.w > 0. && f > .2 && f < 95.) { float a = s / (f + 1.2), h = d.y / (f + 1.), len = length(d); float c = exp(-a * a * 9.) * (1. - smoothstep(.02, .2, h)) * smoothstep(.2, 3., f) * (1. - smoothstep(55., 95., f)); vec3 to = -d / max(len, .01); sum += vec3(1., .93, .8) * c * 62. / (9. + f * f * .055) * mix(.3, 1., max(dot(nN, to), 0.)) * nCar.w; }
+    if (nCar.w > 0. && f > .2 && f < 95.) { float a = s / (f + 1.2), h = d.y / (f + 1.), len = length(d); float c = exp(-a * a * 9.) * (1. - smoothstep(.02, .2, h)) * smoothstep(.2, 3., f) * (1. - smoothstep(55., 95., f)); vec3 to = -d / max(len, .01); sum += vec3(1., .93, .8) * c * 62. / (9. + f * f * .055) * mix(.3, 1., max(dot(nN, to), 0.)) * nCar.w
+  #ifdef AIR_MARK
+      * 2.6 // glass beads in the paint throw the light back
+  #endif
+      ; }
+    if (nBrk > 0. && f < -4.) { float b = -f - 4., a = s / (b + 1.); sum += vec3(1., .05, .02) * nBrk * exp(-a * a * 2.2) * (1. - smoothstep(-.2, 1.2, d.y)) * 2.4 / (1. + b * b * .5); }
     reflectedLight.directDiffuse += base * sum * nNight;
     float gl = max(0., 1. - roughnessFactor); reflectedLight.directSpecular += sum * gl * gl * .06 * nNight;
   }
@@ -149,11 +167,10 @@
   X.flag = (m, name, v = '') => { m.defines[name] = v; return m; }; // AIR_SIGN n: glows with its own colours, AIR_LETTERS, AIR_TRAIN, AIR_DECK, AIR_DARK: glass that is not a building
 
   // ------------------------------------------------------------------ glows: soft round points, for lamp heads and vehicle lights
-  const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.12, 'rgba(255,255,255,.75)'); q.addColorStop(.35, 'rgba(255,255,255,.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-  const gu = { map: { value: dot }, scale: { value: 500 }, power: { value: 1 }, haze: { value: .0012 } };
+  const gu = { scale: { value: 500 }, power: { value: 1 }, haze: { value: .0012 } };
   const gm = new T.ShaderMaterial({ uniforms: gu, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vC; uniform float scale, haze; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); float d = -p.z; p.xyz *= 1. - .35 / max(d, 1.); vC = color * exp(-d * haze); gl_Position = projectionMatrix * p; float s = size * scale / max(d, .1); vC *= min(1., s / 2.); gl_PointSize = clamp(s, 2., 220.); }',
-    fragmentShader: 'uniform sampler2D map; uniform float power; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * texture2D(map, gl_PointCoord).a * power, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vC; varying float vS; uniform float scale, haze; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); float d = -p.z; p.xyz *= 1. - .35 / max(d, 1.); vC = color * exp(-d * haze); gl_Position = projectionMatrix * p; float s = size * scale / max(d, .1); vC *= min(1., s / 2.); gl_PointSize = vS = clamp(s, 2., 260.); }',
+    fragmentShader: 'uniform float power, haze; varying vec3 vC; varying float vS; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float v = exp(-r * r * clamp(vS * .8, 3.5, 60.)) + (haze > .002 ? .2 : .085) * pow(1. - r, 3.); gl_FragColor = vec4(vC * v * power, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
   function points(n) { const g = new T.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['size', 1]]) { const a = new T.BufferAttribute(new Float32Array(n * s), s); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); } const p = new T.Points(g, gm); p.frustumCulled = false; p.renderOrder = 400; p.n = 0; p.max = n; return p; }
   const put = (p, x, y, z, r, g, b, s) => { if (p.n >= p.max) return; const i = p.n++, a = p.geometry.attributes; a.position.array[i * 3] = x; a.position.array[i * 3 + 1] = y; a.position.array[i * 3 + 2] = z; a.color.array[i * 3] = r; a.color.array[i * 3 + 1] = g; a.color.array[i * 3 + 2] = b; a.size.array[i] = s; };
   const done = p => { p.geometry.setDrawRange(0, p.n); for (const k in p.geometry.attributes) { const a = p.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, p.n * a.itemSize); a.needsUpdate = true; } p.visible = p.n > 0; };
@@ -166,7 +183,7 @@
     for (const p of W.medians) L.push([p[0], 9.5, p[1], 19, 1, .8, .55, .85]); // tubes under the metro line
     S.poles.forEach((p, i) => { if (i % 2 === 0) L.push([p.x, 5.6, p.z, 10, .8, .9, 1, .6]); });
     for (const p of S.stalls) L.push([p.x + Math.sin(p.r) * .9, 2.2, p.z + Math.cos(p.r) * .9, 6.5, 1, .8, .5, .95]);
-    for (const p of window.Facades.shops) L.push([p[0], 0, p[1], 6.5, 1, .78, .5, .5]);
+    for (const p of W.shopLamps || []) L.push([p[0], p[1], p[2], 6.5, 1, .82, .56, .9]); for (const p of window.Facades.shops) L.push([p[0], 0, p[1], 6.5, 1, .78, .5, .5]);
     for (const p of window.Metro.lights()) L.push(p); for (const b2 of W.buildings) if (b2.custom && !b2.skip) b2.o.forEach((p, i) => { const e = b2.o[(i + 1) % b2.o.length], n = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; for (let d = 7; d < n; d += 14) L.push([p[0] + (e[0] - p[0]) * d / n + (e[1] - p[1]) / n * 3, 0, p[1] + (e[1] - p[1]) * d / n - (e[0] - p[0]) / n * 3, 11, 1, .82, .58, .7]); }); // soft light round the landmarks
     const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.globalCompositeOperation = 'lighter';
     const dots = {}; for (const [x, , z, r, R, G, B, k] of L) { const key = [r, R, G, B, k].join(); let d = dots[key]; if (!d) { d = dots[key] = document.createElement('canvas'); d.width = d.height = 64; const q = d.getContext('2d'), a = q.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const t = i / 8, v = Math.pow(1 - t * t, 1.3) * .66 * Math.sqrt(k); a.addColorStop(t, `rgb(${255 * Math.sqrt(R) * v},${255 * Math.sqrt(G) * v},${255 * Math.sqrt(B) * v})`); } q.fillStyle = a; q.beginPath(); q.arc(32, 32, 32, 0, 7); q.fill(); } g.drawImage(d, (x - r - b.x0) / w * N, (z - r - b.z0) / h * N, r * 2 / w * N, r * 2 / h * N); }
@@ -210,16 +227,18 @@
   // ------------------------------------------------------------------ vehicle lights, refreshed every frame
   const m = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ'), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   X.begin = () => { moving.n = 0; pools.count = 0; };
-  // x, y, z: middle of the vehicle on the road; hl: half length; two: how far the lamps are from the middle; big: lamp height
-  X.vehicle = function (x, y, z, yaw, slope, hl, two, high, brake, d) {
-    const sx = Math.sin(yaw), cz = Math.cos(yaw), e = X.eye, dx = e.x - x, dz = e.z - z, l = Math.hypot(dx, dz) || 1, face = (dx * sx + dz * cz) / l, k = 1 - clamp((d - 170) / 90, 0, 1); if (k <= 0) return;
-    if (face > -.1) { const q = Math.min(1, .25 + face) * k; for (const s of two ? [-1, 1] : [0]) put(moving, x + sx * (hl + .05) + cz * two * s, y + high, z + cz * (hl + .05) - sx * two * s, 1.1 * q, 1.02 * q, .85 * q, two ? 1.5 : 1.25); }
-    if (face < .15) { const q = (brake ? 1.2 : .5) * k; for (const s of two ? [-1, 1] : [0]) put(moving, x - sx * (hl + .05) + cz * two * s, y + high + .08, z - cz * (hl + .05) - sx * two * s, q, .07 * q, .04 * q, brake ? 1.1 : .7); }
+  X.glow = (x, y, z, r, g, b, s) => put(moving, x, y, z, r, g, b, s);
+  // x, y, z: middle of the vehicle on the road; hl: half length; L: where its lamps are; left, right: indicator lit
+  X.vehicle = function (x, y, z, yaw, slope, hl, L, brake, d, left, right) {
+    const sx = Math.sin(yaw), cz = Math.cos(yaw), e = X.eye, dx = e.x - x, dz = e.z - z, l = Math.hypot(dx, dz) || 1, face = (dx * sx + dz * cz) / l, k = 1 - clamp((d - 170) / 90, 0, 1), up = -Math.sin(slope); if (k <= 0) return;
+    const at = (side, h, f, r, g, b, s) => put(moving, x + sx * f + cz * side, y + h + up * f, z + cz * f - sx * side, r, g, b, s), [H, T2] = L, two = H[0] > 0;
+    if (left || right) for (const s of [-1, 1]) if (s > 0 ? left : right) for (const q of [H, T2]) if (Math.sign(q[2]) * face > -.3) at(s * (q[0] ? q[0] + .15 : .17), q[1], q[2] - Math.sign(q[2]) * .08, .75 * k, .3 * k, .02 * k, .7);
+    if (face > -.1) { const q = (.08 + .92 * Math.max(0, face) ** 3) * k; for (const s of two ? [-1, 1] : [0]) at(H[0] * s, H[1], H[2], 1.1 * q, 1.02 * q, .85 * q, two ? 1.5 : 1.25); }
+    if (face < .15) { const q = (brake ? 1.2 : .45) * k; for (const s of two ? [-1, 1] : [0]) at(T2[0] * s, T2[1], T2[2], q, .06 * q, .03 * q, brake ? 1.1 : .7); }
     if (d < 150 && pools.count < pools.instanceMatrix.count) { eu.set(slope, yaw, 0); qt.setFromEuler(eu); const a = hl + 5.6; v3.set(x + sx * a, y + .07 - Math.sin(slope) * a, z + cz * a); one.set(two ? 1 : .75, 1, 1); m.compose(v3, qt, one); pools.setMatrixAt(pools.count++, m); }
-  };
-  X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
+  };  X.end = () => { done(moving); pools.visible = pools.count > 0; pools.instanceMatrix.needsUpdate = true; };
   X.draw = function (camera, car, dt) {
-    U.nTime.value = (U.nTime.value + dt) % 1000; gu.power.value = X.night * (window.Effects.level ? 2.3 : 1); gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nDir.value.set(fx, fz, 0, 0);
+    U.nTime.value = (U.nTime.value + dt) % 1000; gu.power.value = X.night * (window.Effects.level ? 2.3 : 1); gu.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); U.nCar.value.set(car.x + fx * 1.9, car.y + .7, car.z + fz * 1.9, X.night > .3 ? 1 : 0); U.nBrk.value = X.night > 0 ? car.braking ? 1 : .16 : 0; U.nDir.value.set(fx, fz, 0, 0);
   };
   X.eye = { x: 0, z: 0 };
 

@@ -10,19 +10,24 @@
     const M = {
       paint: new T.MeshPhysicalMaterial({ color: '#b01217', roughness: .42, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.15 }), // metallic base under a glossy clear coat
       glass: std({ color: '#1c2529', roughness: .03, metalness: .3, envMapIntensity: 1.3, transparent: true, opacity: .62 }), black: std({ color: '#121314', roughness: .7 }), tyre: std({ color: '#161617', roughness: .92 }), rim: std({ color: '#c9ccd0', roughness: .28, metalness: .9 }), disc: std({ color: '#8b8e92', roughness: .35, metalness: .9 }), chrome: std({ color: '#dfe3e6', roughness: .12, metalness: 1 }),
-      head: std({ color: '#fff', emissive: '#fff4d8', emissiveIntensity: .7, roughness: .1 }), tail: std({ color: '#7d0a0a', emissive: '#ff1a10', emissiveIntensity: .25, roughness: .2 }), plate: std({ color: '#eeeeea', roughness: .5 }), seat: std({ color: '#2b2a2a', roughness: .9 }), shirt: std({ color: '#5f7fa6', roughness: .9 }), skin: std({ color: '#8a5a3c', roughness: .7 }), hair: std({ color: '#15110f', roughness: .8 })
+      head: std({ color: '#ffffff', emissive: '#fff0d8', emissiveIntensity: 1, roughness: .06 }), tail: std({ color: '#5a0505', envMapIntensity: .5, emissive: '#ff0500', emissiveIntensity: .1, roughness: .4 }), turn: std({ color: '#b86a1c', roughness: .15 }), dash: std({ color: '#0b0d10', emissive: '#8fc4ff', emissiveIntensity: 0, roughness: .3 }), plate: std({ color: '#eeeeea', roughness: .5 }), seat: std({ color: '#2b2a2a', roughness: .9 }), shirt: std({ color: '#5f7fa6', roughness: .9 }), skin: std({ color: '#8a5a3c', roughness: .7 }), hair: std({ color: '#15110f', roughness: .8 })
     };
     M.paint.onBeforeCompile = s => { // metallic flakes under the clear coat, road dust low down
       s.vertexShader = 'varying vec3 vOP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position;');
       s.fragmentShader = 'varying vec3 vOP;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 c = floor(vOP * 420.); vec3 f = vec3(ah(c.xy + c.z), ah(c.yz + c.x + 3.), ah(c.zx + c.y + 7.)) - .5; normal = normalize(normal + f * .055 * (1. - smoothstep(1.5, 6., length(vViewPosition)))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float dust = (1. - smoothstep(.1, .85, vOP.y)) * (.2 + .16 * an(vOP.zy * 23.) + .1 * an(vOP.zy * 5.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .27, .2), dust); roughnessFactor = mix(roughnessFactor, .95, dust);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.clearcoat *= 1. - dust * 1.6;');
     };
+    // lamp units: two projectors and a strip in front, light bars behind with the reversing lamp inside, indicators at the corners
+    const lamps = { uTurn: { value: new T.Vector2() }, uRev: { value: 0 } }, unit = (m, code) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, lamps); s.vertexShader = 'varying vec3 vOP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position;'); s.fragmentShader = 'varying vec3 vOP; uniform vec2 uTurn; uniform float uRev;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + code); }; };
+    unit(M.head, '{ vec2 q = vec2(abs(vOP.x), vOP.y - .601 - .05 * (abs(vOP.x) / .774 - .5)); float d = min(length(q - vec2(.485, .008)), length(q - vec2(.6, .008))), bulb = 1. - smoothstep(.026, .032, d), ring = smoothstep(.03, .034, d) * (1. - smoothstep(.038, .043, d)), strip = smoothstep(-.047, -.044, q.y) * (1. - smoothstep(-.037, -.034, q.y)); float dark = min(1., nNight * 2.5); diffuseColor.rgb = mix(vec3(.05), vec3(.75), ring + strip * .6) + bulb * vec3(.18, .2, .23); totalEmissiveRadiance *= strip * mix(1.5, 3., dark) + bulb * dark * 9. + dark * .12; }');
+    unit(M.tail, '{ float a = abs(vOP.x), bar = .45 + .55 * smoothstep(.35, .6, abs(sin(vOP.y * 105.))), back = 1. - smoothstep(.505, .51, a); if (vOP.y < .6) back = 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), back); totalEmissiveRadiance = totalEmissiveRadiance * bar * (1. - back) + vec3(1., .96, .88) * back * uRev * 3.; }');
+    unit(M.turn, 'totalEmissiveRadiance += vec3(1., .36, .02) * (vOP.x > 0. ? uTurn.x : uTurn.y) * 4.;');
     const q = S.car(S.CARS.player, true); for (const k in q.g) { const m = q.mesh(k, M[k]); if (k === 'glass') m.castShadow = false; shell.add(m); }
     const wheels = [], sides = {}; for (const m of [-1, 1]) { const w = new S.Parts(); S.wheel(w, 0, 0, 0, .33, .22, m, true); sides[m] = w; }
     for (const [x, z] of [[-.77, -1.3], [.77, -1.3], [-.77, 1.3], [.77, 1.3]]) {
       const pivot = new T.Group(), spin = new T.Group(); pivot.position.set(x, .33, z); pivot.add(spin); g.add(pivot);
       const w = sides[Math.sign(x)]; for (const k in w.g) spin.add(w.mesh(k, M[k])); wheels.push({ pivot, spin, front: z < 0 });
     }
-    for (const k of ['glass', 'paint', 'rim', 'chrome', 'disc']) window.Air.flag(M[k], 'AIR_DARK'); return { g, body, wheels, tail: M.tail, head: M.head };
+    for (const k of ['glass', 'paint', 'rim', 'chrome', 'disc']) window.Air.flag(M[k], 'AIR_DARK'); return { g, body, wheels, tail: M.tail, dash: M.dash, lamps };
   }
   class Car {
     constructor() {
@@ -100,7 +105,10 @@
       this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(this.slope, this.yaw, 0, 'YXZ');
       this.body.rotation.set(this.pitch, 0, this.roll);
       for (const w of this.wheels) { w.spin.rotation.x -= this.speed * dt / .33; if (w.front) w.pivot.rotation.y = this.steer; }
-      this.tail.emissiveIntensity = this.braking ? 3 : window.Air.night ? 1.1 : .25; this.head.emissiveIntensity = window.Air.night ? 4 : .7;
+      const dark = window.Air.night > 0, L = this.lamps, s = this.steer; this.tail.emissiveIntensity = this.braking ? dark ? 8 : 3 : dark ? 2.2 : .1; this.dash.emissiveIntensity = dark ? 1.2 : .3; L.uRev.value = this.speed < -.3 ? 1 : 0;
+      // the indicator comes on when the wheel is held over at town speed, and goes off again once it is straight
+      if (Math.abs(this.speed) > .5 && Math.abs(this.speed) < 13 && Math.abs(s) > .16) { this.held = (this.held || 0) + dt; if (this.held > .25) this.sign = Math.sign(s); } else { this.held = 0; if (Math.abs(s) < .05) this.sign = 0; }
+      this.blink = this.sign ? (this.blink || 0) + dt : 0; const f = this.sign && this.blink * 1.4 % 1 < .5 ? 1 : 0; L.uTurn.value.set(this.sign > 0 ? f : 0, this.sign < 0 ? f : 0);
     }
   }
   window.Car = Car;
