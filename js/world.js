@@ -330,12 +330,17 @@
   // What is under a point for a car at height y: { y, road, deck }
   const SURF = { y: 0, road: null, deck: false };
   W.surface = function (x, z, y) {
-    SURF.y = 0; SURF.road = null; SURF.deck = false; let best = -1;
+    // A flyover is a row of short pieces. Pieces the point lies beside count, each by how far inside it the point is, so the height glides from one to the next; the rounded end of a piece only counts in the gap outside a bend.
+    SURF.y = 0; SURF.road = null; SURF.deck = false; let best = -1, top = -1, sum = 0, all = 0, most = 0, road = null, end = -1, endRoad = null;
     for (const s of roadGrid.at(x, z)) {
       const n = nearest(s, x, z); if (n.d > s.hw) continue;
-      if (s.r.bridge) { const h = s.ah + (s.bh - s.ah) * n.t; if (h <= y + .9 && h >= SURF.y) { SURF.y = h; SURF.road = s.r; SURF.deck = true; } }
+      if (s.r.bridge) { const h = s.ah + (s.bh - s.ah) * n.t; if (h > y + .9 || h < 0) continue;
+        if (n.t <= 0 || n.t >= 1) { if (end < 0 || Math.abs(h - y) < Math.abs(end - y)) { end = h; endRoad = s.r; } continue; }
+        if (h < top - .9) continue; if (h > top + .9) { top = h; sum = all = most = 0; } const w = (s.hw - n.d + .001) * (Math.min(1, Math.min(n.t, 1 - n.t) * Math.hypot(s.bx - s.ax, s.bz - s.az) / 1.5) + .001); sum += w * h; all += w; if (w > most) { most = w; road = s.r; } }
       else if (!SURF.deck) { const k = s.r.rank + (1 - n.d / s.hw) * .9; if (k > best) { best = k; SURF.road = s.r; } }
     }
+    if (all) { SURF.y = sum / all; SURF.road = road; SURF.deck = true; }
+    if (end >= 0 && (!all || (SURF.y < y - 1.2 && end > y - .9))) { SURF.y = end; SURF.road = endRoad; SURF.deck = true; }
     return SURF;
   };
   // Keeps the car between flyover parapets, and out of ramp embankments. Returns a push {x,z} or null.

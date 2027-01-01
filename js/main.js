@@ -105,9 +105,25 @@
     bg.drawImage(W.map, 0, 0); const s = W.mapScale; bg.textAlign = 'center'; bg.lineJoin = 'round';
     bg.font = '600 44px "Segoe UI", system-ui, sans-serif';
     for (const [n, x, z] of [['HITEC City', -65, -550], ['Madhapur', 800, 561], ['Kondapur', -1160, -1410], ['Ayyappa Society', 672, -386], ['Kavuri Hills', 1100, 825], ['Durgam Cheruvu', 640, 1250], ['Jubilee Hills', 2560, 1900], ['Jubilee Hills Check Post', 3240, 2060]]) { const X = (x - W.bounds.x0) * s, Y = (z - W.bounds.z0) * s; bg.strokeStyle = 'rgba(255,255,255,.9)'; bg.lineWidth = 10; bg.strokeText(n, X, Y); bg.fillStyle = '#2b2a26'; bg.fillText(n, X, Y); }
+    for (const m of marks()) { const X = (m.x - W.bounds.x0) * s, Y = (m.z - W.bounds.z0) * s; bg.beginPath(); bg.arc(X, Y, 20, 0, 7); bg.fillStyle = COLOUR[m.kind]; bg.fill(); bg.lineWidth = 6; bg.strokeStyle = '#fff'; bg.stroke(); }
     arrow(bg, (car.x - W.bounds.x0) * s, (car.z - W.bounds.z0) * s, 36);
   }
-  big.addEventListener('click', e => { const r = big.getBoundingClientRect(); car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; window.UI.play(); });
+  // What is worth finding: shown on the map and at the top of the list of places
+  const COLOUR = { park: '#128a4a', super: '#e8541e', pub: '#a03fc0', view: '#1f6fd0' }; let all = null;
+  function marks() {
+    if (all) return all; all = []; const lake = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lake Park'); if (lake) all.push({ kind: 'park', name: 'Lake park', x: lake.spot.x, z: lake.spot.z, go: () => goTo(lake) });
+    for (const p of window.Traffic.parkedSupers || []) { const fx = Math.sin(p.r), fz = Math.cos(p.r); all.push({ kind: 'super', name: 'Parked supercars', x: p.x, z: p.z, go: () => { car.place(p.x - fx * 11 - fz * 3.4, p.z - fz * 11 + fx * 3.4, fx, fz); snap = true; } }); } // behind it, in the lane beside
+    for (const p of W.pubs || []) all.push({ kind: 'pub', name: 'Pubs and cafes', x: p.x, z: p.z, go: () => { car.toRoad(p.x, p.z, 1); snap = true; } });
+    const b = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Cable Bridge'); if (b) all.push({ kind: 'view', name: 'Cable bridge', x: b.spot.x, z: b.spot.z, go: () => goTo(b) }); return all;
+  }
+  const turns = {}; function visit(kind) { const l = marks().filter(m => m.kind === kind); if (l.length) l[turns[kind] = ((turns[kind] === undefined ? -1 : turns[kind]) + 1) % l.length].go(); } // the next one each time
+  function paintLand() { // hills, forest and the promenade on the map
+    const g = W.map.getContext('2d'), s = W.mapScale, B = W.bounds, q = 12, w = Math.ceil((B.x1 - B.x0) / q), h = Math.ceil((B.z1 - B.z0) / q), c = document.createElement('canvas'); c.width = w; c.height = h; const k = c.getContext('2d'), im = k.createImageData(w, h), H = window.Hills.h;
+    for (let j = 0, o = 0; j < h; j++) for (let i = 0; i < w; i++, o += 4) { const x = B.x0 + (i + .5) * q, z = B.z0 + (j + .5) * q, e = ((H(x - q, z) - H(x + q, z)) + (H(x, z - q) - H(x, z + q))) / q, v = Math.max(-1, Math.min(1, -e * 2.6)); im.data[o] = v < 0 ? 40 : 255; im.data[o + 1] = v < 0 ? 34 : 250; im.data[o + 2] = v < 0 ? 20 : 225; im.data[o + 3] = Math.abs(v) * (v < 0 ? 125 : 150); }
+    k.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(52,120,48,.3)'; const F = W.forest || []; for (let i = 0; i < F.length; i += 2) { g.beginPath(); g.arc((F[i] - B.x0) * s, (F[i + 1] - B.z0) * s, 3.2, 0, 7); g.fill(); }
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w * q * s, h * q * s); const lake = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lake Park'); g.strokeStyle = '#d98a2b'; g.lineWidth = 3; g.lineJoin = 'round'; for (const p of lake && lake.paths || []) { g.beginPath(); p.forEach((a, i) => g[i ? 'lineTo' : 'moveTo'](((Array.isArray(a) ? a[0] : a.x) - B.x0) * s, ((Array.isArray(a) ? a[1] : a.z) - B.z0) * s)); g.stroke(); } g.restore();
+  }
+  big.addEventListener('click', e => { const r = big.getBoundingClientRect(); { const x = (e.clientX - r.left) / r.width * big.width, y = (e.clientY - r.top) / r.height * big.height, s = W.mapScale, near = Math.max(34, 20 / r.width * big.width); let b = null, bd = near; for (const m of marks()) { const d = Math.hypot((m.x - W.bounds.x0) * s - x, (m.z - W.bounds.z0) * s - y); if (d < bd) { bd = d; b = m; } } if (b) { b.go(); window.UI.play(); return; } } car.toRoad((e.clientX - r.left) / r.width * big.width / W.mapScale + W.bounds.x0, (e.clientY - r.top) / r.height * big.height / W.mapScale + W.bounds.z0, 1); snap = true; window.UI.play(); });
   // Debug view: which buildings rest on real data
   let skin = null;
   function toggleMatch() {
@@ -154,9 +170,9 @@
     yield* W.build(); yield ['Switching on the lights', .612]; scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh, window.Lake.group);
     window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene); W.release(W.group);
     $('mapbox').append(W.map);
-    big.width = W.map.width; big.height = W.map.height;
-    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5); window.Platform.guard(renderer.domElement); { const b = window.Platform.back(); if (b) car.toRoad(b.x, b.z, 5); }
-    window.Game = { drawMap: drawBig, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, get limit() { return limit; }, set limit(v) { limit = v; }, get sharpness() { return ratio / full; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
+    paintLand(); big.width = W.map.width; big.height = W.map.height;
+    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5); { const l = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lake Park'); if (l && !window.MANUAL_LOOP) { goTo(l); spin = -3; } } // the first picture is the lake, seen over the car window.Platform.guard(renderer.domElement); { const b = window.Platform.back(); if (b) car.toRoad(b.x, b.z, 5); }
+    window.Game = { drawMap: drawBig, marks, visit, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, get limit() { return limit; }, set limit(v) { limit = v; }, get sharpness() { return ratio / full; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
     W.everything(); W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init();
     yield ['Preparing the picture', .665]; const ready = window.Effects.warm(camera); yield ['Preparing the picture', .905, ready]; yield ['Preparing the picture', 1]; draw(0); // the first picture is the slowest: it is drawn behind the loading screen
   }
