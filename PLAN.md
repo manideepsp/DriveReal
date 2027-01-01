@@ -369,10 +369,11 @@ The full prompt is in `prompts/11-lake-hills-and-road-45.md`.
 - [x] 9.6. Nine pubs with mapped names (`js/landmarks/pubs.js`). Terraces and lights are a likeness. The Hoppery and Zero 40 are left out: the map has no building at their spots
 - [x] 9.7. Three supercar shapes without makes, rare in traffic, seven parked
 - [x] 9.8. `js/platform.js`: saving, pausing, vibration, full screen, links and recovery after lost graphics, all replaceable by an app
-- [ ] 9.9. More landmark buildings, first the glass dome by the western approach
-- [ ] 9.10. Approach roads of the cable bridge compared with photos
-- [ ] 9.11. A supercar to drive
-- [ ] 9.12. List of files, licences and real names for the app stores
+- [x] 9.9. iLabs campus by the western approach: the egg-shaped glass Oval Office, iLabs Centre and the low building with dark roof panels, from two aerial photos; forest on the hills round the lake (8,175 trees)
+- [ ] 9.9b. Further landmark buildings along Road No. 45 and Road No. 36
+- [x] 9.10. Approach roads of the cable bridge compared with the two aerial photos: the curve past iLabs, the touch-down east of the bridge and the long flyover to Road No. 45 agree. Murals on the retaining wall are not modelled
+- [x] 9.11. Three supercars to drive (Settings, Car): 0 to 100 km/h in 3.2 to 3.5 s, top speed 173 to 182 km/h; the city car 6.3 s and 138 km/h. Test: `tools/tests/cars.js`
+- [x] 9.12. List of files, licences and real names for the app stores: `CREDITS.md`. Which real names to keep is the owner's decision
 
 Speed on the GTX 1650, milliseconds a picture, before and after 9.2 to 9.8: road dry 11.1 and 11.1, road in rain 14.3 to 15.9 and 13.3, bridge dry 9.1 and 10.9, bridge in rain 10.5 to 11.7 and 12.2. The ground is drawn from the top layer down and in tiles, so what a road covers is not shaded. Not timed yet: night, the Intel chip, a real phone. Memory while loading peaked at about 3.1 GB on the laptop (2.8 GB before the hills); now about 2.6 GB. Imitating a phone: 2.6 GB before, 1.9 to 2.5 GB now. What was done: corners shared between triangles (5.3 to 2.7 million), one channel for the sheet of names and two for the wall reliefs, no second copy of pictures and shapes once the graphics card has them, and plain growing memory instead of lists while building. Still too much for small phones: more of 8.3. A pause of a third of a second at HITEC City station is gone, because materials of far things are now prepared while loading, which takes about 3 s longer.
 

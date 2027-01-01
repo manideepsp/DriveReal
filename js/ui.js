@@ -34,6 +34,7 @@
   // ---------------------------------------------------------------- settings
   const FULL = canFull && !window.MOBILE;
   const SET = [
+    { id: 'car', name: 'Car', of: [['player', 'City car'], ['wedge', 'Supercar'], ['tourer', 'Grand tourer'], ['track', 'Track car']], get: () => Game.car.kind, set: v => Game.car.choose(v) },
     { id: 'time', name: 'Time of day', of: [['day', 'Day'], ['evening', 'Evening'], ['night', 'Night']], get: () => Air.time, set: v => Air.setTime(v) },
     { id: 'rain', name: 'Weather', of: [[0, 'Clear'], [1, 'Rain']], get: () => Air.wet, set: v => Air.setWet(v) },
     { id: 'lens', name: 'Raindrops on the camera', of: [[0, 'Off'], [1, 'On']], get: () => Rain.lens, set: v => { Rain.lens = v; } },

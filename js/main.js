@@ -80,7 +80,7 @@
     if (window.UI.title) { // behind the menu: slowly round the car, which stands to the right of the buttons
       spin += dt * .07; const a = car.yaw + 2.5 + spin, bx = Math.sin(a), bz = Math.cos(a), d = clearDistance(car.x, car.z, bx, bz, 7.2, car.y + 2); camera.position.set(car.x + bx * d, car.y + 1.75, car.z + bz * d); look.set(car.x - bz * d * .28, car.y + 1, car.z + bx * d * .28);
     } else if (view === 1) { // bonnet
-      const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); camera.position.set(car.x + fx * .35, car.y + 1.32, car.z + fz * .35);
+      const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw); const [ef, eh] = car.spec.eye; camera.position.set(car.x + fx * ef, car.y + eh, car.z + fz * ef);
       look.set(car.x + fx * 20, car.y + 1.1 + Math.sin(car.slope) * 20, car.z + fz * 20);
     } else if (view === 2) { camera.position.set(car.x, car.y + 85, car.z + 30); look.set(car.x, car.y, car.z); }
     else {
