@@ -381,7 +381,7 @@ The full prompt is in `prompts/11-lake-hills-and-road-45.md`.
 - [x] 10.1. Roads level from side to side on slopes; cars stay stiff on hills
 - [x] 10.2. Durgam Cheruvu Lakefront park: gate, square, parking, gardens, play area, gym, statues, fountain show, footpath
 - [x] 10.3. Cable bridge approaches after street photos
-- [ ] 10.4. Prost, Broadway, NCC House, Mouri Tech and two more fronts after street photos; barriers on the Road 45 flyover
+- [x] 10.4. Prost, Broadway, NCC House, Mouri Tech and two more fronts after street photos; barriers on the Road 45 flyover
 - [ ] 10.5. AKAN, Inorbit tower and Road 36 pubs: place or photo still missing
 - [x] 9.12. List of files, licences and real names for the app stores: `CREDITS.md`. Which real names to keep is the owner's decision
 

@@ -53,7 +53,7 @@
     for (const s of SET) if (!s.forget && s.of.some(o => o[0] === saved[s.id]) && saved[s.id] !== s.get()) s.set(saved[s.id]);
     const add = (id, name, go) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { go(); X.play(); }; $(id).append(b); };
     for (const [k, n] of [['park', 'Durgam Cheruvu parks (next one each time)'], ['super', 'Parked supercars (next one each time)'], ['pub', 'Pubs and cafes (next one each time)'], ['view', 'Cable bridge']]) add('best', n, () => Game.visit(k));
-    for (const l of [...window.Landmarks].sort((a, b) => a.name.localeCompare(b.name))) add(l.metro ? 'stations' : 'sights', l.name, () => Game.goTo(l));
+    for (const l of window.Landmarks.filter(l => !l.hidden).sort((a, b) => a.name.localeCompare(b.name))) add(l.metro ? 'stations' : 'sights', l.name, () => Game.goTo(l));
     $('install').hidden = !(Device.ios && Device.phone && !Device.installed);
     if (window.MOBILE && !Device.phone) $('rotate').querySelector('h2').textContent = 'Turn your tablet sideways';
   };
