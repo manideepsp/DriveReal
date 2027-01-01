@@ -74,7 +74,7 @@
   }
   let flatY = 0; const every = window.LITE ? 6 : 3; // flatY: height of the camera on the flat map
   function moveCamera(dt) { place(dt); // then up or down with the land: the heights are counted from the ground under the camera, taken anew whenever the wide shadow map is
-    const p = camera.position, X = window.Hills, h = X.h(p.x, p.z, car.y); flatY = p.y; if (stale || (Air.tick + 1) % every === 0 || Math.abs(h - X.base) > 1) { X.stand(h); stale = true; } p.y += h - X.base; look.y += X.up(look.x, look.z, look.y > car.y + 8 ? 0 : car.y); camera.lookAt(look); if (car.hit > .05 && view !== 2) p.y += Math.sin(performance.now() * .06) * car.hit * .06; }
+    const p = camera.position, X = window.Hills, h = X.h(p.x, p.z, car.y); flatY = p.y; if (stale || (Air.tick + 1) % every === 0 || Math.abs(h - X.base) > 1) { X.stand(h); stale = true; } p.y += h - X.base; look.y += X.up(look.x, look.z, look.y > car.y + 8 ? 0 : car.y); camera.lookAt(look); if (car.hit > .05 && view !== 2) p.y += Math.sin(performance.now() * .06) * car.hit * .11; }
   function place(dt) {
     const v = car.speed, k = snap ? 1 : 1 - Math.exp(-5 * dt);
     if (window.UI.title) { // behind the menu: slowly round the car, which stands to the right of the buttons
@@ -136,7 +136,7 @@
   }
   let shown = -1, hudT = 0, fpsN = 0, fpsT = 0;
   function hud(dt) {
-    const v = Math.round(Math.abs(car.speed) * 3.6); if (v !== shown) { shown = v; setText('kmh', String(v)); $('arc').setAttribute('stroke-dasharray', Math.min(270, v * 1.5) + ' 360'); } drawMini();
+    const v = Math.round(Math.abs(car.speed) * 3.6); if (v !== shown) { shown = v; setText('kmh', String(v)); $('arc').setAttribute('stroke-dasharray', Math.min(270, v * 270 / Math.max(180, window.Car.stats(car.kind).top + 10)) + ' 360'); } drawMini();
     if ((hudT -= dt) > 0) return; hudT = .15;
     setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');

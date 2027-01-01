@@ -35,11 +35,14 @@
     if (shared) return shared; const m = shared = window.Air.flag(new T.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 1 }), 'AIR_DARK');
     m.onBeforeCompile = s => {
       s.vertexShader = 'attribute float lit; varying float vLit; varying vec3 vPB, vLP;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vPB = vec3(uv, position.y); vLP = position; vLit = lit;\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz, step( 0.99, min( color.r, min( color.g, color.b ) ) ) );\n#endif'); // white parts take the paint colour
+      s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (lit > 31.) { vec4 dn = mod(floor((lit + .5) / vec4(32., 64., 128., 256.)), 2.); vec3 q = position; float ru = .75 + .5 * sin(q.x * 9. + q.y * 7.) * sin(q.y * 13. + q.z * 5.), low = smoothstep(1.35, .8, q.y); transformed.z += (dn.y * smoothstep(-1.1, -2., q.z) - dn.x * smoothstep(1.1, 2., q.z)) * .3 * ru * low; transformed.x += (dn.w * smoothstep(-.45, -.85, q.x) - dn.z * smoothstep(.45, .85, q.x)) * .2 * ru * low * smoothstep(1.7, .5, abs(q.z)); }`);
       s.fragmentShader = 'varying float vLit; varying vec3 vPB, vLP;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float dust = (1. - smoothstep(.12, .75, vPB.z)) * .3; float roughnessFactor = mix(vPB.x, .9, dust * .8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .25, .19), dust);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vPB.y, 0.) * (1. - dust);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (vPB.y < -.5) { // lamps. vLit is a sum: 1 lights on, 2 brake, 4 left indicator, 8 right, 16 headlamp on by day too. Parked vehicles have none
         float k = floor(.5 - vPB.y), L = floor(vLit + .5), dark = min(1., nNight * 2.5), on = mod(L, 2.) * dark, rib = .72 + .28 * sin(vLP.x * 110.);
-        if (k < 1.5) { diffuseColor.rgb *= .3 + .3 * rib; totalEmissiveRadiance += vec3(1., .94, .82) * rib * max(on * 5., step(16., L) * .9); }
-        else if (k < 2.5) totalEmissiveRadiance += vec3(1., .012, .0) * rib * (on * .55 + mod(floor(L / 2.), 2.) * mix(1.6, 3.4, dark));
+        if (k < 1.5) { diffuseColor.rgb *= .3 + .3 * rib; totalEmissiveRadiance += vec3(1., .94, .82) * rib * max(on * 5., mod(floor(L / 16.), 2.) * .9); }
+        else if (k < 2.5) totalEmissiveRadiance += vec3(1., .012, .0) * rib * ((abs(vLP.x) < .2 && vLP.y > 1. ? 0. : on * .55) + mod(floor(L / 2.), 2.) * mix(2.3, 3., dark));
+        // 32, 64, 128, 256: dented in front, behind, on the left, on the right
         else totalEmissiveRadiance += vec3(1., .36, .02) * (vLP.x > 0. ? mod(floor(L / 4.), 2.) : mod(floor(L / 8.), 2.)) * 3.2;
       }`);
     }; return m;
@@ -81,6 +84,7 @@
     const col = [['g', 0, 0], ['g', .3, .008], ['g', .6, .035], ['p', .86, .09], ['t', .935, .14], ['g', .955, .2], ['g', .985, .33], ['b', 1, (c.zf - c.b - .045) / len], ['g', 1, (c.zf - c.b + .045) / len], ['g', .99, .76], ['t', .965, .87], ['p', .945, .9], ['g', .84, .965], ['g', .56, .988], ['g', .28, .998], ['g', 0, 1]], n = col.length - 1, ROW = [0, .05, .2, .4, .6, .78, .9, 1];
     for (const m of [-1, 1]) q.sheet(n, ROW.length - 1, (i, j) => { const [, x, z] = col[i], t = ROW[j], zb = c.zf - z * len, y0 = top(clamp(zb, -H, H)) - .035 + .02 * (1 - x), yt = c.h - .035, o = Math.sin(t * Math.PI) * .022, X0 = x * Wg, X1 = x * Wr; return [m * (mix(X0, X1, t) + o * x), mix(y0, yt, t), mix(zb, c.tf - z * tl, t) + (z < .15 ? o * .8 : z > .88 ? -o * .8 : 0)]; }, (i, j) => { const k = col[i][0]; return j === ROW.length - 2 ? 'paint' : j === 0 ? 'black' : k === 'p' ? 'paint' : k === 't' || k === 'b' ? 'black' : 'glass'; }, [0, 1, (c.zf + c.zr) / 2]);
     for (const m of [-1, 1]) q.sheet(n, 5, (i, j) => { const [, x, z] = col[i], t = [0, .06, .16, .35, .65, 1][j], zz = c.tf - z * tl, zm = (c.tf + c.tr) / 2; return [m * x * Wr * (1 - t), c.h - .035 + .05 * Math.sqrt(1 - (1 - t) ** 3.2) , mix(zz, zm, t)]; }, () => 'paint', [0, .5, (c.tf + c.tr) / 2]);
+    q.box('black', 0, c.h - .05, c.tr - .045, .42, .05, .05); q.box('tail', 0, c.h - .05, c.tr - .072, .36, .026, .03); // the third brake light, above the rear window
     // arch linings, sills, door gaps, handles, mirrors
     const sideX = (y, z) => { const t = top(z) - .06, f = clamp((y - s.sill) / (t - s.sill), 0, 1); let i = 0; while (i < 7 && HALF[i + 1][1] < f) i++; const a = HALF[i], b = HALF[i + 1]; return lift(W0 * wide(z) * mix(a[0], b[0], (f - a[1]) / (b[1] - a[1] || 1)), y, z); };
     for (const m of [-1, 1]) {

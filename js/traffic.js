@@ -243,7 +243,7 @@
     if (hard) { v.kt -= dt; v.v = Math.max(0, v.v - 7 * dt); }
     // speed for bends and for the turn to come
     let lim = vmax; if (!v.on) { for (const q of [0, 5, 12, 20]) { const s = v.s + q; if (s > e.len) break; lim = Math.min(lim, Math.sqrt(e.vm[Math.min(e.n - 1, Math.round(s / e.ds))] ** 2 * k.v * k.v + 4 * q)); } if (v.path) lim = Math.min(lim, Math.sqrt(v.pv * v.pv + 4 * Math.max(0, e.len - v.s - k.hl))); } else lim = Math.min(vmax, v.pv);
-    if (v.kx || v.kz) lim = Math.min(lim, 2);
+    if (v.kx || v.kz || Math.abs(v.kr) > .25) lim = Math.min(lim, 2); if (v.down > 0) v.down -= dt; if (v.tip) { const to = v.down > 0 ? 1.36 : 0; v.over = (v.over || 0) + clamp(to - (v.over || 0), -1.2 * dt, 4.5 * dt); if (!to && v.over < .01) v.tip = v.over = 0; }
     const pad = v.stuck > 6 ? .06 : .16 + Math.min(.2, v.v * .025), md = Math.abs(v.x - me.x) + Math.abs(v.z - me.z);
     if (!v.on && e.vm[Math.min(e.n - 1, Math.round((v.s + reach * .5) / e.ds))] > e.v * .8 && e.len - v.s > reach + k.hl) { const w = Math.abs((v.shift === null ? v.o : v.shift) - v.o) + k.r + 3; for (let i = C.length - 1; i >= 0; i--) { const j = C[i], si = Math.abs((j.x - v.x) * az - (j.z - v.z) * ax); if (si > w + j.k.r + j.f * .12) { C[i] = C[C.length - 1]; C.pop(); } } }
     if (md < 35 || v.hj === undefined || (tickN + v.id) % (md > 130 ? 4 : 2) === 0) { const h = scan(v, v.shift === null ? v.o : v.shift, reach, pad); v.hg = h.gap; v.hv = h.v; v.hj = h.j; } else v.hg = Math.max(0, v.hg - (v.v - v.hv) * dt); // far ones look less often
@@ -290,8 +290,8 @@
   }
   function advance(v, dt, all) {
     const e = v.e, s = v.s, o = v.o, on = v.on, dr = v.drift, k = v.k, old = [v.x, v.y, v.z, v.hx, v.hz], kx = v.kx, kz = v.kz, kr = v.kr, { mv, path, ob, oa, held, gone, grant, pv, mv0 } = v; let step = v.v * dt;
-    if (v.kvx || v.kvz || v.kvr) { v.kx += v.kvx * dt; v.kz += v.kvz * dt; v.kr += v.kvr * dt; const q = Math.hypot(v.kvx, v.kvz), f = Math.max(0, q - 7.5 * dt) / (q || 1); v.kvx *= f; v.kvz *= f; v.kvr *= Math.exp(-4 * dt); if (q < .05) v.kvx = v.kvz = v.kvr = 0; } // sliding after a bump
-    else if (v.kt <= 0 && (v.kx || v.kz || v.kr)) { const q = Math.hypot(v.kx, v.kz), f = Math.max(0, q - 1.1 * dt) / (q || 1); v.kx *= f; v.kz *= f; v.kr -= clamp(v.kr, -.7 * dt, .7 * dt); if (q < .01) v.kx = v.kz = 0; } // and back into line
+    if (v.kvx || v.kvz || v.kvr) { v.kx += v.kvx * dt; v.kz += v.kvz * dt; v.kr += v.kvr * dt; const q = Math.hypot(v.kvx, v.kvz), f = Math.max(0, q - 7.5 * dt) / (q || 1); v.kvx *= f; v.kvz *= f; v.kvr *= Math.exp(-2 * dt); if (q < .05) v.kvx = v.kvz = v.kvr = 0; } // sliding after a bump
+    else if (v.kt <= 0 && (v.kx || v.kz || v.kr)) { const q = Math.hypot(v.kx, v.kz), f = Math.max(0, q - 1.1 * dt) / (q || 1); v.kx *= f; v.kz *= f; v.kr -= clamp(v.kr, -1.1 * dt, 1.1 * dt); if (q < .01) v.kx = v.kz = 0; } // and back into line
     if (!v.on && (v.kx || v.kz)) { // a knocked vehicle carries on from where it ended up
       onEdge(e, v.s, v.o, P); const al = clamp(v.kx * P.tx + v.kz * P.tz, -v.s, Math.max(0, e.len - k.hl - v.s)), q = room(e, v.s + al, 0, k.r), si = clamp(v.o + v.kx * P.tz - v.kz * P.tx, Math.min(q[0], v.o), Math.max(q[1], v.o)) - v.o; v.s += al; v.o += si; v.kx -= P.tx * al + P.tz * si; v.kz -= P.tz * al - P.tx * si; if (Math.hypot(v.kx, v.kz) < .02) v.kx = v.kz = 0; if (v.kt > 0 || Math.abs(si) > .02) v.shift = v.o;
     }
@@ -320,18 +320,20 @@
 
   // ------------------------------------------------------------------ the player's car against traffic
   X.collide = function (c) {
-    car = c; if (!list.length) return; const M = 1250, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+    car = c; if (!list.length) return; const M = c.spec.mass, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
     for (const v of list) {
-      const k = v.k, D = k.hl + 3.2; if (Math.abs(v.x - c.x) > D || Math.abs(v.z - c.z) > D || Math.abs(v.y - c.y) > 2) continue; let p = 0, nx = 0, nz = 0, off = 0, vo = 0;
-      for (const o of [1.25, 0, -1.25]) for (let i = 0; i < v.cx.length; i++) { const dx = c.x + fx * o - v.cx[i], dz = c.z + fz * o - v.cz[i], d = Math.hypot(dx, dz) || .001, q = .88 + k.r - d; if (q > p) { p = q; nx = dx / d; nz = dz / d; off = o; vo = k.at[i]; } }
+      const k = v.k, D = k.hl + 3.2; if (Math.abs(v.x - c.x) > D || Math.abs(v.z - c.z) > D || Math.abs(v.y - c.y) > 2) continue; let p = 0, nx = 0, nz = 0, vi = 0;
+      for (const o of [1.25, 0, -1.25]) for (let i = 0; i < v.cx.length; i++) { const dx = c.x + fx * o - v.cx[i], dz = c.z + fz * o - v.cz[i], d = Math.hypot(dx, dz) || .001, q = .88 + k.r - d; if (q > p) { p = q; nx = dx / d; nz = dz / d; vi = i; } }
       if (p <= 0) continue; const m = k.m, vx = v.v * v.hx + v.kvx, vz = v.v * v.hz + v.kvz, vn = (c.vx - vx) * nx + (c.vz - vz) * nz;
-      let share = m / (m + M); const ox = v.kx, oz = v.kz, was = list.map(j => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 ? overlap(v, j) : 0); v.kx -= nx * p * (1 - share); v.kz -= nz * p * (1 - share); pose(v);
-      if (v.cx.some((x, i) => blocked(x, v.cz[i], v.y, k.r)) || list.some((j, i) => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 && overlap(v, j) > Math.max(was[i], .03) + 1e-4)) { v.kx = ox; v.kz = oz; pose(v); share = 1; } // nowhere to go, so it acts like a wall
+      let share = m / (m + M), stuck = false; const ox = v.kx, oz = v.kz, was = list.map(j => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 ? overlap(v, j) : 0); v.kx -= nx * p * (1 - share); v.kz -= nz * p * (1 - share); pose(v);
+      if (v.cx.some((x, i) => blocked(x, v.cz[i], v.y, k.r)) || list.some((j, i) => j !== v && Math.abs(j.x - v.x) < 14 && Math.abs(j.z - v.z) < 14 && overlap(v, j) > Math.max(was[i], .03) + 1e-4)) { v.kx = ox; v.kz = oz; pose(v); share = 1; stuck = true; } // nowhere to go, so it acts like a wall
       c.x += nx * p * share; c.z += nz * p * share;
       if (vn < -.05) {
-        const J = -1.22 * vn * m * M / (m + M), hit = Math.min(1, -vn / 11 * (.35 + .65 * share)); c.vx += J / M * nx; c.vz += J / M * nz; const lim = 9 / Math.max(9, J / m); v.kvx -= J / m * nx * lim; v.kvz -= J / m * nz * lim; v.v *= .35; v.kt = Math.max(v.kt, 1.2 + hit * 2.5);
-        v.kvr += clamp((nx * v.hz - nz * v.hx) * vo * -vn * .12 / Math.max(1, k.L / 4), -1.6, 1.6); v.lean = clamp(v.lean + (nx * v.hz - nz * v.hx) * -vn * (k.c ? .008 : .045), -.42, .42);
-        if (-vn > 1) { c.hit = Math.max(c.hit, hit); X.stats.hits++; } c.yaw += clamp((nx * fz - nz * fx) * off * Math.min(-vn, 6) * .005 * share, -.03, .03);
+        const X0 = v.cx[vi] + nx * k.r, Z0 = v.cz[vi] + nz * k.r, B = { m: stuck ? 1e9 : m, I: stuck ? 1e12 : m * (k.L * k.L + k.w * k.w) / 12, vx, vz, w: v.kvr, rx: X0 - v.x, rz: Z0 - v.z }, dv = c.strike(nx, nz, X0 - c.x, Z0 - c.z, B, .35); if (!dv) continue;
+        const gx = B.vx - vx, gz = B.vz - vz, got = Math.hypot(gx, gz), lim = Math.min(1, 15 / (got || 1)), hard = Math.min(1, got / 8); v.kvx += gx * lim; v.kvz += gz * lim; v.kvr = clamp(B.w, -3.6, 3.6); v.v *= 1 - .65 * Math.min(1, dv + got); v.kt = Math.max(v.kt, 1.2 + hard * 6); const side = nx * v.hz - nz * v.hx; v.lean = clamp(v.lean + side * got * (k.c ? .012 : .05), -.42, .42);
+        if (k.c === 0 && got > 2.6) { v.tip = v.tip || (side || 1) > 0 ? 1 : -1; v.down = 9 + got * .5; v.kt = Math.max(v.kt, v.down); } // a motorbike goes over; its rider picks it up later
+        if (k.c < 3 && k.c && dv * M / m > 2.5) { const f = (B.rx * v.hx + B.rz * v.hz) / k.hl, l = (B.rx * v.hz - B.rz * v.hx) / k.r; v.dent = (v.dent || 0) | (Math.abs(f) > Math.abs(l) * .92 ? f > 0 ? 32 : 64 : l > 0 ? 128 : 256); }
+        if (-vn > 1) X.stats.hits++;
       }
     }
   };
@@ -386,7 +388,7 @@
     for (const k of ['hatch', 'sedan', 'suv', ...SUPER]) { const s = S.CARS[k], q = S.car(s, false); for (const m of [-1, 1]) for (const z of s.wheels) S.wheel(q, m * (s.w / 2 - .12), s.r, z, s.r, .2, m, false); put(k, q); }    for (const k in KIND) mesh[k] = inst(g[k], KIND[k].rare ? 8 : KIND[k].c === 0 ? 60 : 50); parkSupers(S, COL, still);
     const F = {}, far = (k, f, c) => { const q = new S.Parts(); f(q); F[k] = F[k] || new U.Geo(); X.tris['far ' + k] = (X.tris['far ' + k] || 0) + q.into(F[k], c ? Object.assign({}, COL, c) : COL); }, farRide = (k, z, a, b, h) => far(k, q => S.farRider(q, z, 'shirt', 'trouser', !!h), { shirt: C(a), trouser: C(b), helmet: C(h || '#111111') });
     far('bikeA', q => S.farBike(q, false)); farRide('bikeA', -.24, '#6f8fae', '#2a2e38', '#22252a'); far('bikeB', q => S.farBike(q, true)); farRide('bikeB', -.2, '#b04468', '#e6dfd0', '#8b8f93'); far('bikeC', q => S.farBike(q, false)); farRide('bikeC', -.1, '#d6cfbd', '#3b4252', '#7a1d1a'); farRide('bikeC', -.52, '#4f7d62', '#292c33', null); far('auto', q => S.farAuto(q, true)); far('van', S.farVan); far('bus', S.farBus);
-    for (const k of ['hatch', 'sedan', 'suv', ...SUPER]) { const q = S.farCar(S.CARS[k]); F[k] = new U.Geo(); X.tris['far ' + k] = q.into(F[k], COL); } for (const k in KIND) mesh['far ' + k] = inst(F[k], KIND[k].rare ? 8 : KIND[k].c === 0 ? 110 : 90);
+    for (const k of ['hatch', 'sedan', 'suv', ...SUPER]) { const q = S.farCar(S.CARS[k]); { const c = S.CARS[k].cab; q.box('tail', 0, c.h - .05, c.tr - .07, .36, .05, .05); } F[k] = new U.Geo(); X.tris['far ' + k] = q.into(F[k], COL); } for (const k in KIND) mesh['far ' + k] = inst(F[k], KIND[k].rare ? 8 : KIND[k].c === 0 ? 110 : 90);
     const folk = (q, n, key) => { const o = new U.Geo(); X.tris[key] = q.into(o, COL); return inst(o, n); }; for (const w of [0, 1]) body.push(folk(S.person(!!w), 200, 'person' + w)); leg = folk(S.leg(), 400, 'leg'); for (const w of [0, 1]) body.push(folk(S.farPerson(!!w), 200, 'far person' + w)); farLeg = folk(S.farLeg(), 400, 'far leg');
   }
   // Supercars standing at the kerb near the hotel, the showroom, the lake and the pubs
@@ -413,10 +415,11 @@
     const A = window.Air, dark = A.night > 0; if (dark) { A.eye.x = eye.x; A.eye.z = eye.z; A.begin(); if (bulbs) for (const b of bulbs.at) if (b.on && Math.abs(b.x - eye.x) < 160 && Math.abs(b.z - eye.z) < 160 && (eye.x - b.x) * b.e.tx[b.e.n - 1] + (eye.z - b.z) * b.e.tz[b.e.n - 1] < 0) { tint.set(GLOW[b.k]); A.glow(b.x, b.y, b.z, tint.r * .5, tint.g * .5, tint.b * .5, 1); } } const n = {}; for (const k in mesh) n[k] = 0; const t = clamp(acc / TICK, 0, 1), m = dummy.matrix;
     for (const v of list) { // indicators before a turn or a lane change, all four after a knock
       const turn = v.mv && (v.on || v.e.len - v.s < 38) ? v.mv.turn : 0, side = v.on || v.shift === null ? 0 : v.shift - v.o, flash = (X.time * 1.4 + v.id * .37) % 1 < .5, left = flash && (v.kt > 0 || turn < -.45 || !turn && side > .8), right = flash && (v.kt > 0 || turn > .45 || !turn && side < -.8); v.left = left; v.right = right; }
+    if (dark) { const s = window.Shapes.CARS[car.kind], sn = Math.sin(car.yaw), cs = Math.cos(car.yaw), q = car.braking ? 1.2 : .4, back = s.L / 2 - .05, y = car.y + s.top[0][1] - .14; for (const m of [-.64, .64]) A.glow(car.x + sn * back + cs * m, y, car.z + cs * back - sn * m, q, .06 * q, .03 * q, car.braking ? 1.1 : .6); if (car.braking) A.glow(car.x + sn * -s.cab.tr, car.y + s.cab.h - .04, car.z + cs * -s.cab.tr, .8, .05, .02, .6); }
     nd = 0; shade(car.x, car.y, car.z, car.yaw, car.slope || 0, 1, 2.2); for (const band of [0, 1, 2]) { if (band) for (const k in mesh) if (band > 1) mesh[k].near = n[k]; else mesh[k].close = n[k]; for (const v of list) {
       const w = v.was; const away = Math.hypot(v.x - eye.x, v.z - eye.z); if (away < 40) v.full = true; else if (away > 46) v.full = false; if ((v.full ? 0 : away > 80 ? 2 : 1) !== band) continue; const kind = v.full ? v.k.k : 'far ' + v.k.k; const x = w[0] + (v.x - w[0]) * t, y = w[1] + (v.y - w[1]) * t, z = w[2] + (v.z - w[2]) * t, yaw = w[3] + (v.yaw - w[3]) * t; { const a = v.seen || (v.seen = [x, y, z, yaw, x, y, z]); a[4] = a[0]; a[5] = a[1]; a[6] = a[2]; a[0] = x; a[1] = y; a[2] = z; a[3] = yaw; } /* where it is drawn now and was drawn before, for motion blur */ if ((x - eye.x) * eye.fx + (z - eye.z) * eye.fz < -45) continue; const q = mesh[kind], i = n[kind]; if (i >= q.instanceMatrix.count) continue; n[kind]++;
       let slope = 0; if (y > .05 || v.y > .05) { const s = v.on ? onPath(v.path, v.s + 1.5, Q).y - onPath(v.path, v.s - 1.5, P).y : onEdge(v.e, v.s + 1.5, 0, Q).y - onEdge(v.e, v.s - 1.5, 0, P).y; slope = -Math.atan(clamp(s / 3, -.2, .2)); }
-      const H = window.Hills, sn = Math.sin(yaw), cs = Math.cos(yaw), flat = slope; slope -= H.tilt(x, z, y, sn, cs, v.k.hl * .6); eul.set(slope, yaw, H.tilt(x, z, y, cs, -sn, .7) + v.lean + (v.k.c ? 0 : clamp(-(v.a || 0) * v.v * .9, -.3, .3))); quat.setFromEuler(eul); dummy.position.set(x, y, z); dummy.quaternion.copy(quat); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); q.setMatrixAt(i, m); q.setColorAt(i, tint.set(v.tint)); q.lit.array[i] = (dark ? 1 : 0) + (v.brake ? 2 : 0) + (v.left ? 4 : 0) + (v.right ? 8 : 0) + (v.k.c ? 0 : 16); if (band < 2) shade(x, y, z, yaw, flat, v.k.c ? v.k.w * .56 : .3, v.k.hl * 1.06);
+      const H = window.Hills, sn = Math.sin(yaw), cs = Math.cos(yaw), flat = slope; slope -= H.tilt(x, z, y, sn, cs, v.k.hl * .6); eul.set(slope, yaw, H.tilt(x, z, y, cs, -sn, .7) + v.lean + (v.tip ? v.tip * v.over : 0) + (v.k.c ? 0 : clamp(-(v.a || 0) * v.v * .9, -.3, .3))); quat.setFromEuler(eul); dummy.position.set(x, y + (v.tip ? v.over * .12 : 0), z); dummy.quaternion.copy(quat); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); q.setMatrixAt(i, m); q.setColorAt(i, tint.set(v.tint)); q.lit.array[i] = (dark ? 1 : 0) + (v.brake ? 2 : 0) + (v.left ? 4 : 0) + (v.right ? 8 : 0) + (v.k.c ? 0 : 16) + (v.dent || 0); if (band < 2) shade(x, y, z, yaw, flat, v.k.c ? v.k.w * .56 : .3, v.k.hl * 1.06);
       if (dark) A.vehicle(x, y, z, yaw, slope, v.k.hl, LAMPS[v.k.k], v.brake, Math.hypot(x - eye.x, z - eye.z), v.left, v.right);
     } }
     if (dark) A.end(); for (const k in mesh) { const q = mesh[k]; q.count = n[k]; q.visible = n[k] > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor.needsUpdate = true; q.lit.needsUpdate = true; }

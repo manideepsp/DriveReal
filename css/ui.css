@@ -85,3 +85,5 @@ body.touch #speed { right: auto; bottom: auto; left: calc(var(--l) + clamp(76px,
 .key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; margin: 0 5px 0 12px; vertical-align: -1px; }
 .key i:first-child { margin-left: 0; }
 .key span { margin-left: 16px; }
+
+#specs { padding: 0 0 1rem; } #specs div { display: grid; grid-template-columns: 11.5rem 1fr 5.5rem; gap: .8rem; align-items: center; padding: .18rem 0; color: var(--dim); font-size: .92em; } #specs i { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; } #specs b { display: block; height: 100%; border-radius: 4px; background: var(--go); } #specs span:last-child { text-align: right; } @media (max-width: 560px) { #specs div { grid-template-columns: 8.5rem 1fr 4.6rem; gap: .5rem; } }

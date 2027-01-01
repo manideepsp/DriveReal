@@ -7,7 +7,7 @@
 <meta name="description" content="Drive through HITEC City and Madhapur, Hyderabad, built from open map data.">
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>HITEC City Drive</title>
-<link rel="stylesheet" href="css/ui.css?v=2646f1a6">
+<link rel="stylesheet" href="css/ui.css?v=e157d84f">
 </head>
 <body>
 <div id="load" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><h1>HITEC City<br>Drive</h1>
@@ -56,7 +56,7 @@
 <div id="settings" class="screen modal" hidden><div class="card"><header><h2>Settings</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body" id="setrows"></div></div></div>
 <div id="controls" class="screen modal" hidden><div class="card"><header><h2>Controls</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body">
   <h3>Touch</h3><dl class="keys"><div><dt>Steer</dt><dd>Arrows, left thumb</dd></div><div><dt>Accelerate, brake</dt><dd>Pedals, right thumb</dd></div><div><dt>Reverse</dt><dd>Hold the brake</dd></div><div><dt>Handbrake</dt><dd>Bar in the middle</dd></div></dl>
-  <h3>Keyboard</h3><dl class="keys"><div><dt>Accelerate</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div><div><dt>Brake, reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div><div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Map</dt><dd><kbd>M</kbd></dd></div><div><dt>Camera</dt><dd><kbd>C</kbd></dd></div><div><dt>Back to the road</dt><dd><kbd>R</kbd></dd></div><div><dt>Next place</dt><dd><kbd>L</kbd></dd></div><div><dt>Metro stations</dt><dd><kbd>N</kbd></dd></div><div><dt>Time of day</dt><dd><kbd>K</kbd></dd></div><div><dt>Rain</dt><dd><kbd>U</kbd></dd></div><div><dt>Traffic</dt><dd><kbd>T</kbd></dd></div><div><dt>Picture quality</dt><dd><kbd>V</kbd></dd></div><div><dt>Full screen</dt><dd><kbd>F</kbd></dd></div><div><dt>Building data</dt><dd><kbd>B</kbd></dd></div></dl></div></div></div>
+  <h3>Keyboard</h3><dl class="keys"><div><dt>Accelerate</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div><div><dt>Brake, reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div><div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Map</dt><dd><kbd>M</kbd></dd></div><div><dt>Camera</dt><dd><kbd>C</kbd></dd></div><div><dt>Back to the road, car repaired</dt><dd><kbd>R</kbd></dd></div><div><dt>Next place</dt><dd><kbd>L</kbd></dd></div><div><dt>Metro stations</dt><dd><kbd>N</kbd></dd></div><div><dt>Time of day</dt><dd><kbd>K</kbd></dd></div><div><dt>Rain</dt><dd><kbd>U</kbd></dd></div><div><dt>Traffic</dt><dd><kbd>T</kbd></dd></div><div><dt>Picture quality</dt><dd><kbd>V</kbd></dd></div><div><dt>Full screen</dt><dd><kbd>F</kbd></dd></div><div><dt>Building data</dt><dd><kbd>B</kbd></dd></div></dl></div></div></div>
 <div id="map" class="screen modal" hidden><div class="card" id="mapcard"><header><h2>Map</h2><button class="round" data-do="back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><canvas id="big"></canvas><p class="key"><i style="background:#128a4a"></i>Lake park <i style="background:#e8541e"></i>Parked supercars <i style="background:#a03fc0"></i>Pubs and cafes <i style="background:#1f6fd0"></i>Cable bridge <span>Choose a marker or any other spot to go there.</span></p></div></div>
 <div id="rotate"><svg viewBox="0 0 24 24"><rect class="ph" x="7" y="2.5" width="10" height="19" rx="2"/></svg><h2>Turn your phone sideways</h2><p>The game is played in landscape. If the picture does not turn, switch off the rotation lock.</p><button id="turn" data-do="turn" hidden>Turn it for me</button></div>
 <script src="js/device.js?v=6e338fa3"></script>
@@ -65,7 +65,7 @@
 <script src="data/ground.js?v=7ccd1955"></script>
 <script src="js/hills.js?v=8bd4933a"></script>
 <script src="js/air.js?v=971ce88c"></script>
-<script src="js/shapes.js?v=b78a6640"></script>
+<script src="js/shapes.js?v=08f667c2"></script>
 <script src="data/map.js?v=a8dc2014"></script>
 <script src="data/heights.js?v=4e812363"></script>
 <script src="data/places.js?v=f2847721"></script>
@@ -97,13 +97,13 @@
 <script src="js/landmarks/bridge-approach.js?v=d4617341"></script>
 <script src="js/landmarks/pubs.js?v=237d0cf4"></script>
 <script src="js/landmarks/real-buildings.js?v=09e49e6a"></script>
-<script src="js/particles.js?v=7b29042f"></script>
+<script src="js/particles.js?v=8e8b10c0"></script>
 <script src="js/rain.js?v=6c172036"></script>
 <script src="js/effects.js?v=8d89b8b7"></script>
-<script src="js/traffic.js?v=db67febf"></script>
-<script src="js/car.js?v=3baa7f24"></script>
-<script src="js/main.js?v=ce4001d4"></script>
+<script src="js/traffic.js?v=951df05f"></script>
+<script src="js/car.js?v=b170a3e0"></script>
+<script src="js/main.js?v=900d8034"></script>
 <script src="js/touch.js?v=8b527701"></script>
-<script src="js/ui.js?v=752bb68d"></script>
+<script src="js/ui.js?v=084509e1"></script>
 </body>
 </html>
