@@ -393,7 +393,7 @@ The full prompt is in `prompts/11-lake-hills-and-road-45.md`.
 - [x] 11.4. Eight fronts on Road No. 36 after street photos, Buffalo Wild Wings among them, with paved forecourts (`js/landmarks/road-36.js`)
 - [x] 11.5. Ground layers share one shader: 93 programs down to 84, preparing them takes about 10 s instead of 16 on the test laptop. Starting earlier, beside the building work, was tried and gave nothing: both need the same processor cores
 - [x] 11.6. Recovery after lost graphics, and the return to the last place, work again (a comment had switched them off)
-- [ ] 11.7. Loading: fewer and smaller shaders, faster roads, stalls, traffic and map
+- [x] 11.8. Brand names altered on all signs, in the menus and under the road name; marks replaced with plain shapes fewer and smaller shaders, faster roads, stalls, traffic and map
 
 Measured on the GTX 1650 at 1896 by 988, full quality, one picture from start to finish: road in rain 13.9 ms, road dry 11.3, bridge 12.1, road with heavy traffic 12.3 (60 a second allows 16.7). About 6 to 7 ms of that is the processor's share.
 
@@ -409,7 +409,7 @@ Speed on the GTX 1650, milliseconds a picture, before and after 9.2 to 9.8: road
 - No Google Maps or Street View imagery.
 - Every photo has its source, author and licence recorded.
 - The Mapillary token stays in `mapillarycreds.txt`, which git ignores. It is used only by download tools, never by the game, and never appears in code, logs or commits.
-- No invented business name on a real building.
+- Business names are shown slightly altered (`js/names.js`), by the owner's decision of 1 January 2027. New buildings go through the same list.
 - A guessed height is never counted as matched.
 
 ## Risks

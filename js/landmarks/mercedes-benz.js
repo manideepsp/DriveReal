@@ -25,7 +25,6 @@
       F.box(p, F.L * .4, F.L * .62, 4.1, 4.4, -.4, 1.7, dark); F.rect(gl, F.L * .4, F.L * .62, .3, 4.1, -.45, [.3, .36, .36], 1 / 9); for (const s of [.4, .47, .55, .62]) beam(p, F.at(F.L * s, .3, -.4), F.at(F.L * s, 4.1, -.4), .1, .1, C('#c7cbcc'));
       F.box(p, F.L * .38, F.L * .62, 5.7, 8, .2, .32, C('#1f2529')); for (const s of [.38, .62]) beam(p, F.at(F.L * s, 5.8, -.4), F.at(F.L * s, 5.8, .3), .08, .08, dark); F.box(p, F.L * .84, F.L * .97, 2.9, 4.7, .15, .25, C('#24282b'));
       text(F, 'Mercedes-Benz', F.L * .162, 8.1, 1.25, '#f6f7f6', .85, { weight: 400, font: 'Georgia, "Times New Roman", serif', glow: .25 }); text(F, 'AMG', F.L * .2, 6.5, 1.45, '#f6f7f6', .85, { weight: 900, font: '"Arial Black", Arial, sans-serif', glow: .25 });
-      for (let i = 0; i < 5; i++) { const s = F.L * .04 + i * .38, a = F.at(s, 6.02, .85), b = F.at(s + .55, 6.98, .85); beam(p, a, b, .13, .05, white); }
       text(F, 'Mahavir Motors', F.L * .84, 8.1, 1.1, '#f6f7f6', .85, { glow: .25 });
 
       // dark canopy round the two street sides, rising a little to the front

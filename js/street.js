@@ -1,5 +1,5 @@
 // Everything at street level that is not a building: real place names, stalls, parked bikes, awnings and overhead wires.
-// Names on buildings come only from OpenStreetMap (data/map.js and data/places.js). Stalls carry generic words, never a business name.
+// Names on buildings come from OpenStreetMap (data/map.js and data/places.js) and are shown altered, see names.js. Stalls carry generic words, never a business name.
 (function () {
   'use strict';
   const T = THREE, W = window.World, S = window.Street = {};
@@ -15,13 +15,13 @@
     const DARK = ['#1c2b45', '#7c1f22', '#1e1f22', '#134b5f'].map(U.col), WHITE = U.col('#f6f5f1');
     let nb = 0, np = 0;
     for (const b of U.buildings) {
-      if (!b.name || b.skip || b.custom || b.type === 'roof' || b.type === 'train_station') continue;
+      const name = window.Shown.all(b.name); if (!name || b.skip || b.custom || b.type === 'roof' || b.type === 'train_station') continue;
       const es = edges(b).filter(e => e.L > 3.5); if (!es.length) continue;
-      const e = es.map(e => [facing(e) + Math.min(e.L, 40) / 7, e]).sort((p, q) => q[0] - p[0])[0][1], unit = width(b.name, 40) / 40 * 1.25, tall = b.h > 11, h = Math.min(tall ? Math.min(2.4, .8 + b.h / 22) : .8, e.L * .86 / unit); if (h < .22) continue;
+      const e = es.map(e => [facing(e) + Math.min(e.L, 40) / 7, e]).sort((p, q) => q[0] - p[0])[0][1], unit = width(name, 40) / 40 * 1.25, tall = b.h > 11, h = Math.min(tall ? Math.min(2.4, .8 + b.h / 22) : .8, e.L * .86 / unit); if (h < .22) continue;
       if (tall) { // letters standing on the roof edge
-        put(b.name, 40, h, e, e.L / 2, b.h + .45 + h * .6, -.3, DARK[Math.floor(Math.abs(b.cx * 7 + b.cz)) % 4]); text[text.length - 1].roof = true;
+        put(name, 40, h, e, e.L / 2, b.h + .45 + h * .6, -.3, DARK[Math.floor(Math.abs(b.cx * 7 + b.cz)) % 4]); text[text.length - 1].roof = true;
         const w = unit * h / 2, at = (d, y, k) => [e.a[0] + e.ux * (e.L / 2 + d) - e.nx * k, y, e.a[1] + e.uz * (e.L / 2 + d) - e.nz * k]; for (const y of [.3, .3 + h * 1.1]) beam(frame, at(-w, b.h + y, .4), at(w, b.h + y, .4), .07, .07, U.col('#8a8f93')); const n = Math.max(1, Math.round(w / 2)); for (let i = 0; i <= n; i++) beam(frame, at(-w + 2 * w * i / n, b.h, .4), at(-w + 2 * w * i / n, b.h + .4 + h * 1.1, .4), .07, .07, U.col('#8a8f93'));
-      } else board(b.name, 40, h, e, e.L / 2, Math.max(2.6, b.h - h * 1.1), U.col('#f1eee6'), DARK[0]);
+      } else board(name, 40, h, e, e.L / 2, Math.max(2.6, b.h - h * 1.1), U.col('#f1eee6'), DARK[0]);
       nb++;
     }
     function board(s, px, h, e, t, y, bg, fg) {
@@ -31,10 +31,10 @@
     }
     // shops, eateries, offices and clinics on the building they are mapped in
     const used = new Map(), BG = { food: ['#b3261e', '#e0a21b', '#7a2e1d', '#d8541c'], shop: ['#1f5fa8', '#c02a55', '#1c7a4a', '#f3f1ea'], bank: ['#173f7a', '#f3f1ea'], health: ['#1c7a4a', '#f3f1ea'], office: ['#24282e', '#f3f1ea', '#33506e'], hotel: ['#5a2d3f', '#24282e'], civic: ['#f0ead8', '#2f5a3b'] };
-    for (const [s, kind, X, Z] of window.PLACES || []) {
+    for (const [real, kind, X, Z] of window.PLACES || []) { const s = window.Shown.all(real);
       const x = X / 10, z = Z / 10, unit = width(s, 30) / 30 * 1.25; let hit = null; if (U.bldGrid.at(x, z).some(b => b.gone && U.inPoly(b.o, x, z))) continue; // its building was demolished, or shows its shops itself
       for (const b of U.bldGrid.at(x, z)) {
-        if (b.skip || b.custom || b.name === s || b.type === 'roof' || b.type === 'train_station' || b.h < 3) continue; const inside = U.inPoly(b.o, x, z);
+        if (b.skip || b.custom || b.name === real || b.type === 'roof' || b.type === 'train_station' || b.h < 3) continue; const inside = U.inPoly(b.o, x, z);
         for (const e of edges(b)) { if (e.L < 2.6) continue; const n = Object.assign({}, U.nearest({ ax: e.a[0], az: e.a[1], bx: e.c[0], bz: e.c[1] }, x, z)); if (!inside && n.d > 9) continue; const f = facing(e), score = (inside ? 0 : 30) + n.d - f * 2.5; if (!hit || score < hit.score) hit = { b, e, t: n.t * e.L, score, i: b.o.indexOf(e.a) }; }
       }
       if (!hit) continue; const { b, e } = hit, h = Math.min(.55, (e.L * .92 - .5) / (unit + .9)); if (h < .2) continue;

@@ -19,17 +19,20 @@ There are no sound files, no photos and no downloaded 3D models in the game.
 
 Photos in `reference/`, each with author and licence in the `SOURCES.md` beside it (mostly CC BY-SA 4.0, some CC BY, CC BY-SA 3.0, CC0 and public domain). They are in the public repository, so those files must keep their credits. Leave the folder out of the app packages.
 
-## Real names shown in the game
+## Brand names in the game
 
-To decide before a store release: keep each name, get permission, or switch to an invented one. Names on a map are normal, but names and lettering on modelled buildings are more sensitive, and stores can ask about trademarks.
+Brand names are altered a little everywhere a player can read them: on signs, in the line under the road name, and in the list of places. The owner decided this on 1 January 2027. The list is in `js/names.js`.
 
-- Modelled by hand with their lettering: Cyber Towers, Cyber Gateway (HITEC City), Inorbit Mall, Shilparamam, IKEA, Mindspace Social, Mercedes-Benz showroom, Cafe Niloufer, ITC Kohenur, My Home Bhooja and Club Luxe, Cognine Technologies, A.C.K Bhavan, T-Hub, T-Works, Sattva Knowledge City, JPMorgan Chase & Co., Qualcomm, Hyderabad Metro stations.
-- Modelled without lettering: iLabs Oval Office, iLabs Centre, Durgam Cheruvu cable bridge, the building the menu calls Red building.
-- Shops on Road No. 36, names in plain letters without logos: Vijay Sales, Trisha Silks, ecco, Skechers, Birkenstock, Nike, Manyavar, Mohey, FOID, Aertsen, Priyam, Forever New. Brand owners may object to their names in a game sold in a store.
-- Pubs and cafes, where only the name and the spot are real: Prost, Broadway, Shake Stir Muddle, Froid, Heart Cup Cafe, Hall of Fame, Tonique, Repete, 36 DownTown. Buffalo Wild Wings on Road No. 36 follows a street photo. **Alcohol:** pub names may raise the age rating.
-- Shop and office boards along the roads: names from OpenStreetMap in `data/places.js`.
-- Vehicles carry no makes or badges. The supercars follow the general layout of such cars and copy none.
+- **Modelled buildings and well-known brands:** a chosen spelling for each, such as IKAE, Inorbyt, Nyke, Starbaks and Stayt Bank of Indya.
+- **Other shops, offices, hotels and houses from the map data:** one letter group of the name is changed by rule.
+- **Kept as they are:** places, metro stations, temples and churches, public offices, Cyber Towers, Cyber Gateway, Shilparamam, plain words, and some names made only of plain words or names of gods.
+- **Roads:** only brand names inside road names are altered.
+- **Marks:** plain shapes stand in for the marks of Inorbit, Mindspace, Sattva, T-Hub and the ITC hotel, and for the state emblem. The Mercedes-AMG stripes and the Cafe Niloufer registered sign and year are left out.
+- **Still real:** the map data files and the code contain the real names, to find the buildings. The building shapes and colours, such as the blue and yellow store, still follow the real ones.
 
+**What this does not settle:** a similar spelling can still be a trademark problem when the shop is easy to recognise. Before selling the game, ask a lawyer, or switch the best-known ones to invented names. **Alcohol:** pubs may raise the age rating.
+
+Vehicles carry no makes or badges. The supercars follow the general layout of such cars and copy none.
 ## Personal data
 
 The game sends nothing while playing. It saves settings and the last place on the device only.

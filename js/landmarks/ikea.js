@@ -4,11 +4,11 @@
   'use strict';
   const T = THREE, W = window.World, K = W.landmarkKit, { quad, beam, plate, sign, blob } = K, H = 20.5, DROP = 2.2, LOW = H - DROP, PLAZA = 4.4, PF = PLAZA + DROP; // the dock block is higher; the rest is laid out from its own roof down
   const SW = [-948.5, 865.5], S1 = [-918.4, 839], S2 = [-912.8, 845.5], Y = [-838.4, 776.3], R = [-851.4, 762.5], E = [-819, 735.6], N = [-888.4, 660.7];
-  const LETTERS = [ // I K E A on a height of 1: [x offset, outline, holes]
+  const LETTERS = [ // I K A E on a height of 1, a made-up name: [x offset, outline, holes]
     [0, [[0, 0], [.62, 0], [.62, 1], [0, 1]], []],
     [.76, [[0, 0], [.6, 0], [.6, .38], [.98, 0], [1.65, 0], [1.05, .58], [1.5, 1], [.93, 1], [.6, .66], [.6, 1], [0, 1]], []],
-    [2.5, [[0, 0], [1.2, 0], [1.2, .26], [.58, .26], [.58, .39], [1.05, .39], [1.05, .61], [.58, .61], [.58, .74], [1.17, .74], [1.17, 1], [0, 1]], []],
-    [3.76, [[0, 0], [.5, 0], [.58, .2], [1.02, .2], [1.1, 0], [1.66, 0], [1.15, 1], [.47, 1]], [[[.67, .41], [.92, .41], [.8, .72]]]]], WIDE = 5.42;
+    [4.24, [[0, 0], [1.2, 0], [1.2, .26], [.58, .26], [.58, .39], [1.05, .39], [1.05, .61], [.58, .61], [.58, .74], [1.17, .74], [1.17, 1], [0, 1]], []],
+    [2.5, [[0, 0], [.5, 0], [.58, .2], [1.02, .2], [1.1, 0], [1.66, 0], [1.15, 1], [.47, 1]], [[[.67, .41], [.92, .41], [.8, .72]]]]], WIDE = 5.44;
 
   // One wall seen from outside: s runs left to right in metres, y up, out is the distance in front of the wall.
   function face(A, B) {
@@ -83,7 +83,7 @@
       { const q = D.at(2.5, 12.4, .2); sign('Entrance', q[0], q[1], q[2], D.n[0], D.n[2], 1.8, { color: '#c8321f' }).rotation.set(0, Math.atan2(D.n[0], D.n[2]), -Math.PI / 2, 'YXZ'); }
       const Q = down(face(R, E)), q0 = Q.L; glaze(Q, 1, 13, 12.2, 14.4, [.95, .85, .55]); stairs({ ...Q, at: (s, y, d) => Q.at(s, y + PF, d), box: (g, a, b, y0, y1, d0, d1, c) => Q.box(g, a, b, y0 + PF, y1 + PF, d0, d1, c) }, 6, 13.5, 3.4, 5.2);
       ikea(Q, q0 * .47, 16, 3.3, 16.4); words(Q, 'Home furnishings', q0 * .47 + 8.2, 14.4, 2.5, '#f4f5f4'); lamps(Q, q0 * .5, q0 * .84, 5);
-      const P = down(face(E, N)); ikea(P, 9.2, 15.9, 3.7, 16.6); words(P, 'ఐకియ', 5, 17.2, 2.5, '#f5b912', { font: '"Nirmala UI", Gautami, "Noto Sans Telugu", sans-serif' }); beam(p, P.at(0, 14.9, .06), P.at(P.L, 14.9, .06), .12, .12, C('#1a3570')); lamps(P, 4, 25, 6); stairs(P, 29, 37, 3.6, 14);
+      const P = down(face(E, N)); ikea(P, 9.2, 15.9, 3.7, 16.6); words(P, 'ఐకయి', 5, 17.2, 2.5, '#f5b912', { font: '"Nirmala UI", Gautami, "Noto Sans Telugu", sans-serif' }); beam(p, P.at(0, 14.9, .06), P.at(P.L, 14.9, .06), .12, .12, C('#1a3570')); lamps(P, 4, 25, 6); stairs(P, 29, 37, 3.6, 14);
 
       // 4. the west wing, with its own sign towards the junction
       const V = down(face([-1036.3, 794.6], [-977, 858])); glaze(V, 10, 24, 7, 14.5, low); glaze(V, 80, 85.5, 9, 12, low); for (const s of [28, 60, 82]) V.box(p, s, s + 2.6, 0, 5, -.1, .1, C('#1c2f57')); ikea(V, 36, 14.6, 3.6, 17.6); words(V, 'Home furnishings', 43.6, 12.4, 3, '#f4f5f4'); V.box(p, 67, 78, 10.6, 16.8, 0, .18, C('#cfc6b4')); lamps(V, 38, 52, 4);

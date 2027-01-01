@@ -745,7 +745,7 @@
     W.map = c;
   }
 
-  W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2 - (b.custom ? 40 : 0); if (q < d) { d = q; n = b.name; } } return n; };
+  W.landmark = (x, z) => { let n = null, d = 90; for (const b of W.named) { const q = Math.hypot(b.cx - x, b.cz - z) - Math.sqrt(b.A) / 2 - (b.custom ? 40 : 0); if (q < d) { d = q; n = b; } } return n && (n.custom ? window.Shown(n.name) : window.Shown.all(n.name)); };
 
   // City-wide meshes are cut into tiles, so the parts off screen are skipped in the picture, the shadows and the reflection alike.
   const REACH = { 100: 2600, 110: 2300, 114: 900, 115: 500, 118: 700, 120: 1100, 130: 2300, 140: 800 }; // how far each ground layer is drawn (by renderOrder); beyond that it is under a pixel or lost in the haze

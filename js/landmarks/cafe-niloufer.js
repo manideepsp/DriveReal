@@ -31,8 +31,8 @@
       {
         const [c, g] = U.canvas(2048, 1040), X = 1007, gold1 = '#dfa650', cond = '"Bahnschrift Condensed", Bahnschrift, Impact, sans-serif'; g.fillStyle = '#2b2624'; g.fillRect(0, 277, 2048, 763); g.fillRect(729, 0, 564, 1040);
         const put = (g, t, x, y, w, h, col, font) => { g.save(); g.font = `700 200px ${font}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const m = g.measureText(t); g.translate(x, y); g.scale(w / m.width, h / m.actualBoundingBoxAscent); g.fillStyle = col; g.fillText(t, 0, 0); g.restore(); };
-        const [c2, g2] = U.canvas(1928, 624); put(g2, 'NILOUFER', 964, 622, 1920, 620, gold1, cond); for (let x = 0; x < 1928; x += 4) g.drawImage(c2, x, 0, 4, 624, 35 + x, 329, 4, 486 + 138 * (x / 964 - 1) ** 2);
-        put(g, 'CAFE', X, 288, 417, 269, '#d9a14c', cond); put(g, 'SINCE 1978', X, 965, 903, 87, '#eceae4', 'Arial, sans-serif'); g.strokeStyle = gold1; g.lineWidth = 9; g.beginPath(); g.arc(1996, 270, 40, 0, 7); g.stroke(); g.font = '700 54px Arial'; g.textAlign = 'center'; g.fillStyle = gold1; g.fillText('R', 1996, 290);
+        const [c2, g2] = U.canvas(1928, 624); put(g2, window.Shown('NILOUFER'), 964, 622, 1920, 620, gold1, cond); for (let x = 0; x < 1928; x += 4) g.drawImage(c2, x, 0, 4, 624, 35 + x, 329, 4, 486 + 138 * (x / 964 - 1) ** 2);
+        put(g, 'CAFE', X, 288, 417, 269, '#d9a14c', cond); put(g, 'HYDERABAD', X, 965, 903, 87, '#eceae4', 'Arial, sans-serif');
         const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const s = G(), a = F.at(13.3, 0, .55), b = F.at(25.1, 0, .55); s.wall(a[0], a[2], b[0], b[2], 15.6, 21.6, 15.6, 21.6, F.n[0], F.n[2], 0, 1, 0, 1, [1, 1, 1]); W.group.add(s.mesh(window.Air.flag(new T.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .5, alphaTest: .5 }), 'AIR_SIGN', '1.'))); F.box(p, 13.3, 25.1, 15.6, 20, .1, .52, C('#2b2624')); F.box(p, 17.5, 20.75, 20, 21.6, .1, .52, C('#2b2624'));
       }
       // entrance box, planter with hedge, palms and the teal umbrellas; anything that would touch a road is left out

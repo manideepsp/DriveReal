@@ -138,9 +138,9 @@
   function hud(dt) {
     const v = Math.round(Math.abs(car.speed) * 3.6); if (v !== shown) { shown = v; setText('kmh', String(v)); $('arc').setAttribute('stroke-dasharray', Math.min(270, v * 270 / Math.max(180, window.Car.stats(car.kind).top + 10)) + ' 360'); } drawMini();
     if ((hudT -= dt) > 0) return; hudT = .15;
-    setText('road', car.road ? car.road.name || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
+    setText('road', car.road ? window.Shown(car.road.name) || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
-    if (skin && skin.visible) { const b = W.buildingAhead(car.x, car.z, car.yaw); setText('ahead', b ? 'Ahead: ' + (b.name || 'unnamed building') + ', ' + (b.custom ? 'modelled by hand' : (b.src === 1 ? '' : 'about ') + b.h.toFixed(b.src === 1 ? 1 : 0) + ' m') + '. Height data: ' + W.SOURCES[b.src] : 'No building ahead'); }
+    if (skin && skin.visible) { const b = W.buildingAhead(car.x, car.z, car.yaw); setText('ahead', b ? 'Ahead: ' + ((b.custom ? window.Shown(b.name) : window.Shown.all(b.name)) || 'unnamed building') + ', ' + (b.custom ? 'modelled by hand' : (b.src === 1 ? '' : 'about ') + b.h.toFixed(b.src === 1 ? 1 : 0) + ' m') + '. Height data: ' + W.SOURCES[b.src] : 'No building ahead'); }
   }
   function countFps(t) { // average over half a second
     if (!fpsT || t - fpsT > 2000) { fpsT = t; fpsN = 0; return; }
