@@ -25,7 +25,8 @@ To decide before a store release: keep each name, get permission, or switch to a
 
 - Modelled by hand with their lettering: Cyber Towers, Cyber Gateway (HITEC City), Inorbit Mall, Shilparamam, IKEA, Mindspace Social, Mercedes-Benz showroom, Cafe Niloufer, ITC Kohenur, My Home Bhooja and Club Luxe, Cognine Technologies, A.C.K Bhavan, T-Hub, T-Works, Sattva Knowledge City, JPMorgan Chase & Co., Qualcomm, Hyderabad Metro stations.
 - Modelled without lettering: iLabs Oval Office, iLabs Centre, Durgam Cheruvu cable bridge, the building the menu calls Red building.
-- Pubs and cafes, where only the name and the spot are real: Prost, Broadway, Shake Stir Muddle, Froid, Heart Cup Cafe, Hall of Fame, Tonique, Repete, 36 DownTown. **Alcohol:** pub names may raise the age rating.
+- Shops on Road No. 36, names in plain letters without logos: Vijay Sales, Trisha Silks, ecco, Skechers, Birkenstock, Nike, Manyavar, Mohey, FOID, Aertsen, Priyam, Forever New. Brand owners may object to their names in a game sold in a store.
+- Pubs and cafes, where only the name and the spot are real: Prost, Broadway, Shake Stir Muddle, Froid, Heart Cup Cafe, Hall of Fame, Tonique, Repete, 36 DownTown. Buffalo Wild Wings on Road No. 36 follows a street photo. **Alcohol:** pub names may raise the age rating.
 - Shop and office boards along the roads: names from OpenStreetMap in `data/places.js`.
 - Vehicles carry no makes or badges. The supercars follow the general layout of such cars and copy none.
 

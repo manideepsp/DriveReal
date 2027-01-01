@@ -390,7 +390,12 @@ The full prompt is in `prompts/11-lake-hills-and-road-45.md`.
 - [x] 11.1. Brake lights that show by day and night, on the player's car and all traffic, with a third light on cars. The player's tail lamps had been drawn with another lamp's shader
 - [x] 11.2. Cars with real differences, shown in Settings: city car 155 km/h, 7.0 s to 100, 43 m to stop; supercar 335, 3.0, 30; grand tourer 308, 3.5, 33; track car 293, 2.8, 26
 - [x] 11.3. Crashes: momentum and spin shared by mass, loose tyres after a hard knock, dents in the sheet metal, bits of glass, steam from a broken car, less power. Motorbikes fall over and get up again. R repairs. Test: `tools/tests/crash.js`
-- [ ] 11.4. Shop fronts on Road No. 36 after street photos
+- [x] 11.4. Eight fronts on Road No. 36 after street photos, Buffalo Wild Wings among them, with paved forecourts (`js/landmarks/road-36.js`)
+- [x] 11.5. Ground layers share one shader: 93 programs down to 84, preparing them takes about 10 s instead of 16 on the test laptop. Starting earlier, beside the building work, was tried and gave nothing: both need the same processor cores
+- [x] 11.6. Recovery after lost graphics, and the return to the last place, work again (a comment had switched them off)
+- [ ] 11.7. Loading: fewer and smaller shaders, faster roads, stalls, traffic and map
+
+Measured on the GTX 1650 at 1896 by 988, full quality, one picture from start to finish: road in rain 13.9 ms, road dry 11.3, bridge 12.1, road with heavy traffic 12.3 (60 a second allows 16.7). About 6 to 7 ms of that is the processor's share.
 
 Speed on the GTX 1650, milliseconds a picture, before and after 9.2 to 9.8: road dry 11.1 and 11.1, road in rain 14.3 to 15.9 and 13.3, bridge dry 9.1 and 10.9, bridge in rain 10.5 to 11.7 and 12.2. The ground is drawn from the top layer down and in tiles, so what a road covers is not shaded. Not timed yet: night, the Intel chip, a real phone. Memory while loading peaked at about 3.1 GB on the laptop (2.8 GB before the hills); now about 2.6 GB. Imitating a phone: 2.6 GB before, 1.9 to 2.5 GB now. What was done: corners shared between triangles (5.3 to 2.7 million), one channel for the sheet of names and two for the wall reliefs, no second copy of pictures and shapes once the graphics card has them, and plain growing memory instead of lists while building. Still too much for small phones: more of 8.3. A pause of a third of a second at HITEC City station is gone, because materials of far things are now prepared while loading, which takes about 3 s longer.
 

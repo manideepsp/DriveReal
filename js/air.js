@@ -234,8 +234,8 @@
   }
 #endif
 `;
-  const P = T.MeshStandardMaterial.prototype, hook = s => { Object.assign(s.uniforms, U); };
-  Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { const f = this._obc; if (!f) return hook; return this._obw || (this._obw = (s, r) => { hook(s); f.call(this, s, r); }); }, set(f) { this._obc = f; this._obw = null; } });
+  const P = T.MeshStandardMaterial.prototype, hook = function (s) { Object.assign(s.uniforms, U); if (this.nPush) s.uniforms.nPush = this.nPush; };
+  Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { const f = this._obc; if (!f) return hook; return this._obw || (this._obw = (s, r) => { hook.call(this, s); f.call(this, s, r); }); }, set(f) { this._obc = f; this._obw = null; } });
   P.customProgramCacheKey = function () { return this._obc ? this._obc.toString() : 'air'; };
   X.flag = (m, name, v = '') => { m.defines[name] = v; return m; }; // AIR_SIGN n: glows with its own colours, AIR_LETTERS, AIR_TRAIN, AIR_DECK, AIR_DARK: glass that is not a building
 

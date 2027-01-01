@@ -416,7 +416,7 @@
   }
 
   // Ground layers: each kind of material once for every place in the pile (hills.js)
-  const layers = new Map(), flats = new Set(); function layer(m, push) { const k = m.uuid + push; let c = layers.get(k); if (!c) { layers.set(k, c = m.clone()); c.defines = Object.assign({}, m.defines, { AIR_PUSH: push.toFixed(2) }); c.depthWrite = true; c.polygonOffset = false; } return c; }
+  const layers = new Map(), flats = new Set(); function layer(m, push) { const k = m.uuid + push; let c = layers.get(k); if (!c) { layers.set(k, c = m.clone()); c.defines = Object.assign({}, m.defines, { AIR_PUSH: '' }); c.nPush = { value: push }; /* a number in the shader's text would need a shader of its own for every layer */ c.depthWrite = true; c.polygonOffset = false; } return c; }
   const ground = (...l) => { for (const m of l) flats.add(m); W.group.add(...l); };
   function meshRoads(M) {
     const paths = new Geo(), curb = new Geo(), road = new Geo(), mark = new Geo(), deck = new Geo(), dmark = new Geo(), conc = new Geo();

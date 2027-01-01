@@ -12,7 +12,7 @@
   X.GLSL = `
 #ifndef HILLS
 #define HILLS
-  uniform highp sampler2D nHill; uniform vec4 nHillBox, nHillAt;
+  uniform highp sampler2D nHill; uniform vec4 nHillBox, nHillAt; uniform float nPush;
   float hill(vec3 w){ vec2 n = vec2(textureSize(nHill, 0)), g = clamp((w.xz - nHillBox.xy) * nHillBox.z, vec2(0.), max(n - 1.001, 0.)); ${smooth ? 'vec2 h = textureLod(nHill, (g + .5) / n, 0.).rg;' : 'ivec2 i = ivec2(g); vec2 f = g - vec2(i); ivec2 j = min(i + 1, ivec2(n) - 1); vec2 h = mix(mix(texelFetch(nHill, i, 0).rg, texelFetch(nHill, ivec2(j.x, i.y), 0).rg, f.x), mix(texelFetch(nHill, ivec2(i.x, j.y), 0).rg, texelFetch(nHill, j, 0).rg, f.x), f.y);'} return (mix(h.x, h.y, smoothstep(3.5, 5.5, w.y)) - nHillAt.x) * nHillAt.y; }
 #endif
 `;
@@ -20,7 +20,7 @@
   C.logdepthbuf_pars_vertex += X.GLSL;
   C.project_vertex = plain.replace('mvPosition = modelViewMatrix * mvPosition;', '#ifdef HILL_CAR\nfloat lift = (nHillAt.z - nHillAt.x) * nHillAt.y;\n#elif defined(HILL_ONE) && defined(USE_INSTANCING)\nfloat lift = hill((modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz);\n#else\nfloat lift = hill((modelMatrix * mvPosition).xyz);\n#endif\nmvPosition = modelViewMatrix * mvPosition; mvPosition.xyz += viewMatrix[1].xyz * lift;') + `
 #ifdef AIR_PUSH // the layers of the ground lie on one another: each is drawn as if a little further away than the one on top of it
-  { vec4 back = projectionMatrix * vec4(mvPosition.xyz * (1. + AIR_PUSH * (.01 + min(.03, .6 / max(length(mvPosition.xyz), 1.)))), 1.); gl_Position.z = back.z / back.w * gl_Position.w; }
+  { vec4 back = projectionMatrix * vec4(mvPosition.xyz * (1. + nPush * (.01 + min(.03, .6 / max(length(mvPosition.xyz), 1.)))), 1.); gl_Position.z = back.z / back.w * gl_Position.w; }
 #endif
 `;
   C.worldpos_vertex = C.worldpos_vertex.replace(/#endif\s*$/, '\tworldPosition.y += lift;\n#endif');
