@@ -53,9 +53,17 @@
   W.nearest = nearest; W.solidAt = (x, z) => solidGrid.at(x, z);
 
   // ------------------------------------------------------------------ geometry buffer (non-indexed triangles)
+  const EMPTY = new Float32Array(0);
   class Geo {
-    constructor() { this.p = []; this.n = []; this.u = []; this.c = []; }
-    v(x, y, z, nx, ny, nz, u, v, c) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(c[0], c[1], c[2]); }
+    // Plain memory that grows, not lists: a list takes twice the room and leaves copies behind, and a phone closes a page that grows too large while the city is built
+    constructor() { this.count = 0; this.size = 0; this.P = this.N = this.U = this.C = EMPTY; this.seen = null; }
+    room() { this.size = Math.max(192, this.size * 1.7 | 0); const g = (a, k) => { const b = new Float32Array(this.size * k); b.set(a); return b; }; this.P = g(this.P, 3); this.N = g(this.N, 3); this.U = g(this.U, 2); this.C = g(this.C, 3); }
+    v(x, y, z, nx, ny, nz, u, v, c) { if (this.count === this.size) this.room(); const i = this.count++, j = i * 3, P = this.P, N = this.N, C = this.C; P[j] = x; P[j + 1] = y; P[j + 2] = z; N[j] = nx; N[j + 1] = ny; N[j + 2] = nz; this.U[i * 2] = u; this.U[i * 2 + 1] = v; C[j] = c[0]; C[j + 1] = c[1]; C[j + 2] = c[2]; this.seen = null; }
+    // positions, normals, texture places and colours so far; numbers in them may be changed, but adding goes through v() or add()
+    get views() { const n = this.count; return this.seen || (this.seen = { p: this.P.subarray(0, n * 3), n: this.N.subarray(0, n * 3), u: this.U.subarray(0, n * 2), c: this.C.subarray(0, n * 3) }); }
+    get p() { return this.views.p; } get n() { return this.views.n; } get u() { return this.views.u; } get c() { return this.views.c; }
+    add(g) { const { p, n, u, c } = g.views; for (let i = 0, j = 0; i < p.length; i += 3, j += 2) this.v(p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2], u[j], u[j + 1], [c[i], c[i + 1], c[i + 2]]); }
+    take(g) { for (const k of ['count', 'size', 'P', 'N', 'U', 'C']) this[k] = g[k]; this.seen = null; }
     up(ax, ay, az, bx, by, bz, cx, cy, cz, s, c) { // upward facing triangle, world-space uv
       if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0) { let t = bx; bx = cx; cx = t; t = by; by = cy; cy = t; t = bz; bz = cz; cz = t; }
       this.v(ax, ay, az, 0, 1, 0, ax * s, az * s, c); this.v(bx, by, bz, 0, 1, 0, bx * s, bz * s, c); this.v(cx, cy, cz, 0, 1, 0, cx * s, cz * s, c);
@@ -75,11 +83,10 @@
     }
     mesh(mat, order) {
       const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
-      g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
+      for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['color', this.c, 3]]) g.setAttribute(k, new T.BufferAttribute(a.slice(), s));
       const m = new T.Mesh(g, mat); m.receiveShadow = true;
       if (order !== undefined) { m.renderOrder = order; } else m.castShadow = true;
-      this.p = this.n = this.u = this.c = null;
+      this.P = this.N = this.U = this.C = this.seen = null;
       return m;
     }
   }
@@ -733,13 +740,24 @@
   // City-wide meshes are cut into tiles, so the parts off screen are skipped in the picture, the shadows and the reflection alike.
   const REACH = { 100: 2600, 110: 2300, 114: 900, 115: 500, 118: 700, 120: 1100, 130: 2300, 140: 800 }; // how far each ground layer is drawn (by renderOrder); beyond that it is under a pixel or lost in the haze
   function split() {
-    let n = 0; for (const m of W.group.children.slice()) {
+    let n = 0; const list = W.group.children.slice(); W.group.children = []; for (let at = 0; at < list.length; at++) { const m = list[at]; list[at] = null; W.group.children.push(m); // each whole shape can be forgotten as soon as it is cut up
       if (!m.isMesh || m.isInstancedMesh || m.children.length || Array.isArray(m.material)) continue; let g = m.geometry; const tris = (g.index ? g.index.count : g.attributes.position.count) / 3, to = REACH[m.renderOrder]; if (tris < 20000 && !to) continue; g.computeBoundingSphere(); const R = g.boundingSphere.radius; if (R < 700) continue;
       if (g.index) g = g.toNonIndexed(); const T0 = to ? 700 : R > 5000 ? 2200 : 1100, A = Object.entries(g.attributes), p = g.attributes.position.array, cells = new Map(); for (let i = 0; i < p.length / 9; i++) { const k = Math.floor((p[i * 9] + p[i * 9 + 3] + p[i * 9 + 6]) / 3 / T0) + ',' + Math.floor((p[i * 9 + 2] + p[i * 9 + 5] + p[i * 9 + 8]) / 3 / T0); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i); }
-      for (const [k0, l] of cells) { const q = new T.BufferGeometry(); for (const [k, a] of A) { const w = a.itemSize * 3, o = new a.array.constructor(l.length * w); l.forEach((t, i) => o.set(a.array.subarray(t * w, t * w + w), i * w)); q.setAttribute(k, new T.BufferAttribute(o, a.itemSize, a.normalized)); } const c = new T.Mesh(q, m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = to ? 240 - m.renderOrder : m.renderOrder; /* the ground from the top down: what a road covers is never shaded */ c.name = m.name; W.group.add(c); n++; if (to) { const [i, j] = k0.split(',').map(Number); W.lods.push({ m: c, x: (i + .5) * T0, z: (j + .5) * T0, half: T0 / 2, from: 0, to, cast: false }); } } W.group.remove(m);
+      for (const [k0, l] of cells) { const q = new T.BufferGeometry(); for (const [k, a] of A) { const w = a.itemSize * 3, o = new a.array.constructor(l.length * w); l.forEach((t, i) => o.set(a.array.subarray(t * w, t * w + w), i * w)); q.setAttribute(k, new T.BufferAttribute(o, a.itemSize, a.normalized)); } const c = new T.Mesh(q, m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = to ? 240 - m.renderOrder : m.renderOrder; /* the ground from the top down: what a road covers is never shaded */ c.name = m.name; W.group.children.push(c); c.parent = W.group; n++; if (to) { const [i, j] = k0.split(',').map(Number); W.lods.push({ m: c, x: (i + .5) * T0, z: (j + .5) * T0, half: T0 / 2, from: 0, to, cast: false }); } } W.group.children.splice(W.group.children.indexOf(m), 1); m.parent = null; m.geometry = null;
     } W.stats.tiles = n;
     // small things are left out once they are about four pixels tall
     const known = new Set(W.lods.map(l => l.m)); let few = 0; for (const m of W.group.children) { if (!m.isMesh && !m.isLineSegments || known.has(m) || m.children.length || m.renderOrder) continue; m.updateMatrix(); const g = m.geometry; let b; if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); b = m.boundingSphere; } else { if (!g.boundingSphere) g.computeBoundingSphere(); b = g.boundingSphere; } const R = b.radius * m.scale.x, to = R / .0045; if (!(to < 2400)) continue; const c = b.center.clone().applyMatrix4(m.matrix); W.lods.push({ m, x: c.x, z: c.z, half: R * .7, from: 0, to, cast: m.castShadow }); few++; } W.stats.small = few;
+  }
+
+  // Triangles that share a corner use one copy of it: less memory, and the card works each corner out once. Neighbouring triangles are near one another in the lists, so only the last few corners are compared.
+  function weld(root) {
+    const t0 = performance.now(), seen = new Set(); let was = 0, now = 0, lost = 0; root.traverse(o => { const g = o.geometry; if (!o.isMesh || !g || seen.has(g)) return; seen.add(g); if (g.index || g.groups.length || g.morphAttributes.position || o.material.defines && 'AIR_WATER' in o.material.defines) return;
+      const A = Object.entries(g.attributes), n = g.attributes.position.count; if (n < 12 || A.some(([, a]) => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.count !== n || a.usage !== T.StaticDrawUsage)) return;
+      const P = g.attributes.position.array, N = g.attributes.normal && g.attributes.normal.array; if (N) for (let i = 0; i < n * 3; i += 9) for (let k = i; k < i + 9; k += 3) if (!(Math.abs(N[k]) + Math.abs(N[k + 1]) + Math.abs(N[k + 2]) > 1e-4)) { const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z); if (l > 1e-9) { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } else N[k + 1] = 1; lost++; } // a side without a direction would be drawn as a black hole with a glow round it
+      const L = A.filter(([k]) => k !== 'position').map(([, a]) => [a.array, a.itemSize]), ix = new Uint32Array(n), keep = new Uint32Array(n); let m = 0;
+      for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let hit = -1; for (let j = m - 1, e = Math.max(0, m - 9); j >= e && hit < 0; j--) { const q = keep[j]; if (P[q * 3] !== x || P[q * 3 + 1] !== y || P[q * 3 + 2] !== z) continue; let same = true; for (let l = 0; l < L.length && same; l++) { const a = L[l][0], s = L[l][1]; for (let c = 0; c < s; c++) if (a[q * s + c] !== a[i * s + c]) { same = false; break; } } if (same) hit = j; } if (hit < 0) { keep[m] = i; hit = m++; } ix[i] = hit; }
+      was += n; now += m; if (m > n * .9) { now += n - m; return; } for (const [k, a] of A) { const s = a.itemSize, f = a.array, t = new f.constructor(m * s); for (let j = 0; j < m; j++) for (let c = 0; c < s; c++) t[j * s + c] = f[keep[j] * s + c]; g.setAttribute(k, new T.BufferAttribute(t, s, a.normalized)); } g.setIndex(new T.BufferAttribute(m < 65536 ? Uint16Array.from(ix) : ix, 1)); });
+    W.stats.weld = { was, now, lost, ms: Math.round(performance.now() - t0) };
   }
 
   W.build = function* () { // in parts, for the loading screen: see loading.js
@@ -751,7 +769,7 @@
     const conc = meshRoads(M); meshRails(M, conc); yield ['Raising the buildings', .273]; meshBuildings(M, conc);
     let i = 0; for (const l of window.Landmarks) { yield ['Building the landmarks', .273 + .143 * ++i / window.Landmarks.length]; const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    yield ['Planting the trees', .431]; window.Hills.dice(conc, 24); { const m = conc.mesh(M.concrete); ground(m); } plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; window.Hills.level(W.group, buildings, flats); split(); drawMap();
+    yield ['Planting the trees', .431]; window.Hills.dice(conc, 24); { const m = conc.mesh(M.concrete); ground(m); } plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; window.Hills.level(W.group, buildings, flats); split(); weld(W.group); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
@@ -761,6 +779,9 @@
     const drop = function () { this.array = NONE; }, seen = new Set(), one = m => { const g = m.geometry; if (!g || seen.has(m)) return; seen.add(m); if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); if (m.instanceMatrix.usage === T.StaticDrawUsage) { m.instanceMatrix.onUpload(drop); if (m.instanceColor) m.instanceColor.onUpload(drop); } }
       if (!g.boundingSphere) g.computeBoundingSphere(); if (m.material.defines && 'AIR_WATER' in m.material.defines) return; /* rain.js looks for the shore in it */ for (const k in g.attributes) { const a = g.attributes[k]; if (a.usage === T.StaticDrawUsage && !a.isInterleavedBufferAttribute) a.onUpload(drop); } if (g.index) g.index.onUpload(drop); };
     root.traverse(o => { if (o.isMesh) one(o); }); for (const l of W.lods) if (l.m.isMesh) one(l.m);
+    // the same for painted pictures: a canvas is emptied once every texture made from it is on the card
+    const use = new Map(), take = t => { const c = t && t.isCanvasTexture && t.image; if (!c || !c.getContext) return; let u = use.get(c); if (!u) use.set(c, u = new Set()); if (u.has(t)) return; u.add(t); t.onUpdate = () => { u.delete(t); t.onUpdate = null; if (!u.size) c.width = c.height = 0; }; };
+    const all = m => { for (const k in m) if (m[k] && m[k].isTexture) take(m[k]); }; root.traverse(o => [o.material].flat().forEach(all)); for (const l of W.lods) [l.m.material].flat().forEach(all); take(window.Air.u.nMap && window.Air.u.nMap.value);
   }; const NONE = new Float32Array(0);
   W.util = { cross, inPoly, roadGrid };
 })();

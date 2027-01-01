@@ -126,7 +126,7 @@
 
   // Large tower: 82 m long, four wings towards the street. One half is built twice, the second time mirrored. Plan metres: x east, z south, from the north-west corner.
   function towerA(U, S) {
-    const h = halfA(U, S, false), o = new U.Geo(); reflect(o, halfA(U, S, true), 2, 41); for (const k of ['p', 'n', 'u', 'c']) for (const v of o[k]) h[k].push(v);
+    const h = halfA(U, S, false), o = new U.Geo(); reflect(o, halfA(U, S, true), 2, 41); h.add(o);
     S.bridge(h, [50.6, 43], [50.6, 39], [TOP + .5, C4, C3B, C2], []); for (const [y, big] of [[C1], [C2], [C3B], [C4], [TOP + .5, 1]]) S.cornice(h, [[50.7, 39], [50.7, 43]], y, big);
     for (let i = 0; i < h.p.length; i += 3) { h.p[i] -= 25; h.p[i + 2] -= 41; }
     return h;
@@ -167,11 +167,11 @@
       Q(g, [0, 17.4], [19.4, 17.4], east, [['R', 1, 3], ['S', 4, 8], ['S', 9.6, 13.4], ['V', 15.5, 17.7]]);
       const path = [[19.4, 17.4], [0, 17.4], [0, 0], [notch ? 17.2 : m, 0]]; for (const y of [C1, C2, C3B, C4]) S.cornice(g, path, y); S.cornice(g, path, TOP + .5, 1);
       S.roof(g, notch ? [[0, 0], [17.2, 0], [17.2, 9.6], [m, 9.6], [m, 17.4], [0, 17.4]] : [[0, 0], [m, 0], [m, 17.4], [0, 17.4]], TOP + .6);
-      reflect(o, g, 0, m); for (const k of ['p', 'n', 'u', 'c']) for (const v of g[k]) o[k].push(v); if (notch) { S.bridge(o, [23.2, 0], [17.2, 0], [TOP + .5, C4, C3B, C2], []); for (const [y, big] of [[C1], [C2], [C3B], [C4], [TOP + .5, 1]]) S.cornice(o, [[17.2, 0], [23.2, 0]], y, big); }
+      reflect(o, g, 0, m); o.add(g); if (notch) { S.bridge(o, [23.2, 0], [17.2, 0], [TOP + .5, C4, C3B, C2], []); for (const [y, big] of [[C1], [C2], [C3B], [C4], [TOP + .5, 1]]) S.cornice(o, [[17.2, 0], [23.2, 0]], y, big); }
       return o;
     };
-    const n = bar(false), s = bar(true); for (const k of ['p', 'n', 'u', 'c']) for (const v of n[k]) h[k].push(v);
-    const t = new U.Geo(); reflect(t, s, 2, 34.4); for (let i = 0; i < t.p.length; i += 3) t.p[i] -= 1.9; for (const k of ['p', 'n', 'u', 'c']) for (const v of t[k]) h[k].push(v);
+    const n = bar(false), s = bar(true); h.add(n);
+    const t = new U.Geo(); reflect(t, s, 2, 34.4); for (let i = 0; i < t.p.length; i += 3) t.p[i] -= 1.9; h.add(t);
     // spine and its short east wing: no photo shows these, so they repeat the plain parts of the other walls
     const plan = [[19.4, 17.4], [24.5, 17.4], [24.5, 29.3], [39.1, 29.3], [39.1, 42], [24.5, 42], [24.5, 51.4], [19.2, 51.4], [19.2, 46.4], [11.7, 46.4], [11.7, 24.3], [19.4, 24.3]], bays = { 2: [['S', 3, 6], ['S', 9, 12]], 3: [['W', 1, 3.8], ['B', 4.7, 8], ['W', 8.9, 11.7]], 4: [['S', 3, 6], ['S', 9, 12]], 9: [['A', 2.4, 6.6], ['G', 7.9, 14.2], ['A', 15.5, 19.7]], 1: [['V', 4, 6.2]], 5: [['V', 3, 5.2]] };
     plan.forEach((a, i) => { const b = plan[(i + 1) % plan.length]; if (i !== 0 && i !== 6) Q(h, b, a, i === 3 ? east : i === 9 ? spine : bays[i] && i > 1 && i !== 5 ? std : bare, (bays[i] || []).map(([k, p, q]) => { const L = Math.hypot(a[0] - b[0], a[1] - b[1]); return [k, L - q, L - p]; }).reverse()); });
@@ -244,7 +244,7 @@
     // entrance canopy on seven flared columns, with the club's name standing on its edge
     box(20, 50, -9.2, .2, 4.6, 6, lit); box(19.8, 50.2, -9.4, .2, 5.85, 6.05, white); box(19.9, 50.1, -9.3, .2, 4.55, 4.8, white);
     for (let i = 0; i < 7; i++) { const q = P(23 + i * 4, -6.6); blob(p, new T.LatheGeometry([[.42, 0], [.42, 2.9], [.5, 3.5], [.8, 4.2], [1.15, 4.6]].map(a => new T.Vector2(a[0], a[1])), 8), [q[0], 0, q[1]], [1, 1, 1], white); }
-    for (const [from, to] of [[p, G.p], [gl, G.gl]]) { for (let i = 0; i < from.p.length; i += 3) { from.p[i] = CAM[0] + CK * (from.p[i] - CAM[0]); from.p[i + 1] = from.p[i + 1] * CK - .35; from.p[i + 2] = CAM[1] + CK * (from.p[i + 2] - CAM[1]); } for (const k of ['p', 'n', 'u', 'c']) for (const q of from[k]) to[k].push(q); }
+    for (const [from, to] of [[p, G.p], [gl, G.gl]]) { for (let i = 0; i < from.p.length; i += 3) { from.p[i] = CAM[0] + CK * (from.p[i] - CAM[0]); from.p[i + 1] = from.p[i + 1] * CK - .35; from.p[i + 2] = CAM[1] + CK * (from.p[i + 2] - CAM[1]); } to.add(from); }
     const q = club(34.8, -8.9); sign('CLUB LUXE', q[0], 7.95, q[1], -v[0], -v[1], 1.9, { color: '#e6e2d8', font: 'Georgia, serif', weight: 700 });
   }
   // ---------------------------------------------------------------- Sri Trivikrama Perumal temple

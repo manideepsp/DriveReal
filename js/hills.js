@@ -67,10 +67,10 @@
 
   // Long triangles are cut up, so that the ground bends where the land does. Works on the plain lists of a Geo.
   X.dice = function (g, max = 13) {
-    const out = { p: [], n: [], u: [], c: [] }, M2 = max * max, S = []; const push = v => { out.p.push(v[0], v[1], v[2]); out.n.push(v[3], v[4], v[5]); out.u.push(v[6], v[7]); out.c.push(v[8], v[9], v[10]); }, d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
-    const P = g.p, far2 = (a, b) => { const x = P[a] - P[b], z = P[a + 2] - P[b + 2]; return x * x + z * z > M2; }, N = P.length / 3; for (let i = 0; i < N; i += 3) { const o = i * 3; if (!far2(o, o + 3) && !far2(o + 3, o + 6) && !far2(o + 6, o)) { for (let k = 0; k < 9; k++) { out.p.push(P[o + k]); out.n.push(g.n[o + k]); out.c.push(g.c[o + k]); } for (let k = i * 2; k < i * 2 + 6; k++) out.u.push(g.u[k]); continue; } const V = [0, 1, 2].map(k => { const j = i + k; return [g.p[j * 3], g.p[j * 3 + 1], g.p[j * 3 + 2], g.n[j * 3], g.n[j * 3 + 1], g.n[j * 3 + 2], g.u[j * 2], g.u[j * 2 + 1], g.c[j * 3], g.c[j * 3 + 1], g.c[j * 3 + 2]]; }); S.push(V);
+    const out = new g.constructor(), M2 = max * max, S = [], k0 = [0, 0, 0]; const push = v => { k0[0] = v[8]; k0[1] = v[9]; k0[2] = v[10]; out.v(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], k0); }, d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+    const { p: P, n: N, u: U, c: C } = g.views, far2 = (a, b) => { const x = P[a] - P[b], z = P[a + 2] - P[b + 2]; return x * x + z * z > M2; }, n = P.length / 3; for (let i = 0; i < n; i += 3) { const o = i * 3; if (!far2(o, o + 3) && !far2(o + 3, o + 6) && !far2(o + 6, o)) { for (let j = i; j < i + 3; j++) { const q = j * 3; k0[0] = C[q]; k0[1] = C[q + 1]; k0[2] = C[q + 2]; out.v(P[q], P[q + 1], P[q + 2], N[q], N[q + 1], N[q + 2], U[j * 2], U[j * 2 + 1], k0); } continue; } S.push([0, 1, 2].map(k => { const j = i + k, q = j * 3; return [P[q], P[q + 1], P[q + 2], N[q], N[q + 1], N[q + 2], U[j * 2], U[j * 2 + 1], C[q], C[q + 1], C[q + 2]]; }));
       while (S.length) { const [a, b, c] = S.pop(), x = d2(a, b), y = d2(b, c), z = d2(c, a), m = Math.max(x, y, z); if (m <= M2) { push(a); push(b); push(c); } else if (m === x) { const k = mid(a, b); S.push([a, k, c], [k, b, c]); } else if (m === y) { const k = mid(b, c); S.push([a, b, k], [a, k, c]); } else { const k = mid(c, a); S.push([a, b, k], [k, b, c]); } } }
-    Object.assign(g, out); return g;
+    g.take(out); return g;
   };
 
   // Houses stand level: their walls and roofs are moved so that lifting them afterwards brings every storey to one height. Only the foot of a wall follows the slope.

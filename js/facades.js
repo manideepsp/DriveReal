@@ -101,10 +101,11 @@
   };
   F.kinds = ['office', 'flat', 'hostel', 'shop', 'house']; F.counts = () => Object.fromEntries(F.kinds.map(n => [n, STY[n].length]));
 
-  function sheets(U) {
-    const all = Object.entries(STY).flatMap(([n, l]) => l.map((s, i) => [n, i, s])), D = all.length, B = N * N * 4, HALF = !!window.MOBILE, NN = HALF ? N / 2 : N, BB = NN * NN * 4, OUT = HALF ? [0, 1, 2].map(() => new Uint8Array(BB * D)) : null, A = new Uint8Array(HALF ? B : B * D), R = new Uint8Array(A.length), P = new Uint8Array(A.length), grain = new Int8Array(N * N);
+  function sheets(U) { const [D, NN, HALF, a, r, p] = paintSheets(U); return sheetMaterial(D, NN, HALF, a, r, p); } // in two halves: what the painting needed is forgotten once it is done
+  function paintSheets(U) {
+    const all = Object.entries(STY).flatMap(([n, l]) => l.map((s, i) => [n, i, s])), D = all.length, B = N * N * 4, HALF = !!window.MOBILE, NN = HALF ? N / 2 : N, BB = NN * NN * 4, OUT = HALF ? [1, 1, 2].map(k => new Uint8Array(BB * D / k)) : null, A = new Uint8Array(HALF ? B : B * D), R = new Uint8Array(A.length), P = new Uint8Array(A.length / 2), grain = new Int8Array(N * N);
     for (let i = 0; i < grain.length; i++) grain[i] = (rnd() - .5) * 13;
-    const LUT = new Uint8Array(1024 * 1024 * 2), LZ = new Uint8Array(1024 * 1024), K = 3.4 / 510; for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const nx = (x - 512) * K, ny = (y - 512) * K, l = 127.5 / Math.sqrt(nx * nx + ny * ny + 1), q = y * 1024 + x; LUT[q * 2] = 127.5 + nx * l; LUT[q * 2 + 1] = 127.5 + ny * l; LZ[q] = 127.5 + l; } // slope to normal, worked out once
+    const LUT = new Uint8Array(1024 * 1024 * 2), K = 3.4 / 510; for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const nx = (x - 512) * K, ny = (y - 512) * K, l = 127.5 / Math.sqrt(nx * nx + ny * ny + 1), q = y * 1024 + x; LUT[q * 2] = 127.5 + nx * l; LUT[q * 2 + 1] = 127.5 + ny * l; } // slope to normal, worked out once
     g = ctx(); o = ctx(); k = ctx(); m = ctx();
     all.forEach(([n, i, s], d) => {
       const [opt, paint] = s; rough = opt.r || 225; log = {}; panes = []; s.layer = d; col = row = 0; for (const [q, c] of [[g, '#f2f1ee'], [o, `rgb(0,${rough},0)`], [k, '#808080'], [m, '#f00']]) { q.fillStyle = c; q.fillRect(0, 0, N, N); }
@@ -114,12 +115,15 @@
       for (let y = 0; y < N; y++) { const up = ((y + N - 1) % N) * N, dn = ((y + 1) % N) * N, r0 = y * N, w0 = off + (N - 1 - y) * N * 4;
         for (let x = 0; x < N; x++) { const p = (r0 + x) * 4, q = w0 + x * 4, gl = e[p + 2] > 127, v = gl ? 0 : grain[r0 + x]; A[q] = cut(a[p] + v); A[q + 1] = cut(a[p + 1] + v); A[q + 2] = cut(a[p + 2] + v); A[q + 3] = e[p + 1];
           R[q] = e[p]; R[q + 1] = b[p + 1]; R[q + 2] = b[p + 2]; R[q + 3] = e[p + 2];
-          const n = (h[(dn + x) * 4] - h[(up + x) * 4] + v + 512) * 1024 + h[(r0 + (x + N - 1 & N - 1)) * 4] - h[(r0 + (x + 1 & N - 1)) * 4] + v + 512; P[q] = LUT[n * 2]; P[q + 1] = LUT[n * 2 + 1]; P[q + 2] = LZ[n]; P[q + 3] = 255; } }
-      for (const [x, y, w, hh, tx, ty] of panes) for (let v = Math.ceil(y) + 2; v < Math.min(N, y + hh) - 2; v++) for (let u = Math.ceil(x) + 2; u < Math.min(N, x + w) - 2; u++) { if (e[(v * N + u) * 4 + 2] < 128) continue; const q = off + ((N - 1 - v) * N + u) * 4; P[q] = 127.5 + tx * 127; P[q + 1] = 127.5 + ty * 127; }
-      if (HALF) [A, R, P].forEach((a, i) => { const t = OUT[i]; for (let y = 0; y < NN; y++) for (let x = 0; x < NN; x++) for (let c = 0; c < 4; c++) { const p = (y * 2 * N + x * 2) * 4 + c; t[d * BB + (y * NN + x) * 4 + c] = (a[p] + a[p + 4] + a[p + N * 4] + a[p + N * 4 + 4]) / 4; } }); // phones get a quarter of the texture memory
+          const n = (h[(dn + x) * 4] - h[(up + x) * 4] + v + 512) * 1024 + h[(r0 + (x + N - 1 & N - 1)) * 4] - h[(r0 + (x + 1 & N - 1)) * 4] + v + 512; P[q / 2] = LUT[n * 2]; P[q / 2 + 1] = LUT[n * 2 + 1]; } } // two numbers are enough for a direction: the shader works out the third
+      for (const [x, y, w, hh, tx, ty] of panes) for (let v = Math.ceil(y) + 2; v < Math.min(N, y + hh) - 2; v++) for (let u = Math.ceil(x) + 2; u < Math.min(N, x + w) - 2; u++) { if (e[(v * N + u) * 4 + 2] < 128) continue; const q = off / 2 + ((N - 1 - v) * N + u) * 2; P[q] = 127.5 + tx * 127; P[q + 1] = 127.5 + ty * 127; }
+      if (HALF) [A, R, P].forEach((a, i) => { const t = OUT[i], s = i < 2 ? 4 : 2; for (let y = 0; y < NN; y++) for (let x = 0; x < NN; x++) for (let c = 0; c < s; c++) { const p = (y * 2 * N + x * 2) * s + c; t[(d * NN * NN + y * NN + x) * s + c] = (a[p] + a[p + s] + a[p + N * s] + a[p + N * s + s]) / 4; } }); // phones get a quarter of the texture memory
     });
-    const tex = (data, srgb, an) => { const t = new T.DataArrayTexture(data, NN, NN, D); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
-    const [a1, r1, p1] = OUT || [A, R, P], tA = tex(a1, true, HALF ? 2 : 8), tR = tex(r1, false, HALF ? 1 : 4), tP = tex(p1, false, HALF ? 1 : 4); g = o = k = m = null;
+    g = o = k = m = null; return [D, NN, HALF, ...(OUT || [A, R, P])];
+  }
+  function sheetMaterial(D, NN, HALF, a1, r1, p1) {
+    const tex = (data, srgb, an, two) => { const t = new T.DataArrayTexture(data, NN, NN, D); data = null; t.format = two ? T.RGFormat : T.RGBAFormat; t.onUpdate = () => { t.image.data = null; }; /* the card has it now */ t.type = T.UnsignedByteType; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
+    const tA = tex(a1, true, HALF ? 2 : 8), tR = tex(r1, false, HALF ? 1 : 4), tP = tex(p1, false, HALF ? 1 : 4, true); a1 = r1 = p1 = null;
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.1 }); mat.customProgramCacheKey = () => 'facade-sheet'; window.Air.flag(mat, 'AIR_FACADE');
     mat.onBeforeCompile = s => {
       s.uniforms.fA = { value: tA }; s.uniforms.fR = { value: tR }; s.uniforms.fP = { value: tP };
@@ -127,7 +131,7 @@
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2DArray fA, fR, fP; varying vec3 vF; varying vec3 vAcc; varying vec2 vG;\nfloat gh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gh(i), gh(i + vec2(1., 0.)), f.x), mix(gh(i + vec2(0., 1.)), gh(i + 1.), f.x), f.y); }')
         .replace('#include <color_fragment>', 'vec3 fc = vec3(vF.xy, floor(vF.z + .5)); vec4 fa = texture(fA, fc), fr = texture(fR, fc); diffuseColor.rgb *= fa.rgb * mix(vec3(1.), vColor, fr.r) * mix(vec3(1.), vAcc, fa.a); float plain = max(fr.r, fa.a) * smoothstep(.5, .8, fr.g); float gr = smoothstep(.52, .9, gn(vec2(vG.x * 1.9, vG.y * .16)) * .6 + gn(vec2(vG.x * .23, vG.y * .35)) * .5) * .3 + (1. - smoothstep(0., 1.3 + gn(vec2(vG.x * 1.2, 3.)) * .8, vG.y)) * .38; diffuseColor.rgb *= mix(vec3(1.), vec3(.5, .46, .39), gr * plain);') // the last part is rain streaks and dirt splashed up near the ground
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(fr.g, .05, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fr.b;')
-        .replace('#include <normal_fragment_maps>', `vec3 fn = texture(fP, fc).xyz * 2. - 1.; vec3 fq0 = dFdx(-vViewPosition), fq1 = dFdy(-vViewPosition); vec2 f0 = dFdx(vF.xy), f1 = dFdy(vF.xy);
+        .replace('#include <normal_fragment_maps>', `vec3 fn = vec3(texture(fP, fc).xy * 2. - 1., 0.); fn.z = sqrt(max(0., 1. - dot(fn.xy, fn.xy))); vec3 fq0 = dFdx(-vViewPosition), fq1 = dFdy(-vViewPosition); vec2 f0 = dFdx(vF.xy), f1 = dFdy(vF.xy);
           vec3 fu = cross(fq1, normal), fv = cross(normal, fq0), ft = fu * f0.x + fv * f1.x, fb = fu * f0.y + fv * f1.y; float fd = max(dot(ft, ft), dot(fb, fb)); if (fd > 0.) normal = normalize((ft * fn.x + fb * fn.y) * inversesqrt(fd) + normal * fn.z);`);
     };
     return mat;
@@ -141,7 +145,7 @@
   let U, mat, walls, details; const NEAR = window.LITE ? 70 : 170, THIN = window.LITE ? 110 : 260, MID = window.LITE ? 380 : 700, TILE = 160; // THIN: ledges, fins and copings, less than a pixel wide beyond it
   F.init = function (kit) {
     U = kit; walls = new Map(); details = new Map(); F.tiles = []; F.shops = []; F.stats = {}; const t0 = performance.now(); mat = sheets(U); F.ms = { sheets: performance.now() - t0, buildings: 0, finish: 0 };
-    F.Wall = class extends U.Geo { constructor() { super(); this.l = []; this.a = []; } v(x, y, z, nx, ny, nz, u, v, c) { super.v(x, y, z, nx, ny, nz, u, v, c); this.l.push(this.layer); this.a.push(this.acc[0], this.acc[1], this.acc[2]); } mesh(mt) { const l = this.l, a = this.a, q = super.mesh(mt); q.geometry.setAttribute('layer', new T.Float32BufferAttribute(l, 1)); q.geometry.setAttribute('accent', new T.Float32BufferAttribute(a, 3)); return q; } };
+    F.Wall = class extends U.Geo { constructor() { super(); this.L = this.A = []; } room() { super.room(); const l = new Float32Array(this.size), a = new Float32Array(this.size * 3); l.set(this.L); a.set(this.A); this.L = l; this.A = a; } v(x, y, z, nx, ny, nz, u, v, c) { super.v(x, y, z, nx, ny, nz, u, v, c); const i = this.count - 1; this.L[i] = this.layer; this.A[i * 3] = this.acc[0]; this.A[i * 3 + 1] = this.acc[1]; this.A[i * 3 + 2] = this.acc[2]; } mesh(mt) { const n = this.count, l = this.L.slice(0, n), a = this.A.slice(0, n * 3), q = super.mesh(mt); this.L = this.A = null; q.geometry.setAttribute('layer', new T.BufferAttribute(l, 1)); q.geometry.setAttribute('accent', new T.BufferAttribute(a, 3)); return q; } };
   };
   const tileOf = (map, x, z, size, make) => { const id = Math.floor(x / size) + ',' + Math.floor(z / size); let q = map.get(id); if (!q) map.set(id, q = make(Math.floor(x / size), Math.floor(z / size))); return q; };
 

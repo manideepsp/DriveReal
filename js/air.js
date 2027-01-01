@@ -81,6 +81,13 @@
   { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS', a); C.lights_fragment_begin = s.slice(0, a) + '#ifdef SUN_PAIR\n getDirectionalLightInfo(directionalLights[0], directLight); if (receiveShadow) { directLight.color *= sunShadow(dot(geometryNormal, directLight.direction)); } RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);\n#else\n' + s.slice(a, b) + '#endif\n' + s.slice(b); }
   C.envmap_physical_pars_fragment = '#ifdef L_ENV\n#ifdef USE_ENVMAP\nuniform vec3 nSkyT, nSkyB; vec3 lSky(vec3 n){ vec3 w = inverseTransformDirection(n, viewMatrix); return mix(nSkyB, nSkyT, w.y * .5 + .5) * envMapIntensity; }\nvec3 getIBLIrradiance(const in vec3 normal){ return PI * lSky(normal); }\nvec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness){ vec3 q = reflect(-viewDir, normal); if (roughness > .4) return lSky(q); return textureCubeUV(envMap, envMapRotation * inverseTransformDirection(q, viewMatrix), roughness).rgb * envMapIntensity; }\n#endif\n#else\n' + C.envmap_physical_pars_fragment + '\n#endif\n';
   { const n = 256, a = new Uint8Array(n * n * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 255; const q = U.nNoise = { value: new T.DataTexture(a, n, n) }; q.value.wrapS = q.value.wrapT = T.RepeatWrapping; q.value.magFilter = T.LinearFilter; q.value.minFilter = T.LinearMipmapLinearFilter; q.value.generateMipmaps = true; q.value.needsUpdate = true; }
+  C.map_fragment = `
+#ifdef AIR_INK // a sheet of lettering that holds only how much ink there is
+  diffuseColor.a *= texture2D(map, vMapUv).r;
+#else
+` + C.map_fragment + `
+#endif
+`;
   C.emissivemap_fragment += `
 #ifdef STANDARD
   vec3 nN = inverseTransformDirection(normal, viewMatrix); float pud = 0.; vec2 rip = vec2(0.), bent = vec2(0.); vec3 murk = vec3(1.);

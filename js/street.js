@@ -46,14 +46,14 @@
     // every name shares one sheet of white lettering, coloured per vertex
     const AW = 4096, rows = []; let cx = 0, cy = 0, rh = 0; const seen = new Map();
     for (const t of text.sort((a, b) => b.px - a.px)) { const k = t.px + t.s; if (!seen.has(k)) { const w = Math.ceil(width(t.s, t.px)) + 8, h = Math.ceil(t.px * 1.35); if (cx + w > AW) { cx = 0; cy += rh; rh = 0; } seen.set(k, { x: cx, y: cy, w, h }); cx += w; rh = Math.max(rh, h); } t.r = seen.get(k); }
-    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = AW; c.height = Math.max(64, Math.ceil((cy + rh) / 64) * 64); g.fillStyle = '#fff'; g.textBaseline = 'middle';
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = AW; c.height = Math.max(64, Math.ceil((cy + rh) / 64) * 64); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; // white on black: only how much ink there is gets kept, one number a point instead of four
     for (const t of text) if (!t.r.done) { t.r.done = true; g.font = FONT(t.px); g.fillText(t.s, t.r.x + 4, t.r.y + t.r.h * .53); }
     for (const t of text) {
       const k = t.h * 1.25 / t.px, w = t.r.w * k / 2, h = t.r.h * k / 2, e = t.e, at = (d, y) => [e.a[0] + e.ux * (t.t + d) + e.nx * t.off, t.y + y, e.a[1] + e.uz * (t.t + d) + e.nz * t.off];
       quad(t.roof ? roof : letters, at(w, -h), at(-w, -h), at(-w, h), at(w, h), t.colour, 1, [t.r.x / AW, 1 - (t.r.y + t.r.h) / c.height, (t.r.x + t.r.w) / AW, 1 - t.r.y / c.height]);
     }
-    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-    const ink = f => window.Air.flag(new T.MeshStandardMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), f, '1.'), lm = letters.mesh(ink('AIR_SIGN')), rm = roof.mesh(ink('AIR_LETTERS')); lm.castShadow = rm.castShadow = false; // at night boards are lit and roof letters glow
+    const map = new T.CanvasTexture(c); map.format = T.RedFormat; map.anisotropy = 8;
+    const ink = f => window.Air.flag(window.Air.flag(new T.MeshStandardMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'AIR_INK'), f, '1.'), lm = letters.mesh(ink('AIR_SIGN')), rm = roof.mesh(ink('AIR_LETTERS')); lm.castShadow = rm.castShadow = false; // at night boards are lit and roof letters glow
     W.group.add(boards.mesh(window.Air.flag(M.paint.clone(), 'AIR_SIGN', '.55')), frame.mesh(M.paint), lm, rm); W.stats.names = nb; W.stats.places = np; W.stats.atlas = c.height;
   };
 
