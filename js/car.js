@@ -31,7 +31,7 @@
     for (const [x, z] of [[-wx, -zf], [wx, -zf], [-wx, -zr], [wx, -zr]]) {
       const pivot = new T.Group(), spin = new T.Group(); pivot.position.set(x, s.r, z); pivot.add(spin); g.add(pivot);
       const w = sides[Math.sign(x)]; for (const k in w.g) spin.add(w.mesh(k, M[k])); const haze = new T.Mesh(DISC, M.spin); haze.position.x = Math.sign(x) * (s.kit ? .15 : .125); haze.rotation.y = Math.sign(x) * Math.PI / 2; haze.renderOrder = 2; pivot.add(haze); wheels.push({ pivot, spin, front: z < 0, r: s.r });
-    } }; dress('player');
+    } g.traverse(m => { if (m.isMesh && m.castShadow) m.customDepthMaterial = window.Hills.stiff.car; }); }; for (const k in M) M[k].defines = Object.assign({}, M[k].defines, { HILL_CAR: '' }); dress('player');
     for (const k of ['glass', 'paint', 'rim', 'chrome', 'disc']) window.Air.flag(M[k], 'AIR_DARK'); return { g, body, wheels, blurred: M.spin, tail: M.tail, dash: M.dash, lamps, dress };
   }
   class Car {
@@ -108,7 +108,7 @@
       }
     }
     sync(dt) {
-      this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(this.slope, this.yaw, 0, 'YXZ');
+      this.g.position.set(this.x, this.y, this.z); { const H = window.Hills, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), k = dt ? 1 - Math.exp(-14 * dt) : 1, r = this.spec.base / 2; this.lie = (this.lie || 0) + (H.tilt(this.x, this.z, this.y, -sn, -cs, r) - (this.lie || 0)) * k; this.cant = (this.cant || 0) + (H.tilt(this.x, this.z, this.y, cs, -sn, .8) - (this.cant || 0)) * k; H.seat(this.x, this.z, this.y); this.g.rotation.set(this.slope + this.lie, this.yaw, this.cant, 'YXZ'); }
       this.body.rotation.set(this.pitch, 0, this.roll);
       for (const w of this.wheels) { w.spin.rotation.x -= this.speed * dt / w.r; if (w.front) w.pivot.rotation.y = this.steer; }
       const fast = clamp((Math.abs(this.speed) - 5) / 9, 0, 1); this.blurred.opacity = window.Effects.level > 1 ? fast * .82 : 0; this.blurred.visible = this.blurred.opacity > 0;

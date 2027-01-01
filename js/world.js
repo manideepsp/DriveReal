@@ -441,7 +441,7 @@
       ribbon(road, p, n, r.hw, null, 1 / 11, c); disc(road, a[0], a[1], r.hw, 1 / 11, c); disc(road, b[0], b[1], r.hw, 1 / 11, c);
       lines(mark, 0);
     }
-    for (const g of [paths, curb, road, mark]) window.Hills.dice(g, 20);
+    for (const g of [paths, curb, road, mark]) window.Hills.dice(g, window.LITE ? 18 : 12);
     ground(paths.mesh(layer(M.area, 2.6), 118), curb.mesh(layer(M.area, 2), 120), road.mesh(layer(M.road, 1), 130), mark.mesh(layer(M.mark, 0), 140));
     const dm = deck.mesh(M.deck); ground(dm);
     const mm = dmark.mesh(window.Air.flag(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'AIR_DECK')); mm.castShadow = false; ground(mm);
@@ -553,7 +553,7 @@
     const p = g.attributes.position, uv = g.attributes.uv, cs = []; const a = col('#c2b08a'), b = col('#a3a275');
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = clamp(.5 + .5 * Math.sin(x * .011 + Math.sin(z * .007) * 2) * Math.cos(z * .013 + Math.sin(x * .005) * 2), 0, 1); uv.setXY(i, x / 9, z / 9); cs.push(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); }
     g.setAttribute('color', new T.Float32BufferAttribute(cs, 3));
-    const m = new T.Mesh(g, layer(M.ground, 5)); m.renderOrder = 100; m.receiveShadow = true; ground(m);
+    const m = new T.Mesh(g, layer(M.ground, 7)); m.renderOrder = 100; m.receiveShadow = true; ground(m);
   }
   function grid() { // close-meshed where there is height data, wide outside
     const D = window.GROUND, q = window.LITE ? 32 : 24, line = (a, b, f0, f1) => { const l = [-6500, -4500, a - 600, a - 200]; for (let v = a; v < b; v += v >= f0 && v < f1 && !window.LITE ? 12 : q) l.push(v); l.push(b, b + 200, b + 600, 5500, 7500); return l; }, X = line(D.x0, D.x0 + (D.nx - 1) * D.q, 240, 1160), Z = line(D.z0, D.z0 + (D.nz - 1) * D.q, 960, 2280) /* finer round the lake, where the banks are steep */, p = [], n = [], ix = [];
@@ -773,7 +773,8 @@
   W.build = function* () { // in parts, for the loading screen: see loading.js
     yield ['Reading the map', .154]; const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
-    const kit = { Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
+    const lay = (geo, mat, push, order, max = 9) => { window.Hills.dice(geo, max); ground(geo.mesh(layer(mat, push), order)); }; // a surface lying on the ground: a smaller push lies on top of a larger one
+    const kit = { lay, Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
     yield ['Laying the roads', .212]; W.initLandmarks(kit, M); window.Facades.init(kit);
     meshAreas(M); window.Hills.inPoly = inPoly; window.Hills.nearest = nearest; window.Hills.init(parks, roads, window.MOBILE); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); yield ['Raising the buildings', .273]; meshBuildings(M, conc);

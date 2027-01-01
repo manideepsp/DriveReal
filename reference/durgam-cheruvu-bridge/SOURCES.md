@@ -19,3 +19,24 @@ Position and deck come from OpenStreetMap. The 42 m pylon height, 3.4 m thicknes
 Simplified or guessed: the pylon foot is narrower so that it fits between the mapped carriageways, the girder is plain, and night lighting is left out.
 
 durgam-cheruvu-cable-bridge-hyderabad.jpg is 987 x 1097 px, not 1280.
+
+## Street photos of the approaches (Mapillary)
+
+Looked at, not stored. Mapillary publishes them under CC BY-SA 4.0. Barriers, handrails, chevron boards, planters and rumble strips in `js/landmarks/bridge-approach.js` follow them. The metal people on a rock: known from a caption in Telangana Today; the place in the game is a guess.
+
+| Image | Author | Month |
+|---|---|---|
+| https://www.mapillary.com/app/?pKey=29180394794887606 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=4376503539191563 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=1645759137196112 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=948692594718489 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=1145117224641658 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=1815462902911345 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=1434902852183830 | Bhavyasri | 2026-10 |
+| https://www.mapillary.com/app/?pKey=328303142019271 | karthik0234 | 2020-11 |
+| https://www.mapillary.com/app/?pKey=1117203455357092 | karthik0234 | 2020-11 |
+| https://www.mapillary.com/app/?pKey=303354391265263 | karthik0234 | 2020-11 |
+| https://www.mapillary.com/app/?pKey=318449173213622 | karthik0234 | 2020-11 |
+| https://www.mapillary.com/app/?pKey=541203647266301 | nikhilpeddi6 | 2020-11 |
+
+The two aerial photos above were also used for the iLabs campus (`js/landmarks/ilabs.js`) and the forest.

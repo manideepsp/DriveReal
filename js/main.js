@@ -111,7 +111,7 @@
   // What is worth finding: shown on the map and at the top of the list of places
   const COLOUR = { park: '#128a4a', super: '#e8541e', pub: '#a03fc0', view: '#1f6fd0' }; let all = null;
   function marks() {
-    if (all) return all; all = []; const lake = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lake Park'); if (lake) all.push({ kind: 'park', name: 'Lake park', x: lake.spot.x, z: lake.spot.z, go: () => goTo(lake) });
+    if (all) return all; all = []; for (const n of ['Durgam Cheruvu Lakefront', 'Durgam Cheruvu Lake Park']) { const lake = window.Landmarks.find(l => l.name === n); if (lake) all.push({ kind: 'park', name: 'Lake park', x: lake.spot.x, z: lake.spot.z, go: () => goTo(lake) }); }
     for (const p of window.Traffic.parkedSupers || []) { const fx = Math.sin(p.r), fz = Math.cos(p.r); all.push({ kind: 'super', name: 'Parked supercars', x: p.x, z: p.z, go: () => { car.place(p.x - fx * 11 - fz * 3.4, p.z - fz * 11 + fx * 3.4, fx, fz); snap = true; } }); } // behind it, in the lane beside
     for (const p of W.pubs || []) all.push({ kind: 'pub', name: 'Pubs and cafes', x: p.x, z: p.z, go: () => { car.toRoad(p.x, p.z, 1); snap = true; } });
     const b = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Cable Bridge'); if (b) all.push({ kind: 'view', name: 'Cable bridge', x: b.spot.x, z: b.spot.z, go: () => goTo(b) }); return all;
@@ -171,7 +171,7 @@
     window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene); W.release(W.group);
     $('mapbox').append(W.map);
     paintLand(); big.width = W.map.width; big.height = W.map.height;
-    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5); { const l = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lake Park'); if (l && !window.MANUAL_LOOP) { goTo(l); spin = -3; } } // the first picture is the lake, seen over the car window.Platform.guard(renderer.domElement); { const b = window.Platform.back(); if (b) car.toRoad(b.x, b.z, 5); }
+    if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5); { const l = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lakefront'); if (l && !window.MANUAL_LOOP) { goTo(l); spin = -3; } } // the first picture is the lake, seen over the car window.Platform.guard(renderer.domElement); { const b = window.Platform.back(); if (b) car.toRoad(b.x, b.z, 5); }
     window.Game = { drawMap: drawBig, marks, visit, setQuality, toast, press: code => dispatchEvent(new KeyboardEvent('keydown', { code })), get view() { return view; }, get limit() { return limit; }, set limit(v) { limit = v; }, get sharpness() { return ratio / full; }, goTo, car, inp, advance, draw, renderer, scene, camera, setView: v => { view = v; snap = true; }, snap: () => { snap = true; } };
     W.everything(); W.group.traverse(o => { const d = o.material && o.material.defines; if (d && ('AIR_GROUND' in d || 'AIR_WATER' in d) || o.isLineSegments) o.layers.set(1); }); for (const t of window.Facades.tiles) for (const m of t.near.children) m.layers.set(1); window.Grass.mesh.layers.set(1); window.UI.init();
     yield ['Preparing the picture', .665]; const ready = window.Effects.warm(camera); yield ['Preparing the picture', .905, ready]; yield ['Preparing the picture', 1]; draw(0); // the first picture is the slowest: it is drawn behind the loading screen
