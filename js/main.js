@@ -23,7 +23,7 @@
   // Sun shadows, in two maps. The wide one covers SPAN metres ahead of the car and fades out at its rim; the sharp one covers NEAR metres round the car (see air.js for how they are joined).
   const SPAN = window.LITE ? 150 : 230, SHADOW = window.LITE ? 1024 : 2048, NEAR = window.LITE ? 36 : 44, SHARP = window.LITE ? 1024 : 2048;
   T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
-    'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );').replace('/*NEAR*/', (690 * SHARP / NEAR).toFixed(1));
+    'vec2 rim = abs( shadowCoord.xy - 0.5 ) * 2.0; return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.82, 0.99, max( rim.x, rim.y ) ) ) );').replace('/*NEAR*/', (690 * SHARP / NEAR).toFixed(1)).replace('/*FAR*/', (690 * SHADOW / SPAN).toFixed(1));
   const sunLight = new T.DirectionalLight('#fff0d6', 3.3), sharp = new T.DirectionalLight('#000000', 0); // the second gives no light, only its map
   for (const [l, span, size, bias, nb] of [[sunLight, SPAN, SHADOW, -.0005, .14], [sharp, NEAR, SHARP, -.00006, .025]]) { l.castShadow = true; l.span = span; l.texel = span / size; l.shadow.mapSize.set(size, size); Object.assign(l.shadow.camera, { left: -span / 2, right: span / 2, top: span / 2, bottom: -span / 2, near: 10, far: 700 }); l.shadow.bias = bias; l.shadow.normalBias = nb; scene.add(l, l.target); }
   sunLight.shadow.autoUpdate = false; let stale = true;

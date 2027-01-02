@@ -4,7 +4,7 @@
   'use strict';
   const T = THREE, X = window.Air = { tick: 0, time: 'day', night: 0, wet: 0, mix: { day: 1, evening: 0, night: 0 }, names: { dawn: 'morning', noon: 'noon', day: 'afternoon', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
-  const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 }, nMirLake: { value: 0 }, nCab: { value: new T.Vector4(0, 0, 1, 0) }, nCabA: { value: new T.Vector3() }, nCabB: { value: new T.Vector3() }, nCabC: { value: new T.Vector3() }, nCabT: { value: 0 }, nCabOn: { value: 0 }, nShore: { value: white }, nShoreBox: { value: new T.Vector4(0, 0, 1, 16) } }; Object.assign(U, window.Hills.u);
+  const U = X.u = { nCity: { value: white }, nCityA: { value: new T.Vector3() }, nCityS: { value: new T.Vector3() }, nCityD: { value: new T.Vector3(0, 1, 0) }, nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 }, nMirLake: { value: 0 }, nCab: { value: new T.Vector4(0, 0, 1, 0) }, nCabA: { value: new T.Vector3() }, nCabB: { value: new T.Vector3() }, nCabC: { value: new T.Vector3() }, nCabT: { value: 0 }, nCabOn: { value: 0 }, nShore: { value: white }, nShoreBox: { value: new T.Vector4(0, 0, 1, 16) } }; Object.assign(U, window.Hills.u);
 
   // ------------------------------------------------------------------ what every lit material learns
   const C = T.ShaderChunk; if (window.LITE) C.common = '#define L_NOISE\n#define L_SHADOW\n#define L_ENV\n' + C.common;
@@ -31,6 +31,17 @@
   float bed(vec2 p){ float d = texture2D(nShore, (p - nShoreBox.xy) * nShoreBox.z).r * nShoreBox.w; return .06 + 2.8 * (1. - exp(-d * .13)) + (an(p * .5) - .5) * .5 * smoothstep(.5, 5., d); } // depth of the lake
   float web(vec2 p){ vec2 q = p + vec2(an(p * .7 + nTime * .23), an(p * .7 + 9. - nTime * .19)) * 1.5; float a = 1. - abs(an(q * 1.3 + nTime * .17) * 2. - 1.), b = 1. - abs(an(q * 1.9 + 17. - nTime * .21) * 2. - 1.); a *= b; return a * a * a; } // light gathered by the waves, in moving lines
 #endif
+#ifndef L_ENV
+  // The real city in anything shiny: the reflected ray walks over a map with the height and tone of every building. Returns colour and how much of the sky it hides
+  uniform sampler2D nCity; uniform vec3 nCityA, nCityS, nCityD;
+  vec4 cityRay(vec3 p, vec3 r, float rough){
+    float left = 1., t = 1.6 + .5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), flat_ = max(length(r.xz), 1e-3), tg = r.y < -1e-3 ? p.y / -r.y : 1e5; vec3 sum = vec3(0.);
+    for (int i = 0; i < 24; i++) { if (left < .02 || t > tg) break; float s = t * .2; vec3 q = p + r * t; vec3 m = textureLod(nCity, (q.xz - nBox.xy) * nBox.zw, clamp(log2(s * flat_ / 3.) - .6 + rough * 3., 0., 6.)).rgb; float H = m.r * m.r * 180., soft = .2 + s * abs(r.y) * .5 + rough * t * .7, a = smoothstep(-soft, soft, H - q.y) * smoothstep(.04, .12, m.r);
+      if (a > 0.) { float near = (1. - smoothstep(30., 110., t)) * (1. - smoothstep(.1, .4, rough)), fl = fract(q.y / 3.6), pane = step(.42, fl) * step(.25, fract((q.x + q.z) * .31)); vec3 c = m.g * mix(vec3(.82, .95, 1.1), vec3(1.1, 1., .84), m.b) * (nCityA + nCityS * max(0., -dot(r.xz / flat_, nCityD.xz))) * mix(.8, mix(1., .5, pane), near);
+        if (nNight > 0.) c += vec3(1., .76, .46) * nNight * mix(.14, pane * step(.6, ah(floor(vec2((q.x + q.z) * .31, q.y / 3.6)))) * .7, near); sum += c * a * left; left *= 1. - a; }
+      t *= 1.21; }
+    float land = smoothstep(rough * .25 + .012, -rough * .25 - .012, r.y); sum += (nCityA * .8 + nCityS * .3 * nCityD.y) * vec3(.13, .125, .115) * land * left; left *= 1. - land; return vec4(sum, 1. - left); }
+#endif
   // a room seen through a lit pane: p is the place on the pane, d the view direction in room lengths with z going in, r a number of its own
   vec3 room(vec2 p, vec3 d, float r, float office, vec3 lc){
     d = mix(d, vec3(.001), vec3(lessThan(abs(d), vec3(.001)))); vec3 t = (step(0., d) - vec3(p, 0.)) / d; float m = min(t.x, min(t.y, t.z)); vec3 h = vec3(p, 0.) + d * m, wall = mix(vec3(.92, .84, .7), mix(vec3(.6, .74, .7), vec3(.78, .66, .62), step(.5, fract(r * 17.))), step(.45, fract(r * 7.3))) * (1. - .25 * office), c; float lamp = 0.;
@@ -50,20 +61,24 @@
   float sharpSun(vec3 q, vec2 slope){ // soft where the caster is far from the surface, crisp where it touches
     const float PX = ${window.MOBILE ? '1. / 1024.' : '1. / 2048.'}; float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, z = q.z + directionalLightShadows[1].shadowBias, r = 1.5, lit = 0.;
   #if ${window.MOBILE ? 0 : 1}
-    float sum = 0., n = 0.; for (int i = 0; i < 6; i++) { float f = sqrt((float(i) + .5) / 6.) * 15., t = float(i) * 2.39996 + a; vec2 o = vec2(cos(t), sin(t)) * f * PX; float d = unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.)); if (d < z + dot(o, slope) - f * 1e-6) { sum += d; n++; } }
-    if (n < .5) return 1.; r = clamp((z - sum / n) * /*NEAR*/ * .02, 1.3, 16.);
-    const int TAPS = 10;
+    float sum = 0., n = 0.; for (int i = 0; i < 8; i++) { float f = sqrt((float(i) + .5) / 8.) * 30., t = float(i) * 2.39996 + a; vec2 o = vec2(cos(t), sin(t)) * f * PX; float d = unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.)); if (d < z + dot(o, slope) - f * 1e-6) { sum += d; n++; } }
+    if (n < .5) return 1.; r = clamp((z - sum / n) * /*NEAR*/ * .02, 1.3, 38.);
+    const int TAPS = 16;
   #else
     const int TAPS = 5;
   #endif
     for (int i = 0; i < TAPS; i++) { float f = sqrt((float(i) + .5) / float(TAPS)) * r, t = float(i) * 2.39996 + a; vec2 o = vec2(cos(t), sin(t)) * f * PX; lit += step(z + dot(o, slope) - f * 2e-6, unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.))); }
     return lit / float(TAPS);
   }
-  float wideSun(){ // the wide map: eight samples on a turned disc, fading out at the rim
+  float wideSun(){ // the wide map: the same rule on a coarser map, fading out at the rim
     vec3 q = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w; vec2 rim = abs(q.xy - .5) * 2.; float m = max(rim.x, rim.y); if (m > .99 || q.z > 1.) return 1.;
-    float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, z = q.z + directionalLightShadows[0].shadowBias, lit = 0.; vec2 px = 1.6 / directionalLightShadows[0].shadowMapSize;
-    for (int i = 0; i < 8; i++) { float t = float(i) * 2.39996 + a; lit += step(z, unpackRGBAToDepth(textureLod(directionalShadowMap[0], q.xy + vec2(cos(t), sin(t)) * sqrt((float(i) + .5) / 8.) * px, 0.))); }
-    return mix(1., lit / 8., 1. - smoothstep(.82, .99, m));
+    float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, z = q.z + directionalLightShadows[0].shadowBias, lit = 0., r = 1.6; vec2 px = 1. / directionalLightShadows[0].shadowMapSize;
+  #if ${window.MOBILE ? 0 : 1}
+    float sum = 0., n = 0.; for (int i = 0; i < 6; i++) { float t = float(i) * 2.39996 + a, f = sqrt((float(i) + .5) / 6.) * 6., d = unpackRGBAToDepth(textureLod(directionalShadowMap[0], q.xy + vec2(cos(t), sin(t)) * f * px, 0.)); if (d < z - f * 4e-5) { sum += d; n++; } }
+    if (n < .5) return 1.; r = clamp((z - sum / n) * /*FAR*/ * .02, 1.4, 8.);
+  #endif
+    for (int i = 0; i < 12; i++) { float t = float(i) * 2.39996 + a, f = sqrt((float(i) + .5) / 12.) * r; lit += step(z - max(f - 1.6, 0.) * 4e-5, unpackRGBAToDepth(textureLod(directionalShadowMap[0], q.xy + vec2(cos(t), sin(t)) * f * px, 0.))); }
+    return mix(1., lit / 12., 1. - smoothstep(.82, .99, m));
   }
 #ifdef L_SHADOW
   float sunShadow(float facing){ if (facing <= 0.) return 1.; vec3 q = vDirectionalShadowCoord[1].xyz; vec2 rim = abs(q.xy - .5) * 2.; float lit = 0.; if (max(rim.x, rim.y) < .96 && q.z < 1.) { float z = q.z + directionalLightShadows[1].shadowBias; for (int i = 0; i < 4; i++) { vec2 o = (vec2(i & 1, i >> 1) - .5) * 1.4 / 1024.; lit += step(z, unpackRGBAToDepth(textureLod(directionalShadowMap[1], q.xy + o, 0.))); } return lit * .25; }
@@ -167,9 +182,18 @@
   }
 #endif
 `;
+  C.lights_fragment_maps += `
+#if defined(STANDARD) && defined(USE_ENVMAP) && defined(RE_IndirectSpecular) && !defined(L_ENV) && !defined(AIR_GROUND) && !defined(AIR_WATER)
+  if (roughnessFactor < .5) { vec4 cy = cityRay(vNW + nN * 3.5, inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), material.roughness); cy *= 1. - smoothstep(.35, .5, roughnessFactor); radiance = radiance * (1. - cy.a) + cy.rgb;
+  #ifdef USE_CLEARCOAT
+    clearcoatRadiance = clearcoatRadiance * (1. - cy.a) + cy.rgb;
+  #endif
+  }
+#endif
+`;
   C.aomap_fragment += `
 #ifdef STANDARD
-  #if !defined(AIR_GROUND) && !defined(AIR_WATER)
+  #if !defined(AIR_GROUND) && !defined(AIR_WATER) && defined(L_ENV)
   if (roughnessFactor < .5) { // the city round about, in anything shiny: a rough skyline standing in front of the sky, and the ground below it
     vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9. + (vNW.x + vNW.z) * .012, b0 = floor(az), bh = mix(ah(vec2(b0, 3.)), ah(vec2(b0 + 1., 3.)), smoothstep(.9, 1., fract(az))), blur = .012 + roughnessFactor * .3, sky = smoothstep(-blur, blur, rw.y - .05 - .24 * bh * bh), land = smoothstep(-.03 - blur, .03 + blur, rw.y);
     vec3 city = mix(vec3(.3, .29, .27), mix(vec3(.4, .4, .42), vec3(.72, .66, .58), ah(vec2(b0, 8.))) * (.8 + .35 * step(.5, fract(rw.y * 42.))), land); city = mix(city, vec3(1.), max(sky, smoothstep(.3, .5, roughnessFactor))); reflectedLight.indirectSpecular *= city;
@@ -253,7 +277,12 @@
 
   // ------------------------------------------------------------------ street lamps
   let fixed, moving, pools, renderer, scene, sun;
-  function lamps() {
+  function cityMap() { // from above: red is the height (square root, 180 m is full), green how light the walls are, blue how warm
+    const W = window.World, b = W.bounds, N = 2048, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), sx = N / (b.x1 - b.x0), sz = N / (b.z1 - b.z0); g.fillStyle = 'rgb(0,120,120)'; g.fillRect(0, 0, N, N);
+    for (const q of W.buildings.filter(q => !q.skip && q.h > 1).sort((p, q) => p.h - q.h)) { const n = Math.abs(Math.sin(q.cx * 12.9898 + q.cz * 78.233) * 43758.5453) % 1, glass = q.style === 'office' || q.h > 24, v = glass ? 95 + 70 * n : 130 + 75 * n; g.fillStyle = 'rgb(' + Math.round(Math.sqrt(Math.min(1, q.h / 180)) * 255) + ',' + Math.round(v) + ',' + Math.round(glass ? 40 + 70 * n : 150 + 90 * n) + ')'; g.beginPath(); for (const o of [q.o].concat(q.hs || [])) { o.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] - b.x0) * sx, (p[1] - b.z0) * sz)); g.closePath(); } g.fill('evenodd'); }
+    const t = new T.CanvasTexture(c); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; U.nCity.value = t;
+  }
+  function lamps() { if (!window.LITE) cityMap();
     const W = window.World, S = window.Street.items, L = [], b = W.bounds, w = b.x1 - b.x0, h = b.z1 - b.z0, N = window.MOBILE ? 1024 : 2048;
     for (const l of W.lamps) { const x = l.x - Math.cos(l.r) * 2.2, z = l.z + Math.sin(l.r) * 2.2; L.push([x, l.y ? l.y + 8.75 : 8.75, z, 17, 1, .74, .44, 1]); }
     for (const p of W.medians) L.push([p[0], 9.5, p[1], 19, 1, .8, .55, .85]); // tubes under the metro line
@@ -291,6 +320,7 @@
     su.sun.value.copy(S.dir); su.moon.value.copy(moon); su.haze.value.copy(t.haze); su.top.value.copy(t.top); su.low.value.copy(t.haze); su.cover.value = wet; su.glow.value.set(...t.glow).multiplyScalar(step(-9, 2, e)); su.part.value.set(m.day * (1 - wet), m.evening * (1 - wet), m.night * (1 - wet), wet); su.bright.value.set(SHINE.day, SHINE.low * (.1 + .9 * step(-11, 6, e)), SHINE.night, SHINE.rain.day * m.day + SHINE.rain.evening * m.evening + SHINE.rain.night * m.night); su.tint.value.set(1 + .1 * m.evening + .15 * m.night, 1, 1 - .08 * m.evening);
     { const k = (1 - wet) * step(-2, 1, e), r = 1 - step(1, 24, e); su.disc.value.set(k, k * (.93 - .4 * r), k * (.8 - .66 * r)); su.seenMoon.value = (1 - wet) * step(-2, -9, e) * .9; }
     scene.environment = S.light(renderer, X.time + wet + su.photo.value, t.envLow, t.envTop); scene.environmentIntensity = t.env; { const h = t.haze, c = new T.Color(...t.cloud); U.nSkyT.value.copy(t.envTop).lerp(h, .55).lerp(c, wet ? .5 : .12); U.nSkyB.value.copy(t.envLow).lerp(h, .12); } /* light from the sky in two colours, for the light way of drawing */
+    { const a = U.nSkyT.value, c = sun.color, k = sun.intensity / Math.PI; U.nCityA.value.set(a.r, a.g, a.b).multiplyScalar(t.env * .85); U.nCityS.value.set(c.r * k, c.g * k, c.b * k); U.nCityD.value.copy(lit); }
     scene.fog.color.copy(t.haze); scene.fog.density = wet ? .0019 : .00085; renderer.toneMappingExposure = X.expo = t.exp; X.night = t.lamps < .004 ? 0 : t.lamps; U.nNight.value = X.night; U.nWet.value = wet; X.tone.set(...t.tone); gu.power.value = X.night; gu.haze.value = wet ? .003 : .0012; if (X.aim) X.aim(lit); fixed.visible = X.night > 0; if (!X.night) { moving.visible = pools.visible = false; }
   };
   X.cuts = 0; // jumps in time or weather: the eye does not adapt slowly to those

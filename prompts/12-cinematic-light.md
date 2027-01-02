@@ -65,3 +65,17 @@ The owner added: show the sun, let it travel as it really does, with lens flare.
 - **Cost:** 0.2 ms when the clock moves on, 1 to 2.5 ms when the light of the sky is made anew, every few seconds.
 - **Settings:** time of day, speed of the sun (still, real time, a day in 48 or 12 minutes), lens flare.
 - **Limits:** the clouds turn with the sun. No lens flare on low quality, and so none on phones. Near the sun the photos are burnt out, so at noon the disc sits in a white patch.
+
+### 2. Environment map
+Not built as written. A cube picture of the street costs about as much for each side as the puddle mirror, which already causes the late pictures. Instead every building's height and tone is painted once into a map seen from above, and the shader follows each reflected ray across it in 24 steps. All cars and glass fronts get it, with no extra drawing and no jumps. Checked with a mirror ball at six places.
+**Limits:** buildings only, no trees, vehicles or flyovers; wall colours in the reflection are guessed. On the matt parts of a car the difference is small. Phones and weak chips keep the invented skyline.
+
+### 3. Ambient occlusion
+Twelve samples within 1.7 m at half size, smoothed along edges. About 0.6 ms. High quality only. It works on the finished picture, so it weakens itself on brightly lit places instead of knowing what is sunlight. Nothing under flyovers beyond 1.7 m.
+
+### 4. Soft shadow
+Both maps look for what throws the shadow and widen the edge with its distance: up to 0.8 m near the car, 0.9 m beyond. No measurable cost. Fine grain can show in the widest edges.
+
+**Speed of steps 1 to 4**, night, rain, heavy traffic: typical picture about 2 ms longer. Step 8 has to win that back.
+
+**Pauses**, found with the new `-trace` option of `run.ps1`: the first rain needed a shadow shader for umbrellas (0.4 s), now prepared while loading. Left over are pauses of 0.2 to 0.9 s in the first seconds, when the browser prepares its own drawing of the page on a new profile. Probably rarer for returning players, not checked.

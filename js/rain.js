@@ -21,6 +21,7 @@
   }
   X.init = function (r, s) { renderer = r; scene = s; build(); s.add(X.group); mcam = new T.PerspectiveCamera(); };
 
+  X.prepare = () => { umb.count = 1; umb.setMatrixAt(0, new T.Matrix4().makeTranslation(window.Game ? window.Game.car.x : 0, 0, window.Game ? window.Game.car.z : 0)); umb.instanceMatrix.needsUpdate = true; }; // one umbrella, so that its shaders are ready before the first rain
   X.step = function (dt, car) {
     if (!A.wet) return;
     if ((ct -= dt) <= 0) { ct = .2; const c = u.cam.value; let up = false; for (const s of window.World.util.roadGrid.at(c.x, c.z)) if (s.r.bridge) { const n = window.World.nearest(s, c.x, c.z), h = s.ah + (s.bh - s.ah) * n.t; if (n.d < s.hw && h > c.y + 1) up = true; } for (const S of window.Metro.stations) { const l = S.loc(c.x, c.z); if (Math.abs(l[0]) < S.HL && Math.abs(l[1]) < 9) up = true; } X.sheltered = up; }

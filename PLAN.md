@@ -410,9 +410,9 @@ Speed on the GTX 1650, milliseconds a picture, before and after 9.2 to 9.8: road
 The owner's list of 2 January 2027, one step at a time. The full prompt, with limits and results, is `prompts/12-cinematic-light.md`.
 
 - [x] 12.1. HDRI sky: four photographed skies, and the real sun of Hyderabad moving through them (`js/sun.js`), with the moon, morning to night without breaks, and lens flare. Test: `tools/tests/sun.js`
-- [ ] 12.2. Environment map: the real street in car paint and glass
-- [ ] 12.3. Ambient occlusion
-- [ ] 12.4. Soft shadow
+- [x] 12.2. Environment map: the real skyline in car paint and glass, from a map of every building's height, without extra drawing
+- [x] 12.3. Ambient occlusion, high quality only
+- [x] 12.4. Soft shadow: one rule for the near and the wide map
 - [ ] 12.5. Texture
 - [ ] 12.6. Normal maps
 - [ ] 12.7. Water shader
