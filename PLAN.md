@@ -405,6 +405,22 @@ Measured on the GTX 1650 at 1896 by 988, full quality, one picture from start to
 
 Speed on the GTX 1650, milliseconds a picture, before and after 9.2 to 9.8: road dry 11.1 and 11.1, road in rain 14.3 to 15.9 and 13.3, bridge dry 9.1 and 10.9, bridge in rain 10.5 to 11.7 and 12.2. The ground is drawn from the top layer down and in tiles, so what a road covers is not shaded. Not timed yet: night, the Intel chip, a real phone. Memory while loading peaked at about 3.1 GB on the laptop (2.8 GB before the hills); now about 2.6 GB. Imitating a phone: 2.6 GB before, 1.9 to 2.5 GB now. What was done: corners shared between triangles (5.3 to 2.7 million), one channel for the sheet of names and two for the wall reliefs, no second copy of pictures and shapes once the graphics card has them, and plain growing memory instead of lists while building. Still too much for small phones: more of 8.3. A pause of a third of a second at HITEC City station is gone, because materials of far things are now prepared while loading, which takes about 3 s longer.
 
+## Stage 12: Cinematic light
+
+The owner's list of 2 January 2027, one step at a time. The full prompt, with limits and results, is `prompts/12-cinematic-light.md`.
+
+- [x] 12.1. HDRI sky: four photographed skies, and the real sun of Hyderabad moving through them (`js/sun.js`), with the moon, morning to night without breaks, and lens flare. Test: `tools/tests/sun.js`
+- [ ] 12.2. Environment map: the real street in car paint and glass
+- [ ] 12.3. Ambient occlusion
+- [ ] 12.4. Soft shadow
+- [ ] 12.5. Texture
+- [ ] 12.6. Normal maps
+- [ ] 12.7. Water shader
+- [ ] 12.8. Planar reflection: cheaper and sharper
+- [ ] 12.9. Volumetric light
+- [ ] 12.10. Particles
+- [ ] 12.11. Path tracing, as a photo mode
+
 ## How the work is split
 - The orchestrator alone edits shared files: `index.html`, `js/world.js`, `js/street.js`, `js/main.js`, `js/car.js`, `data/` and this plan.
 - At most 3 subagents run at once, on photo research and landmarks. Each writes only its own `js/landmarks/<name>.js` and `reference/<name>/`.

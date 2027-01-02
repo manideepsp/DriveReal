@@ -8,7 +8,7 @@
   function go(p, ms) { box.style.setProperty('--ms', Math.round(ms) + 'ms'); box.style.setProperty('--p', p.toFixed(4)); }
   const tell = p => box.setAttribute('aria-valuenow', Math.round(p * 100));
 
-  const BIG = { three: 1295, map: 1119, heights: 127 }, ALL = 3240; let got = 0; // sizes in KB; the other files are about 20 each
+  const BIG = { three: 1295, map: 1119, heights: 127, sky: 1404 }, ALL = 4660; let got = 0; // sizes in KB; the other files are about 20 each
   const came = e => { if (e.target.tagName !== 'SCRIPT') return; const n = /(\w+)\.js/.exec(e.target.src); got += n && BIG[n[1]] || 20; const p = FILES * Math.min(1, got / ALL); go(p, 400); tell(p); };
   document.addEventListener('load', came, true);
   L.fail = s => { text.textContent = s; box.classList.add('failed'); };

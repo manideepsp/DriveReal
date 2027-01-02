@@ -50,13 +50,18 @@
     // The eye: average brightness of the picture (r, as a logarithm) and the exposure that follows from it (g), in one pixel that moves slowly to its new value
     eye = pass({ t: { value: null }, tO: { value: null }, k: { value: 1 }, key: { value: .2 }, give: { value: new T.Vector2(1, 1) }, sh: { value: 0 } }, 'uniform sampler2D t, tO; uniform float k, key, sh; uniform vec2 give; varying vec2 u; void main(){ float s = 0., n = 0.; for (int y = 0; y < 12; y++) for (int x = 0; x < 16; x++) { vec2 p = (vec2(x, y) + .5 + .4 * vec2(sin(sh + float(y)), cos(sh + float(x)))) / vec2(16., 12.); float w = 1.2 - length(p - vec2(.5, .45)); s += log(clamp(dot(texture2D(t, p).rgb, vec3(.2126, .7152, .0722)), .004, 4.)) * w; n += w; } s /= n; float o = texture2D(tO, vec2(.5)).r; if (k < 1.) s = mix(o, s, k); gl_FragColor = vec4(s, clamp(pow(key / exp(s), .4), give.x, give.y), 0., 1.); }');
     { const o = { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }; if (!r.extensions.has('EXT_color_buffer_float')) o.type = T.HalfFloatType; seenLight = [new T.WebGLRenderTarget(1, 1, o), new T.WebGLRenderTarget(1, 1, o)]; }
-    last = pass({ drops: { value: 0 }, time: A.u.nTime, tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, tE: { value: null }, white: { value: new T.Vector3() }, dark: { value: new T.Vector3() }, light: { value: new T.Vector3() }, expo: { value: 1 }, leaf: { value: 0 }, grain: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, eyeY: { value: 1 }, amount: { value: 0 }, tM: { value: null }, tN: { value: null }, res: { value: new T.Vector2() }, tpx: { value: new T.Vector2() } }, `
-      uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 white, dark, light; uniform float expo, leaf, grain; uniform sampler2D tE; uniform mat4 inv; uniform vec2 res, tpx; uniform sampler2D tM, tN; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol, drops, time;
+    last = pass({ sunAt: { value: new T.Vector3() }, sunC: { value: new T.Vector3() }, drops: { value: 0 }, time: A.u.nTime, tV: { value: null }, vpx: { value: new T.Vector2(1, 1) }, vol: { value: 0 }, t: { value: null }, tB: { value: null }, tD: { value: null }, glow: { value: 0 }, tE: { value: null }, white: { value: new T.Vector3() }, dark: { value: new T.Vector3() }, light: { value: new T.Vector3() }, expo: { value: 1 }, leaf: { value: 0 }, grain: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, edge: { value: 0 }, seed: { value: 0 }, inv: { value: new T.Matrix4() }, eyeY: { value: 1 }, amount: { value: 0 }, tM: { value: null }, tN: { value: null }, res: { value: new T.Vector2() }, tpx: { value: new T.Vector2() } }, `
+      varying float vSun; uniform vec3 sunAt, sunC; uniform sampler2D t, tB, tD; uniform float glow, sat, con, edge, seed, eyeY, amount; uniform vec3 white, dark, light; uniform float expo, leaf, grain; uniform sampler2D tE; uniform mat4 inv; uniform vec2 res, tpx; uniform sampler2D tM, tN; varying vec2 u; uniform sampler2D tV; uniform vec2 vpx; uniform float vol, drops, time;
       ${AT}
       // raindrops on the camera: each shows the view behind it upside down, as a small ball of water does. xy: how far to look aside, z: shine at the rim
       vec4 hs(vec3 p){ vec4 q = fract(vec4(p.xyx, p.z) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
       vec3 lens(float n, float seed, float share){ vec2 g = vec2(u.x * res.x / res.y, u.y) * n, i = floor(g); float a = hs(vec3(i, seed)).x, tt = time * (.1 + .12 * a) + a * 9., l = fract(tt); vec4 r = hs(vec3(i, seed + 3. + floor(tt))); if (r.x > share * drops) return vec3(0.);
         vec2 d = g - i - .5 - (r.yz - .5) * .46; d.y += l * l * .2 * r.w; d.x += sin(d.y * 9. + a * 6.) * .012; d.y *= .84; float R = (.09 + .15 * r.w) * smoothstep(0., .03, l) * (1. - l * l * l); vec2 q = d / max(R, 1e-3); float e = length(q), m = 1. - smoothstep(.78, 1., e); return vec3(-q * (.35 + .65 * e * e) * m * vec2(res.y / res.x, 1.) * R / n * 3.4, m * (q.y * .22 * e - .3 * smoothstep(.6, 1., e))); }
+      // The sun in the lens: a star of light round it, a ring, and a chain of reflections of the iris on the line through the middle of the picture
+      float iris(vec2 p, float r){ p = abs(p); float e = max(p.x * .866 + p.y * .5, p.y) / r; return smoothstep(1.06, .9, e) * (.45 + .55 * smoothstep(.2, 1., e)); }
+      vec3 flare(vec2 q){ vec2 k = vec2(res.x / res.y, 1.), p = (q - .5) * k, s = (sunAt.xy - .5) * k, d = p - s; float r = length(d), a = atan(d.y, d.x); vec3 f = sunC * (.006 / (r * r * 14. + .03) + .3 * pow(abs(cos(a * 3. + .4)), 110.) * exp(-r * 6.) + .1 * pow(abs(cos(a * 7. + 1.1)), 40.) * exp(-r * 7.));
+        for (int i = 0; i < 3; i++) f[i] += sunC[i] * .05 * exp(-pow((r - .33 - .013 * float(i)) * 55., 2.)); // ring, red inside
+        f += vec3(.9, .55, .3) * iris(p + s * .32, .035) * .2 + vec3(.35, .8, .55) * iris(p + s * .55, .06) * .11 + vec3(.5, .5, 1.) * iris(p + s * .95, .11) * .08 + vec3(1., .6, .35) * iris(p + s * 1.35, .045) * .16 + vec3(.4, .75, 1.) * iris(p + s * 1.8, .2) * .05 + vec3(.9, .95, 1.) * iris(p - s * .45, .016) * .25; return f * sunAt.z * vSun; }
       float h(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
       void main(){ vec3 ln = drops > 0. ? lens(6., 1., .34) + lens(13., 5., .3) + lens(27., 9., .22) : vec3(0.); vec2 seenAt = clamp(u + ln.xy, 0., 1.);
       #define u seenAt
@@ -68,7 +73,7 @@
             float w = front * clamp(1. - d / ly, 0., 1.) + back * clamp(1. - d / lx, 0., 1.) + (1. - smoothstep(.95 * lx, 1.05 * lx, d)) * (1. - smoothstep(.95 * ly, 1.05 * ly, d)) * 2.; c += texture2D(t, p).rgb * w; n += w; } c /= n; } }
     #endif
         if (vol > 0.) { float L = length(at(u)), n = 1e-7; vec3 a = vec3(0.); vec2 g = u * vpx - .5, i0 = floor(g), fr = g - i0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1); vec4 q = textureLod(tV, (i0 + o + .5) / vpx, 0.); float w = mix(1. - fr.x, fr.x, o.x) * mix(1. - fr.y, fr.y, o.y) * exp(-abs(q.a - min(L, 4000.)) / (.3 + L * .06)) + 1e-4; a += q.rgb * w; n += w; } c += a / n; } // light in the air, brought up to full size without crossing edges
-        c += texture2D(tB, u).rgb * glow; vec2 e = u - .5; c *= (1. - edge * smoothstep(.12, .62, dot(e, e) * 1.25)) * (1. + ln.z);
+        c += texture2D(tB, u).rgb * glow; if (vSun * sunAt.z > .002) c += flare(u); vec2 e = u - .5; c *= (1. - edge * smoothstep(.12, .62, dot(e, e) * 1.25)) * (1. + ln.z);
         vec3 v = c * white; float leafy = clamp((v.g - max(v.r, v.b)) / max(v.g, .001), 0., 1.) * leaf; v = vec3(v.r + v.g * leafy * .34, v.g * (1. - leafy * .2), v.b + v.g * leafy * .1);
         gl_FragColor = vec4(max(v, 0.) * expo * texture2D(tE, vec2(.5)).g, 1.);
         #include <tonemapping_fragment>
@@ -77,7 +82,7 @@
         float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, sat); c += dark * (1. - smoothstep(0., .5, l)) + light * smoothstep(.45, .95, l);
         c += (h(gl_FragCoord.xy + seed) + h(gl_FragCoord.yx * 1.37 + seed * 1.7 + 31.) - 1.) * grain * (1. - .75 * l) * smoothstep(0., .06, l + .02) + (h(gl_FragCoord.xy + seed) - .5) / 255.;
         gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
-      }`, { toneMapped: true });    X.set(X.level);
+      }`, { toneMapped: true, vertexShader: 'varying vec2 u; varying float vSun; uniform vec3 sunAt; uniform sampler2D tD; uniform vec2 res; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); vSun = 0.; if (sunAt.z > 0.) for (int i = 0; i < 16; i++) { float f = sqrt((float(i) + .5) / 16.) * .017, a = float(i) * 2.39996; vec2 p = sunAt.xy + vec2(cos(a) * res.y / res.x, sin(a)) * f; vSun += p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1. ? .6 / 16. : step(.9999999, textureLod(tD, p, 0.).r) / 16.; } }' }); // how much of the sun is not hidden: asked of the depth picture at the four corners only    X.set(X.level);
   };
   function fit() {
     renderer.getDrawingBufferSize(size); const w = size.x, h = size.y; if (rt && rt.width === w && rt.height === h) return; free();
@@ -115,7 +120,7 @@
     X.warmed = { firsts, firstMs: Math.round(t4 - t3), tidied, tidyMs: Math.round(performance.now() - t4), programs: list.length - before, ms: Math.round(t1 - t0), readyMs: Math.round(t2 - t1), textures: pics.size, textureMs: Math.round(performance.now() - t2) };
   };
   // How much light the air holds. sun: per metre in sunlight; lamp and beam: per metre in the light of a lamp
-  const AIR = { day: { sun: .0016, lamp: 0, beam: 0 }, evening: { sun: .008, lamp: .0008, beam: .02, cone: .03 }, night: { sun: 0, lamp: .0012, beam: .024, cone: .048 } }; X.air = AIR; X.volume = true;
+  const AIR = { day: { sun: .0016, lamp: 0, beam: 0, cone: 0 }, evening: { sun: .0055, lamp: .0008, beam: .02, cone: .03 }, night: { sun: 0, lamp: .0012, beam: .024, cone: .048 } }; X.air = AIR; X.volume = true;
   let pick = [], pt = 0; // the nearest lamps, looked up every few frames; those at the edge of the choice fade, so none pops in
   function nearLamps(p) {
     const a = A.lampAt, P = a.position.array, C = a.color.array, v = air.uniforms, D = i => Math.hypot(P[i * 3] - p.x, P[i * 3 + 1] - p.y, P[i * 3 + 2] - p.z);
@@ -123,7 +128,7 @@
     for (let k = 0; k < LAMPS; k++) { const i = pick[k], q = v.lc.value[k]; if (i === undefined) { q.w = 0; continue; } const big = a.size.array[i] > 2; v.lp.value[k].set(P[i * 3], P[i * 3 + 1] + window.Hills.up(P[i * 3], P[i * 3 + 2], P[i * 3 + 1]), P[i * 3 + 2], big ? 10 : 5); q.set(C[i * 3], C[i * 3 + 1], C[i * 3 + 2], (big ? 1 : .4) * Math.min(1, Math.max(0, (pick.edge - D(i)) / (pick.edge * .3)))); }
   }
   function volume(p, car, n) {
-    const k = AIR[A.time], v = air.uniforms, wet = !!A.wet, sm = A.sun.shadow.map, sun = !wet && k.sun > 0 && sm ? k.sun : 0, dark = A.night > 0; n.vol.value = X.volume && (sun || dark) ? 1 : 0; if (!n.vol.value) return;
+    const k = A.blend(t => AIR[t]), v = air.uniforms, wet = !!A.wet, sm = A.sun.shadow.map, sun = !wet && k.sun > 0 && sm ? k.sun : 0, dark = A.night > 0; n.vol.value = X.volume && (sun || dark) ? 1 : 0; if (!n.vol.value) return;
     v.tD.value = rt.depthTexture; v.inv.value.copy(n.inv.value); v.eye.value.copy(p); v.eyeY.value = p.y; v.base.value = car.y + window.Hills.up(car.x, car.z, car.y); v.sm.value = sm && sm.texture; v.smM.value.copy(A.sun.shadow.matrix); v.sun.value.copy(A.sun.position).sub(A.sun.target.position).normalize(); const c = A.sun.color, s = sun * A.sun.intensity; v.sunC.value.set(c.r * s, c.g * s, c.b * s);
     const m = wet ? 1.6 : 1; v.lampC.value = dark ? (k.lamp || .0004) * m : 0; v.beamC.value = dark ? (k.beam || .008) * m : 0; v.coneC.value = dark ? (k.cone || .006) * m : 0; if (dark) nearLamps(p); const c0 = A.u.nCar.value, d0 = A.u.nDir.value; const up = (x, y, z) => y + window.Hills.up(x, z, y); v.hp.value[0].set(c0.x, up(c0.x, c0.y, c0.z), c0.z, c0.w); v.hd.value[0].set(d0.x, d0.y, 0, 0); const near = A.beams.sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < BEAMS; i++) { const b = dark && window.Traffic.level ? near[i - 1] : null; if (b) { v.hp.value[i].set(b[1], up(b[1], b[2], b[3]), b[3], b[6] * Math.min(1, (80 - b[0]) / 20)); v.hd.value[i].set(b[4], b[5], 0, 0); } else v.hp.value[i].w = 0; }
@@ -138,20 +143,20 @@
     v.nb.value = k; run(speed, null, vel[0]); run(tile, vel[0], vel[1]); run(around, vel[1], vel[2]); n.tM.value = vel[0].texture; n.tN.value = vel[2].texture; n.res.value.set(rt.width, rt.height); n.tpx.value.set(1 / vel[2].width, 1 / vel[2].height);
   }
 
-  const now = new T.Matrix4(), turn = new T.Matrix4();
+  X.flare = 1; const at3 = new T.Vector3(), now = new T.Matrix4(), turn = new T.Matrix4();
   X.draw = function (camera, car, dt) {
-    renderer.toneMappingExposure = A.expo * (X.level ? 1 : LOOK[A.time + (A.wet ? ' wet' : '')].low); if (!X.level) { renderer.render(scene, camera); X.calls = renderer.info.render.calls; return; }
+    const k = A.blend(t => LOOK[t + (A.wet ? ' wet' : '')]); renderer.toneMappingExposure = A.expo * (X.level ? 1 : k.low); if (!X.level) { renderer.render(scene, camera); X.calls = renderer.info.render.calls; return; }
     fit(); renderer.setRenderTarget(rt); renderer.render(scene, camera); X.calls = renderer.info.render.calls;
-    const name = A.time + (A.wet ? ' wet' : ''), k = LOOK[name], n = last.uniforms, clear = renderer.autoClear; renderer.autoClear = false; first.uniforms.from.value = k.from;
+    const n = last.uniforms, clear = renderer.autoClear; renderer.autoClear = false; first.uniforms.from.value = k.from;
     run(first, rt, mips[0]); for (let i = 1; i < LEVELS; i++) run(down, mips[i - 1], mips[i]); for (let i = LEVELS - 1; i > 0; i--) run(up, mips[i], mips[i - 1]);
     n.t.value = rt.texture; n.tB.value = mips[0].texture; n.glow.value = k.glow; for (const q of ['white', 'dark', 'light']) n[q].value.set(...k[q]); for (const q of ['expo', 'leaf', 'grain', 'sat', 'con', 'edge']) n[q].value = k[q];
-    { const e = eye.uniforms, cut = lookNow !== name || !seen || seen.p.distanceTo(camera.position) > 6; lookNow = name; e.tO.value = seenLight[0].texture; e.k.value = cut ? 1 : dt > 0 ? 1 - Math.exp(-dt * 1.3) : 1e-6; e.key.value = k.key; e.give.value.set(...k.give); e.sh.value = (e.sh.value + .7) % 62.8; run(eye, rt, seenLight[1]); seenLight.reverse(); n.tE.value = seenLight[0].texture; X.eye = seenLight[0]; } n.seed.value = (n.seed.value + 5.588) % 64;
+    { const e = eye.uniforms, cut = lookNow !== A.cuts || !seen || seen.p.distanceTo(camera.position) > 6; lookNow = A.cuts; e.tO.value = seenLight[0].texture; e.k.value = cut ? 1 : dt > 0 ? 1 - Math.exp(-dt * 1.3) : 1e-6; e.key.value = k.key; e.give.value.set(...k.give); e.sh.value = (e.sh.value + .7) % 62.8; run(eye, rt, seenLight[1]); seenLight.reverse(); n.tE.value = seenLight[0].texture; X.eye = seenLight[0]; } n.seed.value = (n.seed.value + 5.588) % 64;
     { const p = camera.position; turn.copy(camera.matrixWorldInverse).setPosition(0, 0, 0); now.multiplyMatrices(camera.projectionMatrix, turn); n.tD.value = rt.depthTexture; n.inv.value.copy(now).invert(); n.eyeY.value = p.y; volume(p, car, n); }
     if (X.level < 2) { seen = seen || { m: new T.Matrix4(), p: new T.Vector3(), c: new T.Vector3() }; seen.p.copy(camera.position); seen.base = window.Hills.base; }
     if (X.level === 2) { // where each point was on screen a moment ago, for a shutter open 1/80 s
       const p = camera.position;
       const far = !seen || seen.p.distanceTo(p) > 6; n.amount.value = far || dt <= 0 ? 0 : Math.min(1.5, .0125 / dt); if (n.amount.value > 0) speeds(p, car, dt, n); seen = seen || { m: new T.Matrix4(), p: new T.Vector3(), c: new T.Vector3() }; seen.m.copy(now); seen.p.copy(p); seen.base = window.Hills.base; seen.c.copy(car); X.blur = n.amount.value;
     }
-    n.drops.value = A.wet ? window.Rain.lens * (1 - window.Rain.cover) : 0; n.res.value.set(rt.width, rt.height); run(last, null, null); renderer.autoClear = clear;
+    { const S = window.Sun, d = S.u.disc.value, k = X.flare && d.x > 0 ? 1 : 0, v = at3.copy(S.dir).transformDirection(camera.matrixWorldInverse); n.sunAt.value.z = 0; if (k && v.z < -.1) { v.applyMatrix4(camera.projectionMatrix); const x = v.x * .5 + .5, y = v.y * .5 + .5, off = Math.max(0, -x, x - 1, -y, y - 1); n.sunAt.value.set(x, y, Math.max(0, 1 - off / .12)); n.sunC.value.copy(d); } } n.drops.value = A.wet ? window.Rain.lens * (1 - window.Rain.cover) : 0; n.res.value.set(rt.width, rt.height); run(last, null, null); renderer.autoClear = clear;
   };
 })();

@@ -48,7 +48,7 @@
     if (e.code === 'KeyC') { view = (view + 1) % 3; snap = true; }
     if (e.code === 'KeyB') toggleMatch();
     if (e.code === 'KeyT') { const X = window.Traffic; X.setLevel((X.level + 1) % 3); toast('Traffic: ' + X.names[X.level]); }
-    if (e.code === 'KeyK') { const l = ['day', 'evening', 'night']; Air.setTime(l[(l.indexOf(Air.time) + 1) % 3]); toast('Time: ' + Air.names[Air.time]); }
+    if (e.code === 'KeyK') { const l = ['dawn', 'noon', 'day', 'evening', 'night'], h = window.Sun.hour, t = l.find(n => window.Sun.preset[n]() > h + .05) || l[0]; Air.setTime(t); toast('Time: ' + Air.names[t] + ', ' + window.Sun.text()); }
     if (e.code === 'KeyU') { Air.setWet(!Air.wet); toast(Air.wet ? 'Rain: the road is slippery' : 'Rain: off'); }
     if (e.code === 'KeyV') { const q = window.Effects.chosen; setQuality(q < 0 ? 2 : q - 1); toast('Picture quality: ' + (window.Effects.chosen < 0 ? 'automatic' : window.Effects.names[window.Effects.chosen])); }
     if (e.code === 'KeyR') { car.toRoad(car.x, car.z, 1); snap = true; }
@@ -138,7 +138,7 @@
   function hud(dt) {
     const v = Math.round(Math.abs(car.speed) * 3.6); if (v !== shown) { shown = v; setText('kmh', String(v)); $('arc').setAttribute('stroke-dasharray', Math.min(270, v * 270 / Math.max(180, window.Car.stats(car.kind).top + 10)) + ' 360'); } drawMini();
     if ((hudT -= dt) > 0) return; hudT = .15;
-    setText('road', car.road ? window.Shown(car.road.name) || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
+    setText('clock', window.Sun.text()); setText('road', car.road ? window.Shown(car.road.name) || { service: 'Service road', residential: 'Residential street', living_street: 'Residential street', track: 'Dirt track' }[car.road.type] || 'Unnamed road' : 'Off road');
     const l = W.landmark(car.x, car.z); setText('near', car.edge ? 'Edge of the map' : l ? 'Near ' + l : ''); setText('gear', car.speed < -.3 ? 'R' : 'D');
     if (skin && skin.visible) { const b = W.buildingAhead(car.x, car.z, car.yaw); setText('ahead', b ? 'Ahead: ' + ((b.custom ? window.Shown(b.name) : window.Shown.all(b.name)) || 'unnamed building') + ', ' + (b.custom ? 'modelled by hand' : (b.src === 1 ? '' : 'about ') + b.h.toFixed(b.src === 1 ? 1 : 0) + ' m') + '. Height data: ' + W.SOURCES[b.src] : 'No building ahead'); }
   }
@@ -149,7 +149,7 @@
   }
   // ---------------------------------------------------------------- loop
   const H = 1 / 120; let acc = 0, last = 0, sum = 0, frames = 0, bad = 0, idle = 0, limit = 60, due = 0, calm = 0, since = 99, patience = 15; const steady = () => { sum = frames = 0; bad = -1; };
-  function advance(dt) { acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Lake.step(dt, car.x, car.z); W.bridgeLights(dt, car.x, car.z); window.Rain.step(dt, car); window.Particles.step(dt, car); }
+  function advance(dt) { Air.step(dt); acc += dt; while (acc >= H) { car.step(H, inp); acc -= H; } window.Metro.step(dt, car.x, car.z); window.Traffic.step(dt); window.Lake.step(dt, car.x, car.z); W.bridgeLights(dt, car.x, car.z); window.Rain.step(dt, car); window.Particles.step(dt, car); }
   const seen = { x: 1e9, z: 1e9 };
   function lod() { const p = camera.position; if (Math.hypot(p.x - seen.x, p.z - seen.z) < 6) return; seen.x = p.x; seen.z = p.z; window.Facades.lod(p.x, p.z); W.lod(p.x, p.z); } // what is worth drawing from here
   function draw(dt) { moveCamera(dt); window.Metro.draw(camera); Air.draw(camera, car, dt); window.Traffic.draw(camera); window.Lake.draw(camera); lod(); window.Grass.draw(camera); aimSun(); window.Particles.draw(); window.Rain.draw(camera, car); window.Effects.draw(camera, car, dt); hud(dt); }
@@ -168,7 +168,7 @@
 
   function* parts() {
     yield* W.build(); yield ['Switching on the lights', .612]; scene.add(W.group, window.Traffic.group, window.Metro.group, window.Grass.mesh, window.Lake.group);
-    window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene); W.release(W.group);
+    yield ['Switching on the lights', .613, window.Sun.ready]; window.Rain.init(renderer, scene); window.Particles.init(scene); Air.init(renderer, scene, sunLight); window.Effects.init(renderer, scene); W.release(W.group);
     $('mapbox').append(W.map);
     paintLand(); big.width = W.map.width; big.height = W.map.height;
     if (window.MOBILE) window.Traffic.level = 1; car = new window.Car(); scene.add(car.g); car.toRoad(START.x, START.z, 5); { const l = window.Landmarks.find(l => l.name === 'Durgam Cheruvu Lakefront'); if (l && !window.MANUAL_LOOP) { goTo(l); spin = -3; } } // the first picture is the lake, seen over the car

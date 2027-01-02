@@ -2,7 +2,7 @@
 // All street lamps are painted once into one map seen from above; every lit material reads it, so thousands of lamps cost one texture lookup.
 (function () {
   'use strict';
-  const T = THREE, X = window.Air = { tick: 0, time: 'day', night: 0, wet: 0, names: { day: 'day', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const T = THREE, X = window.Air = { tick: 0, time: 'day', night: 0, wet: 0, mix: { day: 1, evening: 0, night: 0 }, names: { dawn: 'morning', noon: 'noon', day: 'afternoon', evening: 'evening', night: 'night' } }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const white = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); white.needsUpdate = true;
   const U = X.u = { nNight: { value: 0 }, nMap: { value: white }, nBox: { value: new T.Vector4(0, 0, 1, 1) }, nCar: { value: new T.Vector4(0, -99, 0, 0) }, nDir: { value: new T.Vector4(0, 1, 0, 0) }, nWet: { value: 0 }, nTime: { value: 0 }, nMir: { value: white }, nMirM: { value: new T.Matrix4() }, nMirOn: { value: 0 }, nBrk: { value: 0 }, nSkyT: { value: new T.Color() }, nSkyB: { value: new T.Color() }, nMirY: { value: 0 }, nMirLake: { value: 0 }, nCab: { value: new T.Vector4(0, 0, 1, 0) }, nCabA: { value: new T.Vector3() }, nCabB: { value: new T.Vector3() }, nCabC: { value: new T.Vector3() }, nCabT: { value: 0 }, nCabOn: { value: 0 }, nShore: { value: white }, nShoreBox: { value: new T.Vector4(0, 0, 1, 16) } }; Object.assign(U, window.Hills.u);
 
@@ -252,7 +252,7 @@
   const done = p => { p.geometry.setDrawRange(0, p.n); for (const k in p.geometry.attributes) { const a = p.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, p.n * a.itemSize); a.needsUpdate = true; } p.visible = p.n > 0; };
 
   // ------------------------------------------------------------------ street lamps
-  let fixed, moving, pools, renderer, scene, sun, skies = {};
+  let fixed, moving, pools, renderer, scene, sun;
   function lamps() {
     const W = window.World, S = window.Street.items, L = [], b = W.bounds, w = b.x1 - b.x0, h = b.z1 - b.z0, N = window.MOBILE ? 1024 : 2048;
     for (const l of W.lamps) { const x = l.x - Math.cos(l.r) * 2.2, z = l.z + Math.sin(l.r) * 2.2; L.push([x, l.y ? l.y + 8.75 : 8.75, z, 17, 1, .74, .44, 1]); }
@@ -275,33 +275,27 @@
     evening: { sun: [-.8, .2, .42], haze: '#e3a67c', top: '#3f5f98', envTop: '#6f7da6', envLow: '#5b4a44', light: '#ff9f5c', power: 2.7, env: .6, exp: 1.15, disc: 9, cloud: [1, .66, .5], glow: [1, .55, .25], lamps: .5, stars: 0 },
     night: { sun: [.42, .7, -.36], haze: '#2c2c3a', top: '#070c1e', envTop: '#26325a', envLow: '#2a211a', light: '#93aae0', power: .55, env: .8, exp: 1.25, disc: 2.2, cloud: [.09, .1, .14], glow: [.35, .42, .6], lamps: 1, stars: 1 }
   };
-  X.state = () => { const t = Object.assign({}, TIMES[X.time]); if (X.wet) { const n = X.time === 'night'; Object.assign(t, { haze: n ? '#191b22' : X.time === 'evening' ? '#77706f' : '#a3aaae', top: n ? '#0a0c13' : X.time === 'evening' ? '#4b4f5c' : '#7d878e', envTop: n ? '#141a28' : '#8d979d', power: t.power * .2, disc: 0, stars: 0, cover: 1, cloud: n ? [.07, .075, .095] : X.time === 'evening' ? [.5, .46, .46] : [.66, .69, .71], glow: [0, 0, 0], lamps: Math.max(t.lamps, .32), env: t.env * (n ? 1 : .9) }); } return t; };
-  function bake(size, t, disc, top, low) {
-    const s = new T.Scene(), mat = new T.ShaderMaterial({ side: T.BackSide, uniforms: { sun: { value: new T.Vector3(...t.sun).normalize() }, haze: { value: new T.Color(t.haze) }, top: { value: new T.Color(top) }, low: { value: new T.Color(low) }, disc: { value: disc }, cc: { value: new T.Vector3(...t.cloud) }, gl: { value: new T.Vector3(...t.glow) }, cover: { value: t.cover || 0 }, stars: { value: disc ? t.stars : 0 } },
-      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 sun, haze, top, low, cc, gl; uniform float disc, cover, stars; varying vec3 d;
-        float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
-        float fbm(vec2 p){ float a = .5, r = 0.; for (int i = 0; i < 6; i++) { r += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return r; }
-        void main(){ vec3 v = normalize(d); float h = max(v.y, 0.), s = max(dot(v, sun), 0.);
-          vec3 c = mix(haze, top, 1. - exp(-h * 3.4));
-          vec2 p = v.xz / (h + .16) * 1.5 + 7.; float n = fbm(p), cv = mix(smoothstep(.5, .78, n) * smoothstep(.03, .22, h) * .85, smoothstep(.0, .3, h) * .92, cover);
-          float lit = clamp(.75 + (n - fbm(p + sun.xz * .18)) * 2.2, .5, 1.15) * mix(1., .72 + n * .5, cover); // brighter on the side facing the sun
-          vec2 q = vec2(atan(v.z, v.x) * 130., v.y * 190.), qi = floor(q); float st = hash(qi); if (stars > 0. && st > .985) c += vec3(.9, .95, 1.) * smoothstep(.16, .0, length(fract(q) - .5)) * (st - .985) * 90. * smoothstep(.08, .4, h) * stars;
-          c = mix(c, cc * lit, cv);
-          c += gl * (pow(s, 12.) * .16 * (1. - cover) + pow(s, mix(1400., 5000., stars)) * disc * (1. - cv * .8));
-          gl_FragColor = vec4(mix(c, low, smoothstep(0., .06, -v.y)), 1.); }` });
-    s.add(new T.Mesh(new T.SphereGeometry(50, 48, 32), mat)); const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); new T.CubeCamera(.1, 100, rt).update(renderer, s); s.children[0].geometry.dispose(); mat.dispose(); return rt;
-  }
-  function sky(t) { window.Hills.lift(0); try { return paintSky(t); } finally { window.Hills.lift(1); } }
-  function paintSky(t) { const k = X.time + (X.wet ? ' wet' : ''); if (!skies[k]) { const bg = bake(window.MOBILE ? 512 : 1024, t, t.disc, t.top, t.haze), e = bake(256, t, 0, t.envTop, t.envLow), pm = new T.PMREMGenerator(renderer); skies[k] = { bg: bg.texture, env: pm.fromCubemap(e.texture).texture }; pm.dispose(); e.dispose(); } return skies[k]; } // each sky is made once
+  // Everything above for the sun's present height: a blend of the three, and of their rainy versions
+  const wetted = (t, k) => { const n = k === 'night'; return Object.assign({}, t, { haze: n ? '#191b22' : k === 'evening' ? '#77706f' : '#a3aaae', top: n ? '#0a0c13' : k === 'evening' ? '#4b4f5c' : '#7d878e', envTop: n ? '#141a28' : '#8d979d', power: t.power * .2, disc: 0, cover: 1, cloud: n ? [.07, .075, .095] : k === 'evening' ? [.5, .46, .46] : [.66, .69, .71], glow: [0, 0, 0], lamps: Math.max(t.lamps, .32), env: t.env * (n ? 1 : .9) }); };
+  const TONE = { day: [.8, .76, .68], evening: [.55, .38, .28], night: [.035, .04, .055], 'day wet': [.56, .61, .65], 'evening wet': [.3, .27, .27], 'night wet': [.035, .04, .055] };
+  X.blend = f => { const m = X.mix, out = {}; let first = true; for (const k in m) { if (m[k] <= 0) continue; const t = f(k); for (const q in t) { const v = t[q], w = m[k]; if (typeof v === 'number') out[q] = (first ? 0 : out[q]) + v * w; else if (Array.isArray(v)) out[q] = v.map((c, i) => (first ? 0 : out[q][i]) + c * w); else { const c = new T.Color(v).multiplyScalar(w); out[q] = first ? c : out[q].add(c); } } first = false; } return out; }; // f: the values for 'day', 'evening' or 'night'
+  X.state = () => X.blend(k => Object.assign({ cover: 0 }, X.wet ? wetted(TIMES[k], k) : TIMES[k], { tone: TONE[k + (X.wet ? ' wet' : '')] }));
+  // Brightness of the photographs, so that the city is lit as it was under the painted skies
+  const SHINE = { day: .58, low: .34, night: .03, rain: { day: .75, evening: .4, night: .02 } }, RED = new T.Color('#ff5a1e'), lit = new T.Vector3(), moon = new T.Vector3();
+  let held = null; // the sun's height the lamps were last set for
 
   X.apply = function () {
-    const t = X.state(), s = sky(t); scene.background = s.bg; scene.environment = s.env; scene.environmentIntensity = t.env; { const h = new T.Color(t.haze), c = new T.Color(...t.cloud); U.nSkyT.value.set(t.envTop).lerp(h, .55).lerp(c, t.cover ? .5 : .12); U.nSkyB.value.set(t.envLow).lerp(h, .12); } /* light from the sky in two colours, for the light way of drawing */ scene.fog.color.set(t.haze); scene.fog.density = X.wet ? .0019 : .00085; sun.color.set(t.light); sun.intensity = t.power; renderer.toneMappingExposure = X.expo = t.exp;
-    X.night = t.lamps; U.nNight.value = t.lamps; U.nWet.value = X.wet ? 1 : 0; X.tone.set(...(X.time === 'night' ? [.035, .04, .055] : X.time === 'evening' ? X.wet ? [.3, .27, .27] : [.55, .38, .28] : X.wet ? [.56, .61, .65] : [.8, .76, .68])); gu.power.value = t.lamps; gu.haze.value = X.wet ? .003 : .0012; if (X.aim) X.aim(new T.Vector3(...t.sun).normalize()); fixed.visible = t.lamps > 0; if (!t.lamps) { moving.visible = pools.visible = false; } if (X.changed) X.changed();
+    const S = window.Sun, step = S.step, su = S.u; X.mix = S.mix(); X.time = X.mix.night > .5 ? 'night' : X.mix.day > .5 ? 'day' : 'evening'; const t = X.state(), e = S.up, m = X.mix, wet = X.wet ? 1 : 0; held = e;
+    moon.copy(S.dir).negate(); const bySun = e > -3, high = bySun ? step(-1.5, 7, e) : step(5, 13, -e), red = bySun ? 1 - step(0, 11, e) : 0; lit.copy(bySun ? S.dir : moon); if (lit.y < .07) { lit.y = .07; lit.normalize(); } // the full moon stands opposite the sun. Below 4 degrees shadows would be endless
+    sun.color.copy(t.light); if (m.night > 0 && m.night < 1) sun.color.set(bySun ? TIMES.evening.light : TIMES.night.light); sun.color.lerp(RED, red * .7); sun.intensity = (m.night > 0 && m.night < 1 ? (bySun ? TIMES.evening.power : TIMES.night.power) * (wet ? .2 : 1) : t.power) * high;
+    su.sun.value.copy(S.dir); su.moon.value.copy(moon); su.haze.value.copy(t.haze); su.top.value.copy(t.top); su.low.value.copy(t.haze); su.cover.value = wet; su.glow.value.set(...t.glow).multiplyScalar(step(-9, 2, e)); su.part.value.set(m.day * (1 - wet), m.evening * (1 - wet), m.night * (1 - wet), wet); su.bright.value.set(SHINE.day, SHINE.low * (.1 + .9 * step(-11, 6, e)), SHINE.night, SHINE.rain.day * m.day + SHINE.rain.evening * m.evening + SHINE.rain.night * m.night); su.tint.value.set(1 + .1 * m.evening + .15 * m.night, 1, 1 - .08 * m.evening);
+    { const k = (1 - wet) * step(-2, 1, e), r = 1 - step(1, 24, e); su.disc.value.set(k, k * (.93 - .4 * r), k * (.8 - .66 * r)); su.seenMoon.value = (1 - wet) * step(-2, -9, e) * .9; }
+    scene.environment = S.light(renderer, X.time + wet + su.photo.value, t.envLow, t.envTop); scene.environmentIntensity = t.env; { const h = t.haze, c = new T.Color(...t.cloud); U.nSkyT.value.copy(t.envTop).lerp(h, .55).lerp(c, wet ? .5 : .12); U.nSkyB.value.copy(t.envLow).lerp(h, .12); } /* light from the sky in two colours, for the light way of drawing */
+    scene.fog.color.copy(t.haze); scene.fog.density = wet ? .0019 : .00085; renderer.toneMappingExposure = X.expo = t.exp; X.night = t.lamps < .004 ? 0 : t.lamps; U.nNight.value = X.night; U.nWet.value = wet; X.tone.set(...t.tone); gu.power.value = X.night; gu.haze.value = wet ? .003 : .0012; if (X.aim) X.aim(lit); fixed.visible = X.night > 0; if (!X.night) { moving.visible = pools.visible = false; }
   };
-  X.setTime = t => { X.time = t; X.apply(); }; X.setWet = v => { X.wet = v ? 1 : 0; X.apply(); };
-
+  X.cuts = 0; // jumps in time or weather: the eye does not adapt slowly to those
+  X.setHour = h => { window.Sun.set(h); X.cuts++; X.apply(); }; X.setTime = t => X.setHour(window.Sun.preset[t]()); X.setWet = v => { X.wet = v ? 1 : 0; X.cuts++; X.apply(); };
+  let rest = 0; X.step = dt => { const S = window.Sun; if (!S.pace) return; rest += dt; if (rest < .4) return; S.set(S.hour + rest * S.pace / 3600); rest = 0; if (S.pace > 2 || Math.abs(S.up - held) > .03) X.apply(); }; // the sun moves on
   // ------------------------------------------------------------------ vehicle lights, refreshed every frame
   const m = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ'), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   X.begin = () => { moving.n = 0; pools.count = 0; X.beams.length = 0; }; X.beams = []; // headlights near enough to show in the air (effects.js)
@@ -327,6 +321,6 @@
     renderer = r; scene = s; sun = X.sun = light; lamps(); moving = points(900); X.group = new T.Group(); const g = new T.PlaneGeometry(4.6, 11, 1, 1); g.rotateX(-Math.PI / 2);
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), im = q.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const f = y / 127, u = (x - 31.5) / 32, w = .5 + f * .6, v = Math.exp(-(u * u) / (w * w * .42)) * Math.pow(1 - f, 1.5) * Math.min(1, f * 9) * (1 - Math.pow(Math.abs(u), 4)), i = (y * 64 + x) * 4; im.data[i] = 255 * v; im.data[i + 1] = 238 * v; im.data[i + 2] = 205 * v; im.data[i + 3] = 255; } q.putImageData(im, 0, 0);
     const tx = new T.CanvasTexture(c); tx.flipY = false; tx.colorSpace = T.SRGBColorSpace; const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, (g.attributes.position.getZ(i) + 5.5) / 11);
-    pools = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: tx, color: '#8a8478', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 180); pools.count = 0; pools.frustumCulled = false; pools.renderOrder = 160; X.group.add(fixed, moving, pools); scene.add(X.group); X.apply();
+    pools = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: tx, color: '#8a8478', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 180); pools.count = 0; pools.frustumCulled = false; pools.renderOrder = 160; X.group.add(fixed, moving, pools); scene.add(X.group, window.Sun.dome); X.apply();
   };
 })();

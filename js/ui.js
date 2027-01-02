@@ -35,7 +35,9 @@
   const FULL = canFull && !window.MOBILE;
   const SET = [
     { id: 'car', name: 'Car', of: [['player', 'City car'], ['wedge', 'Supercar'], ['tourer', 'Grand tourer'], ['track', 'Track car']], get: () => Game.car.kind, set: v => Game.car.choose(v) },
-    { id: 'time', name: 'Time of day', of: [['day', 'Day'], ['evening', 'Evening'], ['night', 'Night']], get: () => Air.time, set: v => Air.setTime(v) },
+    { id: 'time', name: 'Time of day', of: [['dawn', 'Morning'], ['noon', 'Noon'], ['day', 'Afternoon'], ['evening', 'Evening'], ['night', 'Night']], get: () => { const l = ['dawn', 'noon', 'day', 'evening', 'night'], far = n => { const d = Math.abs(Sun.preset[n]() - Sun.hour); return Math.min(d, 24 - d); }; return l.sort((a, b) => far(a) - far(b))[0]; }, set: v => Air.setTime(v) },
+    { id: 'pace', name: 'The sun moves', of: [[0, 'Stands still'], [1, 'Real time'], [30, 'Day in 48 min'], [120, 'Day in 12 min']], get: () => Sun.pace, set: v => { Sun.pace = v; } },
+    { id: 'flare', name: 'Lens flare', of: [[0, 'Off'], [1, 'On']], get: () => Effects.flare, set: v => { Effects.flare = v; } },
     { id: 'rain', name: 'Weather', of: [[0, 'Clear'], [1, 'Rain']], get: () => Air.wet, set: v => Air.setWet(v) },
     { id: 'lens', name: 'Raindrops on the camera', of: [[0, 'Off'], [1, 'On']], get: () => Rain.lens, set: v => { Rain.lens = v; } },
     { id: 'traffic', name: 'Traffic', of: [[0, 'Off'], [1, 'Light'], [2, 'Heavy']], get: () => Traffic.level, set: v => Traffic.setLevel(v) },

@@ -11,9 +11,10 @@ For the app stores. This is a working list, not legal advice.
 | `data/heights.js`, `data/heights-east.js` | OpenStreetMap; Google Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal/ | ODbL 1.0; CC BY 4.0 | Credit inside the game (done); changes are described in `data/SOURCES.md` |
 | `data/ground.js` | SRTM, courtesy of the U.S. Geological Survey, through https://registry.opendata.aws/terrain-tiles/ | Public domain, credit requested | Credit inside the game (done) |
 | Code, shapes, textures, icons | Made for this game; textures are drawn by the code while loading | The owner's | |
+| `data/sky.js` | Four skies from Poly Haven: [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) (Greg Zaal, Jarod Guest), [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky) (Greg Zaal, Jarod Guest), [Kloppenheim 02](https://polyhaven.com/a/kloppenheim_02_puresky) (Greg Zaal, Jarod Guest), [Kloofendal Overcast](https://polyhaven.com/a/kloofendal_overcast_puresky) (Greg Zaal). Cut to the upper half, turned and toned by `tools/build-sky.ps1` | CC0 | Nothing; named here out of courtesy |
 | Lettering | Fonts already on the player's device; none is shipped | | |
 
-There are no sound files, no photos and no downloaded 3D models in the game.
+Apart from the four sky photos there are no photos in the game, and no sound files or downloaded 3D models.
 
 ## Used for reference only, not part of the game
 
