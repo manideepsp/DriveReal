@@ -15,7 +15,7 @@
     vec3 filmCurve(vec3 x){ const float m = .22, a = 1.04, foot = 1.28, s0 = .532, s1 = .54448, k = 2.2832; vec3 w0 = 1. - smoothstep(vec3(0.), vec3(m), x), w2 = step(vec3(s0), x); return (m * pow(max(x, 0.) / m, vec3(foot))) * w0 + (m + a * (x - m)) * (1. - w0 - w2) + (1. - (1. - s1) * exp(-k * (x - s0))) * w2; }
     vec3 CustomToneMapping( vec3 color ) { vec3 x = max(color, 0.) * toneMappingExposure * 1.1; float y = dot(x, vec3(.2126, .7152, .0722)), f = filmCurve(vec3(y)).r; vec3 c = filmCurve(x), h = x * (f / max(y, 1e-4)); float over = max(h.r, max(h.g, h.b)); h = mix(h, vec3(f), clamp((over - 1.) / max(over - f, 1e-4), 0., 1.) * step(1., over)); return clamp(mix(c, h, .35), 0., 1.); }`);
   renderer.toneMapping = T.CustomToneMapping; renderer.toneMappingExposure = 1.2;
-  document.body.prepend(renderer.domElement);
+  document.body.prepend(renderer.domElement); window.Packs.init(renderer);
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .3, 6000); camera.layers.enable(1); // layer 1: what the mirror leaves out (rain.js)
   scene.fog = new T.FogExp2(HAZE, .00085);

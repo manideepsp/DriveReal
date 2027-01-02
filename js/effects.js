@@ -93,6 +93,17 @@
   function run(m, from, to) { quad.material = m; if (from) { m.uniforms.t.value = from.texture; if (m.uniforms.px) m.uniforms.px.value.set(1 / from.width, 1 / from.height); } renderer.setRenderTarget(to); renderer.render(stage, flat); }
 
   // Before driving starts: prepare every shader the city can need, hidden things included, and send the pictures to the graphics card. Otherwise each costs a pause the first time it comes into view.
+  // The driver finishes a shader only when something is drawn with it, with a pause of up to half a second. So one thing of each kind is drawn here, in a picture of a few points that nobody sees.
+  async function firstDraws(camera, rest) {
+    const kinds = new Map(), all = []; window.World.everything(); scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine) || !o.geometry) return; all.push([o, o.layers.mask]); for (const m of [o.material].flat()) { const p = renderer.properties.get(m).currentProgram; if (!p) continue; const k = p.id + (o.isInstancedMesh ? 'i' : o.isMesh ? 'm' : 'l') + Object.keys(o.geometry.attributes).join(), n = o.isInstancedMesh ? o.instanceMatrix.count : o.geometry.attributes.position.count / 50, b = kinds.get(k); if (!b || n < b[1]) kinds.set(k, [o, n]); } }); // the smallest of each kind
+    const o = { type: T.HalfFloatType }, a = new T.WebGLRenderTarget(32, 18, Object.assign({ samples: X.level ? (window.MOBILE ? 2 : 4) : 0 }, o)), b = new T.WebGLRenderTarget(32, 18, o), auto = renderer.shadowMap.autoUpdate, M = window.Rain.mirror, pick = [...new Set([...kinds.values()].map(v => v[0]))]; renderer.shadowMap.autoUpdate = false; for (const q of all) q[0].layers.mask = 0;
+    for (let i = 0; i < pick.length; i += 6) { const l = pick.slice(i, i + 6), was = l.map(q => [q.frustumCulled, q.visible, q.count]); for (const q of l) { q.layers.mask = 1; q.frustumCulled = false; q.visible = true; if (q.isInstancedMesh) q.count = Math.max(1, Math.min(q.count, 1)); if (q.pieces) q.sample = true; } for (const t of X.level ? [a, b] : [null]) { renderer.setRenderTarget(t); renderer.render(scene, camera); } l.forEach((q, k) => { q.layers.mask = 0; [q.frustumCulled, q.visible] = was[k]; if (q.isInstancedMesh) q.count = was[k][2]; if (q.pieces) q.sample = false; }); await rest(1); }
+    for (const q of all) q[0].layers.mask = q[1]; renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; a.dispose(); b.dispose(); window.World.lod(camera.position.x, camera.position.z); return pick.length;
+  }
+  // Building the city leaves hundreds of megabytes of used-up lists. The browser clears them some seconds later, with a pause of up to 0.7 s, in the middle of the first drive. A few long lists, made and dropped, make it do so now. Not on phones, where memory is short.
+  async function tidy(rest) {
+    if (!window.WeakRef || window.MOBILE) return -1; const mark = new WeakRef({}), used = () => performance.memory ? performance.memory.usedJSHeapSize : 0, full = used(); await rest(5); for (let i = 1; i <= 24; i++) { new Array(2e6).fill(i + .5); await rest(15); if (!mark.deref() || used() < full * .8) return i; } return 0;
+  }
   X.warm = async function (camera) { // in small helpings with pauses, so that the loading screen keeps moving
     const t0 = performance.now(), before = renderer.info.programs.length, rest = ms => new Promise(r => setTimeout(r, ms));
     if (X.level) { fit(); renderer.setRenderTarget(rt); } window.World.everything(); renderer.compile(scene, camera); renderer.setRenderTarget(null); window.World.lod(camera.position.x, camera.position.z); const t1 = performance.now(), list = renderer.info.programs.slice();
@@ -100,7 +111,8 @@
     const t2 = performance.now(), pics = new Set(); let t = t2;
     if (!window.MOBILE) scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) { const p = m[k]; if (p && p.image && !p.isRenderTargetTexture) pics.add(p); } }); // phones load pictures as they come, to save memory
     for (const p of pics) { renderer.initTexture(p); if (performance.now() - t > 30) { await rest(20); t = performance.now(); } }
-    X.warmed = { programs: list.length - before, ms: Math.round(t1 - t0), readyMs: Math.round(t2 - t1), textures: pics.size, textureMs: Math.round(performance.now() - t2) };
+    const t3 = performance.now(), firsts = await firstDraws(camera, rest), t4 = performance.now(), tidied = await tidy(rest);
+    X.warmed = { firsts, firstMs: Math.round(t4 - t3), tidied, tidyMs: Math.round(performance.now() - t4), programs: list.length - before, ms: Math.round(t1 - t0), readyMs: Math.round(t2 - t1), textures: pics.size, textureMs: Math.round(performance.now() - t2) };
   };
   // How much light the air holds. sun: per metre in sunlight; lamp and beam: per metre in the light of a lamp
   const AIR = { day: { sun: .0016, lamp: 0, beam: 0 }, evening: { sun: .008, lamp: .0008, beam: .02, cone: .03 }, night: { sun: 0, lamp: .0012, beam: .024, cone: .048 } }; X.air = AIR; X.volume = true;

@@ -139,7 +139,7 @@ At least 8 Hyderabad styles for each type, with varied colours, chosen by buildi
   - [ ] The Westin ("eastern hotel" is taken to mean this): open photos show only its rooms, lobby, pool and views out
   - [ ] Cognizant Technologies: no usable open photo found
   - [x] Cafe Niloufer: built, review passed, tested
-  - [ ] Hard Rock Cafe, in Sattva Knowledge City (not in OpenStreetMap; one listing shows it as closed)
+  - [x] Hard Rock Cafe, in Sattva Knowledge City (not in OpenStreetMap; one listing shows it as closed). See 11.11
   - (list added by C3)
 
 ### D. Debug view
@@ -355,7 +355,7 @@ Goal: 60 fps at full resolution, details kept, on computers and phones.
 - [x] 8.1. Limit of 60 fps with an even pace, quality that recovers after a slow moment, lighter drawing for phones and weak graphics chips
 - [x] 8.2. Loading screen (`js/loading.js`): a skyline that lights up as a car drives along the bar. The city is built in parts, and the bar follows how long they take. The first picture is drawn behind the loading screen, so its freeze of about 4.6 s no longer comes after the menu appears
 - [ ] 8.3. Weak chips and phones: fewer triangles and draw calls, smaller shadow maps. The Intel chip in the test laptop reached 16 to 35 fps, at 55 to 85% resolution
-- [ ] 8.4. Rain at night with heavy traffic: stay on high quality at 60 fps
+- [x] 8.4. Rain at night with heavy traffic: stay on high quality at 60 fps. See 11.9
 
 ## Stage 9: Lake, hills and Road No. 45
 
@@ -393,7 +393,13 @@ The full prompt is in `prompts/11-lake-hills-and-road-45.md`.
 - [x] 11.4. Eight fronts on Road No. 36 after street photos, Buffalo Wild Wings among them, with paved forecourts (`js/landmarks/road-36.js`)
 - [x] 11.5. Ground layers share one shader: 93 programs down to 84, preparing them takes about 10 s instead of 16 on the test laptop. Starting earlier, beside the building work, was tried and gave nothing: both need the same processor cores
 - [x] 11.6. Recovery after lost graphics, and the return to the last place, work again (a comment had switched them off)
-- [x] 11.8. Brand names altered on all signs, in the menus and under the road name; marks replaced with plain shapes fewer and smaller shaders, faster roads, stalls, traffic and map
+- [ ] 11.7. Loading: fewer and smaller shaders, faster roads, stalls, traffic and map. Good enough for now (owner, 2 January 2027)
+- [x] 11.8. Brand names altered on all signs, in the menus and under the road name; marks replaced with plain shapes
+- [x] 11.9. Far fewer draw calls (`js/packs.js`): fixed parts of the city that share a material lie in one buffer, cut into cells of 160 m, and are sent in one multi-draw call. Parts that would look thinner than a third of a pixel are left out. T-Hub 725 calls down to 248, lake gate 494 to 259, bridge 490 to 185. Far trees are fixed shapes. The same pictures as before to within 0.03 of 255, apart from rain and trees
+- [x] 11.10. A pause of up to 0.9 s in the first seconds of driving came from the browser clearing used memory after loading. It is made to do that behind the loading screen (computers only)
+- [x] 11.11. Hard Rock Cafe at Sattva Knowledge City (`js/landmarks/hard-rock.js`), named by the owner in place of Heart Cup. Building and floor from press reports; the front is a likeness
+
+Night, rain and heavy traffic on the GTX 1650 at full quality and 1896 by 988, driving, before and after 11.9: Mercedes-Benz corner 58 and 102 pictures a second, HITEC City Metro 77 and 113, T-Hub 55 and 106 (`run.ps1 -paced`, `hitch.js`).
 
 Measured on the GTX 1650 at 1896 by 988, full quality, one picture from start to finish: road in rain 13.9 ms, road dry 11.3, bridge 12.1, road with heavy traffic 12.3 (60 a second allows 16.7). About 6 to 7 ms of that is the processor's share.
 

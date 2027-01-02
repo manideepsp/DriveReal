@@ -673,19 +673,42 @@
   W.buildingAhead = function (x, z, yaw) { for (let d = 2; d < 120; d += 1.5) { const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d; for (const b of bldGrid.at(px, pz)) if (!b.skip && inPoly(b.o, px, pz)) return b; } return null; };
 
   // Instances split into tiles so off-screen ones are culled. from and to: only drawn when the tile is that far from the camera, in metres.
-  W.everything = () => { if (shown) shown.children = W.lods.filter(l => l.own).map(l => l.m); }; // all tiles at once, for work that must miss none; the next W.lod puts it right
+  W.everything = () => { if (shown) shown.children = W.lods.filter(l => l.own).map(l => l.m); listed = false; }; // all tiles at once, for work that must miss none; the next W.lod puts it right
   W.lods = []; let shown = null; // drawing light: small things end at 60% of their distance
-  W.lod = (x, z) => { const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); for (const l of W.lods) { const d = far(l.x, l.z, l.half); if (l.to <= 400 && l.cast) l.m.castShadow = d < (window.LITE ? 36 : 55); l.m.visible = d >= l.from && d < l.to * (window.LITE && l.to > 150 && l.to <= 1200 ? .6 : 1) && !(l.block && far(l.block[0], l.block[1], l.block[2]) >= l.from); } if (shown) shown.children = W.lods.filter(l => l.own && l.m.visible).map(l => l.m); }; // only what is visible stays in the scene, so hidden tiles cost nothing per frame // block: a bigger tile that stands in for this one once all of it is far
+  // A tile is looked at again only when the camera has come far enough for anything about it to change: of some 19,000 a few hundred are due each time.
+  let trip = 0, lx = 1e9, lz = 1e9, at = [], listed = false; const CLOSE = window.LITE ? 36 : 55;
+  W.lod = (x, z) => {
+    const far = (X, Z, h) => Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)); trip += Math.hypot(x - lx, z - lz); lx = x; lz = z; W.lodSeen = 0; const A = W.lods, n = A.length; if (at.length !== n) at = new Float64Array(n); for (let i = 0; i < n; i++) {
+      if (at[i] > trip) continue; const l = A[i]; W.lodSeen++; const d = far(l.x, l.z, l.half), to = l.to * (window.LITE && l.to > 150 && l.to <= 1200 ? .6 : 1), b = l.block ? far(l.block[0], l.block[1], l.block[2]) : 0; let wait = Math.min(Math.abs(d - to), Math.abs(d - l.from));
+      if (l.to <= 400 && l.cast) { l.m.castShadow = d < CLOSE; wait = Math.min(wait, Math.abs(d - CLOSE)); } if (l.block) wait = Math.min(wait, Math.abs(b - l.from));
+      const on = d >= l.from && d < to && !(l.block && b >= l.from); if (on !== l.m.visible) { l.m.visible = on; listed = false; } at[i] = trip + wait;
+    }
+    if (shown && !listed) { listed = true; const c = []; for (const l of W.lods) if (l.own && l.m.visible) c.push(l.m); shown.children = c; } // only what is visible stays in the scene, so hidden tiles cost nothing per frame. block: a bigger tile that stands in for this one once all of it is far
+  };
   const own = new Map(); // one copy of a material for tinted and one for plain instances: sharing it makes the renderer look its shader up again at every switch
   function copyOf(mat, tint) { let c = own.get(mat); if (!c) own.set(mat, c = {}); const k = tint ? 't' : 'p'; if (!c[k]) { c[k] = mat.clone(); if (mat._obc) c[k].onBeforeCompile = mat._obc; Object.assign(c[k].defines, mat.defines); } return c[k]; }
-  function scatter(geo, mat, items, tint, { tile = 500, from = 0, to = 0, shadow = true, block = 0 } = {}) {
-    mat = copyOf(mat, tint); const t = new Map(), o = new T.Object3D(), c = new T.Color();
+  function scatter(geo, mat, items, tint, { tile = 500, from = 0, to = 0, shadow = true, block = 0, card = false } = {}) {
+    if (card && window.Packs.on) { if (block) cards(geo, mat, items, tile, from, to); return; } /* the larger blocks only save calls, which packs do better */ mat = copyOf(mat, tint); const t = new Map(), o = new T.Object3D(), c = new T.Color();
     for (const i of items) { const k = Math.floor(i.x / tile) + ',' + Math.floor(i.z / tile); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
     for (const [k, l] of t) {
       const m = new T.InstancedMesh(geo, mat, l.length); m.castShadow = shadow; m.receiveShadow = true;
       if (to) { const [i, j] = k.split(',').map(Number); W.lods.push({ m, x: (i + .5) * tile, z: (j + .5) * tile, half: tile / 2, from, to, cast: shadow, block: block && [(Math.floor(i * tile / block) + .5) * block, (Math.floor(j * tile / block) + .5) * block, block / 2] }); }
       l.forEach((i, n) => { o.position.set(i.x, i.y || 0, i.z); o.rotation.y = i.r; o.scale.set(i.s, i.sy || i.s, i.sz || i.s); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, i.rgb ? c.setRGB(...i.rgb.map(v => v * 1.5)) : i.c ? c.set(i.c) : c.setHSL(.2 + i.k * .075, .42 + i.k * .14, .2 + i.k * .1)); });
       m.computeBoundingSphere(); W.group.add(m);
+    }
+  }
+
+  // Far trees, a few triangles each: made as fixed shapes, with their colour painted in, so that they can share one buffer (packs.js). They do not sway, which nobody can see from there.
+  function cards(geo, mat, items, tile, from, to) {
+    let m0 = own.get(geo); if (!m0) { own.set(geo, m0 = mat.clone()); if (mat._obc) m0.onBeforeCompile = mat._obc; Object.assign(m0.defines, mat.defines); } const A = geo.attributes, P = A.position.array, N = A.normal.array, V = A.uv.array, C = A.color.array, nv = A.position.count, c = new T.Color(), t = new Map();
+    const same = new Int32Array(nv), keep = []; for (let i = 0; i < nv; i++) { let k = 0; for (; k < keep.length; k++) { const j = keep[k]; if ([[P, 3], [N, 3], [V, 2], [C, 3]].every(([a, s]) => { for (let q = 0; q < s; q++) if (a[i * s + q] !== a[j * s + q]) return false; return true; })) break; } if (k === keep.length) keep.push(i); same[i] = k; } const u = keep.length;
+    for (const i of items) { const k = Math.floor(i.x / tile) * 4096 + Math.floor(i.z / tile); if (t.has(k)) t.get(k).push(i); else t.set(k, [i]); }
+    for (const k of [...t.keys()].sort((a, b) => a - b)) { // neighbours follow one another in the buffer
+      const l = t.get(k), n = l.length * u, p = new Float32Array(n * 3), d = new Int8Array(n * 4), v = new Float32Array(n * 2), q = new Float32Array(n * 3), ix = new Uint32Array(l.length * nv);
+      l.forEach((i, e) => { const s = Math.sin(i.r), g = Math.cos(i.r), sx = i.s, sy = i.sy || i.s, sz = i.sz || i.s; c.setHSL(.2 + i.k * .075, .42 + i.k * .14, .2 + i.k * .1); for (let a = 0; a < u; a++) { const j = keep[a] * 3, o = e * u + a, X = P[j] * sx, Z = P[j + 2] * sz; p[o * 3] = i.x + X * g + Z * s; p[o * 3 + 1] = (i.y || 0) + P[j + 1] * sy; p[o * 3 + 2] = i.z - X * s + Z * g;
+        let x = N[j] / sx, y = N[j + 1] / sy, z = N[j + 2] / sz; const h = Math.hypot(x, y, z) || 1; x /= h; y /= h; z /= h; d[o * 4] = Math.round((x * g + z * s) * 127); d[o * 4 + 1] = Math.round(y * 127); d[o * 4 + 2] = Math.round((z * g - x * s) * 127); v[o * 2] = V[keep[a] * 2]; v[o * 2 + 1] = V[keep[a] * 2 + 1]; const bark = C[j] - C[j + 2] >= .02; q[o * 3] = C[j] * (bark ? 1 : c.r); q[o * 3 + 1] = C[j + 1] * (bark ? 1 : c.g); q[o * 3 + 2] = C[j + 2] * (bark ? 1 : c.b); } for (let a = 0; a < nv; a++) ix[e * nv + a] = e * u + same[a]; });
+      const b = new T.BufferGeometry(); b.setAttribute('position', new T.BufferAttribute(p, 3)); b.setAttribute('normal', new T.BufferAttribute(d, 4, true)); b.setAttribute('uv', new T.BufferAttribute(v, 2)); b.setAttribute('color', new T.BufferAttribute(q, 3)); b.setIndex(new T.BufferAttribute(ix, 1)); const m = new T.Mesh(b, m0); m.castShadow = false; m.receiveShadow = true; m.name = 'far trees'; flats.add(m); W.group.add(m);
+      const I = Math.round(k / 4096), J = k - I * 4096; W.lods.push({ m, x: (I + .5) * tile, z: (J + .5) * tile, half: tile / 2, from, to, cast: false });
     }
   }
 
@@ -720,11 +743,11 @@
     const { mat: leafy, kinds } = window.Shapes.plants(), TREES = window.LITE ? 110 : 200, byKind = { neem: [], rain: [], ashoka: [], palm: [] }, hash = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
     for (const t of trees) { const area = hash(Math.floor(t.x / 90), Math.floor(t.z / 90)), own = hash(t.x, t.z), q = own < .72 ? area : hash(t.z, t.x), k = q < .42 ? 'neem' : q < .74 ? 'rain' : q < .88 ? 'ashoka' : 'palm'; t.kind = k; byKind[k].push(t); }
     const far = []; for (const k in byKind) { scatter(kinds[k], leafy, byKind[k], true, { tile: 200, to: TREES }); for (const t of byKind[k]) far.push(k === 'ashoka' ? { ...t, s: t.s * .42, sy: t.sy * 1.05 } : k === 'palm' ? { ...t, s: t.s * .8, sy: t.sy * 1.2 } : k === 'rain' ? { ...t, s: t.s * 1.2, sy: t.sy * .9 } : t); }
-    const FAR = { from: TREES, to: 2600, shadow: false }; scatter(kinds.far, leafy, far, true, { ...FAR, tile: 200, block: 600 }); scatter(kinds.far, leafy, far, true, { ...FAR, tile: 600 });
+    const FAR = { from: TREES, to: 2600, shadow: false }; scatter(kinds.far, leafy, far, true, { ...FAR, tile: 200, block: 600, card: true }); scatter(kinds.far, leafy, far, true, { ...FAR, tile: 600, card: true });
     { // forest: so many trees stand close together that only the nearest few get real leaves
       const F = W.forest || [], wood = { neem: [], rain: [] }, all = [], NEAR = window.LITE ? 30 : 50; for (let i = 0; i < F.length; i += 2) { const x = F[i], z = F[i + 1], k = hash(x, z), q = hash(z, x); if (k > .12 && [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].some(e => bldGrid.at(x + e[0], z + e[1]).some(b => !b.skip && !/^iLabs/.test(b.name || ''))) || !free(x, z, 1.8, 3.5)) continue; const s = 1.15 + k * .75, t = { x, z, s, sy: s * (.9 + q * .4), r: q * 6.3, k: q * .8 }; wood[k < .6 ? 'neem' : 'rain'].push(t); all.push(k < .6 ? t : { ...t, s: t.s * 1.2, sy: t.sy * .9 }); solid(x, z, x, z, 0, 4, 'tree').r = .25; }
-      for (const k in wood) scatter(kinds[k], leafy, wood[k], true, { tile: 50, to: NEAR }); const o = { from: NEAR, to: 2600, shadow: false }; scatter(kinds.far, leafy, all, true, { ...o, tile: 50, block: 150 }); scatter(kinds.far, leafy, all, true, { ...o, tile: 150 }); W.stats.forest = all.length;
-      const low = []; all.forEach((t, i) => { if (window.LITE && i % 2) return; const a = t.r * 2, x = t.x + Math.cos(a) * 3.4, z = t.z + Math.sin(a) * 3.4; if (free(x, z, 1.6, 2)) low.push({ x, z, y: -1.5, s: .62 + t.k * .3, sy: .62 + t.k * .25, r: a, k: .5 + t.k * .5 }); }); scatter(kinds.far, leafy, low, true, { tile: 150, to: 1300, shadow: false }); // undergrowth, sunk into the ground up to its crown
+      for (const k in wood) scatter(kinds[k], leafy, wood[k], true, { tile: 50, to: NEAR }); const o = { from: NEAR, to: 2600, shadow: false }; scatter(kinds.far, leafy, all, true, { ...o, tile: 50, block: 150, card: true }); scatter(kinds.far, leafy, all, true, { ...o, tile: 150, card: true }); W.stats.forest = all.length;
+      const low = []; all.forEach((t, i) => { if (window.LITE && i % 2) return; const a = t.r * 2, x = t.x + Math.cos(a) * 3.4, z = t.z + Math.sin(a) * 3.4; if (free(x, z, 1.6, 2)) low.push({ x, z, y: -1.5, s: .62 + t.k * .3, sy: .62 + t.k * .25, r: a, k: .5 + t.k * .5 }); }); scatter(kinds.far, leafy, low, true, { tile: 150, to: 1300, shadow: false, block: window.Packs.on ? 1 : 0, card: true }); // undergrowth, sunk into the ground up to its crown
     }
     scatter(kinds.bush, leafy, W.shrubs, true, { tile: 100, to: 260 }); W.treeSpots = trees; W.stats.shrubs = W.shrubs.length; W.stats.kinds = Object.keys(byKind).map(k => k + ' ' + byKind[k].length).join(', ');    const lg = new Geo(), steel = col('#8b9094'); lg.box(0, 0, 0, 9, .08, .08, 1, 0, steel); lg.box(-1.1, 0, 8.9, 9.02, 1.2, .05, 1, 0, steel); lg.box(-2.2, 0, 8.8, 8.95, .4, .14, 1, 0, col('#e8e6da'));
     const lm = lg.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 })); scatter(lm.geometry, lm.material, lamps, false, { tile: 250, to: 700 });
@@ -770,17 +793,22 @@
     W.stats.weld = { was, now, lost, ms: Math.round(performance.now() - t0) };
   }
 
+  // Tiles that draw the same shape each get a wrapper of their own round the same data. The renderer keeps one wiring of inputs for each wrapper; with one for all it was wired anew for every tile, in every pass
+  function apart(root) {
+    const seen = new Set(); let n = 0; root.traverse(o => { const g = o.geometry; if (!o.isInstancedMesh || !g) return; if (!seen.has(g)) { seen.add(g); return; } if (!g.boundingSphere) g.computeBoundingSphere(); const q = new T.BufferGeometry(); q.index = g.index; for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); for (const r of g.groups) q.addGroup(r.start, r.count, r.materialIndex); q.boundingSphere = g.boundingSphere; o.geometry = q; n++; }); W.stats.wrappers = n;
+  }
+
   W.build = function* () { // in parts, for the loading screen: see loading.js
     yield ['Reading the map', .154]; const t0 = performance.now(), M = buildMaterials(); seed = WORLD_SEED;
     parseRoads(); elevateBridges(); growBounds(); indexRoads(); parseBuildings();
     const lay = (geo, mat, push, order, max = 9) => { window.Hills.dice(geo, max); ground(geo.mesh(layer(mat, push), order)); }; // a surface lying on the ground: a smaller push lies on top of a larger one
-    const kit = { lay, Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
+    const kit = { loose: m => { flats.add(m); return m; }, /* stands on the slope, not level with the house beside it */ lay, Geo, col, facade, texture, normalMap, canvas, fill, solid, pier, medianPier, keep: (x, z, r) => keepOut.push([x, z, r]), nearRoad, inPoly, toPts, ribbon, normals, roads, parks, buildings, rnd: () => rnd(), mul, pick, clamp, nearest, roadGrid, bldGrid, solidGrid, free, scatter, awnings };
     yield ['Laying the roads', .212]; W.initLandmarks(kit, M); window.Facades.init(kit);
     meshAreas(M); window.Hills.inPoly = inPoly; window.Hills.nearest = nearest; window.Hills.init(parks, roads, window.MOBILE); for (const l of window.Landmarks) if (l.claim) l.claim();
     const conc = meshRoads(M); meshRails(M, conc); yield ['Raising the buildings', .273]; meshBuildings(M, conc);
     let i = 0; for (const l of window.Landmarks) { yield ['Building the landmarks', .273 + .143 * ++i / window.Landmarks.length]; const keep = seed; l.build(conc); seed = keep; } window.Metro.finish();
     for (const { spot: q } of window.Landmarks) { const dx = q.face[0] - q.x, dz = q.face[1] - q.z, l = Math.hypot(dx, dz) || 1; for (const d of [-6, 6, 16, 26]) if (d < l) kit.keep(q.x + dx / l * d, q.z + dz / l * d, 6.5); } // clear view from each jump spot
-    yield ['Planting the trees', .431]; window.Hills.dice(conc, 24); { const m = conc.mesh(M.concrete); ground(m); } plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; window.Hills.level(W.group, buildings, flats); split(); weld(W.group); drawMap();
+    yield ['Planting the trees', .431]; window.Hills.dice(conc, 24); { const m = conc.mesh(M.concrete); ground(m); } plant(); yield ['Setting up the street stalls', .5]; window.Street.names(kit, M); window.Street.life(kit, M); yield ['Letting the traffic in', .579]; window.Traffic.init(kit); window.Grass.init(kit); yield ['Drawing the map', .592]; window.Hills.level(W.group, buildings, flats); split(); weld(W.group); apart(W.group); window.Packs.gather(W.group, W.lods); drawMap();
     W.named = buildings.filter(b => b.name && !b.skip); W.roads = roads; W.buildings = buildings;
     W.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => {}; const tiles = new Set(); for (const l of W.lods) if (l.own = l.m.parent === W.group) tiles.add(l.m); shown = new T.Group(); shown.matrixAutoUpdate = false; W.group.children = W.group.children.filter(m => !tiles.has(m)); for (const m of tiles) m.parent = shown; W.group.add(shown); // nothing in the city moves, so its thousands of positions are worked out once
     W.stats.roads = roads.length; W.stats.ms = Math.round(performance.now() - t0);
@@ -792,7 +820,7 @@
     root.traverse(o => { if (o.isMesh) one(o); }); for (const l of W.lods) if (l.m.isMesh) one(l.m);
     // the same for painted pictures: a canvas is emptied once every texture made from it is on the card
     const use = new Map(), take = t => { const c = t && t.isCanvasTexture && t.image; if (!c || !c.getContext) return; let u = use.get(c); if (!u) use.set(c, u = new Set()); if (u.has(t)) return; u.add(t); t.onUpdate = () => { u.delete(t); t.onUpdate = null; if (!u.size) c.width = c.height = 0; }; };
-    const all = m => { for (const k in m) if (m[k] && m[k].isTexture) take(m[k]); }; root.traverse(o => [o.material].flat().forEach(all)); for (const l of W.lods) [l.m.material].flat().forEach(all); take(window.Air.u.nMap && window.Air.u.nMap.value);
+    const all = m => { for (const k in m) if (m[k] && m[k].isTexture) take(m[k]); }; root.traverse(o => [o.material].flat().forEach(all)); for (const l of W.lods) if (l.m.material) [l.m.material].flat().forEach(all); take(window.Air.u.nMap && window.Air.u.nMap.value);
   }; const NONE = new Float32Array(0);
   W.util = { cross, inPoly, roadGrid };
 })();
